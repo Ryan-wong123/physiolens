@@ -44,7 +44,7 @@
 
     <application
         android:enableOnBackInvokedCallback="true"
-        android:name=".Chorevo"
+        android:name=".PhysioLens"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -52,13 +52,13 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Chorevo">
+        android:theme="@style/Theme.PhysioLens">
         <activity
             android:name="MainActivity"
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Chorevo">
+            android:theme="@style/Theme.PhysioLens">
 
             <!-- Launcher -->
             <intent-filter>
@@ -102,7 +102,7 @@
 
         <!-- Push notifications (group invitations), see functions/index.js notifyGroupInvitation. -->
         <service
-            android:name=".notification.ChorevoMessagingService"
+            android:name=".notification.PhysioLensMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

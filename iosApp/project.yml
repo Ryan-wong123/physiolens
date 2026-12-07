@@ -27,15 +27,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.chorevo
-        PRODUCT_NAME: Chorevo
+        PRODUCT_NAME: PhysioLens
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Chorevo
+        INFOPLIST_KEY_CFBundleDisplayName: PhysioLens
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSCameraUsageDescription: Chorevo uses the camera to track your dance moves.
+        INFOPLIST_KEY_NSCameraUsageDescription: PhysioLens uses the camera to track your dance moves.
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
         CODE_SIGN_STYLE: Automatic

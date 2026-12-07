@@ -36,7 +36,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.example.chorevo.shared"
+    namespace = "com.example.physiolens.shared"
     compileSdk = 36
 
     defaultConfig {
