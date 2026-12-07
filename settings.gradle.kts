@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Chorevo"
+rootProject.name = "PhysioLens"
 include(":app")
 include(":shared")
  

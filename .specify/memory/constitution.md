@@ -30,7 +30,7 @@ Anyone can call Firebase directly with the public config, so protection MUST liv
 `storage.rules`, Cloud Functions and App Check. Every new collection or file path MUST ship with rules
 (deny by default, owner-only for personal data) and rules tests under `rules-tests/`. Server-derived
 values (progress, streaks, adherence) MUST be computed by Cloud Functions, not trusted from the client.
-Secrets, keystores and tokens MUST NOT be committed; follow `SECURITY.md`.
+Secrets, keystores and tokens MUST NOT be committed; follow `specs/001-physio-self-guided-rehab/SECURITY.md`.
 
 ### IV. Preserve Working Behavior and Infrastructure
 This is a revamp, not a blank slate. Reusable infrastructure (auth, Firebase setup, camera and
@@ -89,6 +89,6 @@ review of affected specs, plans and tasks. Versioning is semantic: MAJOR for rem
 principles, MINOR for new principles or materially expanded guidance, PATCH for clarifications. Every
 plan MUST include a constitution check, and reviews MUST verify compliance with principles I to VII.
 Complexity that violates a principle MUST be justified in the plan's complexity table. Runtime guidance
-lives in `AGENTS.md`, `.agent/policies/`, `coding_guidelines.md` and `SECURITY.md`.
+lives in `AGENTS.md`, `.agent/policies/`, `coding_guidelines.md` and `specs/001-physio-self-guided-rehab/SECURITY.md`.
 
 **Version**: 1.1.1 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-07

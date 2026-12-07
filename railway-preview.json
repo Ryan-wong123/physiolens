@@ -2,7 +2,7 @@
   "artifact": {
     "source": "github-actions",
     "workflow": "android.yml",
-    "artifact_name": "chorevo-debug-apk",
+    "artifact_name": "physiolens-debug-apk",
     "name": "app-debug.apk",
     "content_type": "application/vnd.android.package-archive"
   }

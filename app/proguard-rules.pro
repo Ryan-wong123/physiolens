@@ -19,25 +19,25 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
-# ── Chorevo release (R8) ─────────────────────────────────────────────────────
+# ── PhysioLens release (R8) ─────────────────────────────────────────────────
 # Readable crash stack traces (upload mapping.txt to Play), without file names.
 -keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
 # Firestore maps these classes by reflection (toObject / set(object)): keep
 # their fields, getters/setters and no-arg constructors.
--keep class com.example.chorevo.dancelibrarylist.DanceLibraryModel { *; }
--keep class com.example.chorevo.dancelibrarylist.DanceComment { *; }
--keep class com.example.chorevo.community.GroupInvitation { *; }
+-keep class com.example.physiolens.dancelibrarylist.DanceLibraryModel { *; }
+-keep class com.example.physiolens.dancelibrarylist.DanceComment { *; }
+-keep class com.example.physiolens.community.GroupInvitation { *; }
 # DanceLibraryModel.template and everything inside it (PoseTemplateModels.kt).
--keep class com.example.chorevo.posedetection.PoseTemplate { *; }
--keep class com.example.chorevo.posedetection.PoseTrack { *; }
--keep class com.example.chorevo.posedetection.PoseFrame { *; }
--keep class com.example.chorevo.posedetection.PoseBounds { *; }
--keep class com.example.chorevo.posedetection.HandTrack { *; }
--keep class com.example.chorevo.posedetection.HandLandmarkFrame { *; }
--keep class com.example.chorevo.posedetection.PoseSelectionPreview { *; }
--keep class com.example.chorevo.posedetection.PoseSelectionCandidate { *; }
+-keep class com.example.physiolens.posedetection.PoseTemplate { *; }
+-keep class com.example.physiolens.posedetection.PoseTrack { *; }
+-keep class com.example.physiolens.posedetection.PoseFrame { *; }
+-keep class com.example.physiolens.posedetection.PoseBounds { *; }
+-keep class com.example.physiolens.posedetection.HandTrack { *; }
+-keep class com.example.physiolens.posedetection.HandLandmarkFrame { *; }
+-keep class com.example.physiolens.posedetection.PoseSelectionPreview { *; }
+-keep class com.example.physiolens.posedetection.PoseSelectionCandidate { *; }
 
 # Native-backed ML and 3D libraries (JNI looks classes up by name).
 -keep class com.google.mediapipe.** { *; }

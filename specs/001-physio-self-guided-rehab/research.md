@@ -5,7 +5,7 @@ Resolves every open technical question for `spec.md`. Each entry: Decision, Rati
 ## R1. Therapist verification (spec Open Question 1)
 
 - **Decision**: Manual review at launch. A therapist submits registration body, licence number and an optional document (private Storage path). An admin reviews and sets the status through an admin-only callable function. Verified status is stored in a server-written record and mirrored as a Firebase Auth custom claim (`therapist: true`). Rules and functions trust only the claim and the server record.
-- **Rationale**: Anyone can call Firebase directly (see `SECURITY.md`), so a client-written `role` field must never grant publishing or assignment rights. Manual review needs no external integration and fits a launch with a small number of therapists.
+- **Rationale**: Anyone can call Firebase directly (see `SECURITY.md`, in this same folder), so a client-written `role` field must never grant publishing or assignment rights. Manual review needs no external integration and fits a launch with a small number of therapists.
 - **Alternatives**: Registry API checks (varies by country, not available for all, can be added later behind the same status field); invitation-only therapist signup (simple, but blocks organic onboarding); self-declared role (rejected, unsafe).
 
 ## R2. Roles and privilege escalation

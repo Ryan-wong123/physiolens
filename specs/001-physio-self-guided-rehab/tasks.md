@@ -12,7 +12,7 @@
 
 - **[P]**: can run in parallel (different files, no unfinished dependency)
 - **[US#]**: user story from spec.md
-- Paths are relative to the repository root. `APP` means `app/src/main/java/com/example/chorevo`. `TEST` means `app/src/test/java/com/example/chorevo`. `ATEST` means `app/src/androidTest/java/com/example/chorevo`.
+- Paths are relative to the repository root. `APP` means `app/src/main/java/com/example/physiolens`. `TEST` means `app/src/test/java/com/example/physiolens`. `ATEST` means `app/src/androidTest/java/com/example/physiolens`. (The Kotlin package was renamed from `com.example.chorevo` on 2026-12-07; the Gradle `applicationId` and Firebase registration stay `com.example.chorevo` — see `plan.md` Structure Decision.)
 - Field limits live in `data-model.md`; tasks cite `data-model.md` `Entity.field` instead of repeating limits.
 - Mapping to plan.md phases: Phase 1-2 = plan phase 1; US3, US1 = plan phase 2; US2, US4, US5 = plan phase 3; US8, US9 = plan phase 4; US10, US7, US6 = plan phase 5; Phase 13 = plan phase 6; Phase 14 = plan phase 7.
 
@@ -207,7 +207,7 @@
 - [ ] T087 [US9] Build patient "My therapist" screens: accept invite by code (and ask which categories to share, default none, before activating), sharing toggles per category, alerts toggle, end link, in `APP/therapist/PatientLinkScreen.kt` and `LinkRepository.kt` (FR-100, FR-102, FR-104)
 - [ ] T088 [US9] Build therapist "My Patients" list, invite creation (code and QR using `APP/community/InviteQr.kt`), and patient detail view of the summary in `APP/therapist/MyPatientsScreen.kt` and `PatientDetailScreen.kt` (FR-105)
 - [ ] T089 [US9] Build assign-program flow with per-patient adjustments and note in `APP/therapist/AssignProgramScreen.kt`; show assigning therapist in the patient's plan in `APP/program/TodayPlanScreen.kt` (FR-101, constitution I)
-- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/ChorevoMessagingService.kt` and `functions/links.js`
+- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/PhysioLensMessagingService.kt` and `functions/links.js`
 
 **Checkpoint**: US9 verified independently; P1 scope complete.
 
@@ -337,7 +337,7 @@
 - [ ] T135 Remove retired functions (`rewardsFromSession`, `weeklyChallenges`, `danceDerivedFields`, `danceShare`, `danceLikeCount`, dance branches) and their tests after migration step 4 in `functions/`
 - [ ] T136 Remove rules for `danceLibrary`, `danceLearningSessions`, points, session rewards from `firestore.rules`, `storage.rules`, and delete or update tests in `rules-tests/dance-privacy.test.js` and `rules-tests/firestore-gaps.test.js`
 - [ ] T137 Update `firestore.indexes.json` for new queries (exercises by body area and visibility, programs, reports, summaries) and remove dance indexes
-- [ ] T138 Update the remaining root documents to match the built PhysioLens app and remove dance-era content: `README.md`, `SECURITY.md` (new roles, links, summaries, moderation, retention), `DEPLOYMENT.md`, and the package list in `coding_guidelines.md`; do not recreate `prd.md`, `architecture.md`, `agent.md`, `tasks.md` or `testcase.md` because `specs/001-physio-self-guided-rehab/` (spec, plan, tasks, quickstart) is the single source of truth; verify with a search that no root document describes dance features as current or points to a deleted file
+- [ ] T138 Update the remaining root documents to match the built PhysioLens app and remove dance-era content: `README.md`, `DEPLOYMENT.md`, the package list in `coding_guidelines.md`, and this folder's `SECURITY.md` (new roles, links, summaries, moderation, retention; moved here from the repository root on 2026-12-07); do not recreate `prd.md`, `architecture.md`, `agent.md`, `tasks.md`, `testcase.md`, `briefs/chorevo.md` or `personas.json` because `specs/001-physio-self-guided-rehab/` (spec, plan, tasks, quickstart) is the single source of truth; verify with a search that no root document describes dance features as current or points to a deleted file
 - [ ] T139 Update CI workflows `.github/workflows/android.yml` and `firebase.yml` for new test suites and the Firebase emulator; leave `.github/workflows/ios.yml` unchanged because iOS is out of scope, and confirm no edits to `shared/` are needed (constitution technical constraints)
 
 ---

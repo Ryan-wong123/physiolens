@@ -28,7 +28,7 @@ fun signingValue(property: String, env: String): String? =
 val releaseStoreFile = signingValue("storeFile", "CHOREVO_KEYSTORE_FILE")
 
 android {
-    namespace = "com.example.chorevo"
+    namespace = "com.example.physiolens"
     compileSdk = 36
 
     defaultConfig {

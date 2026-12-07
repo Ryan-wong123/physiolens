@@ -1,15 +1,15 @@
-# Chorevo
+# PhysioLens
 
-Chorevo is an Android dance-learning app built with Kotlin and Jetpack Compose. It combines a TikTok-style dance library, live AR practice with pose detection, analytics dashboards, educator uploads, reminders, streaks, achievements, and leaderboards.
+PhysioLens is an Android dance-learning app built with Kotlin and Jetpack Compose. It combines a TikTok-style dance library, live AR practice with pose detection, analytics dashboards, educator uploads, reminders, streaks, achievements, and leaderboards.
 
-> Package: `com.example.chorevo`  
+> Kotlin package: `com.example.physiolens` (Gradle `applicationId` stays `com.example.chorevo`; see `specs/001-physio-self-guided-rehab/plan.md` Structure Decision)  
 > Module: `:app`  
 > Min SDK: `26`  
 > Compile / Target SDK: `36`
 
 ## What the App Does
 
-Chorevo supports two main user journeys:
+PhysioLens supports two main user journeys:
 
 - Learners can sign in, browse dance videos, start guided practice sessions, review their analytics, track streaks and achievements, and appear on leaderboards.
 - Educators can upload dance demo videos, generate pose templates from the uploaded video, and review how other users perform on their uploaded dances.
@@ -103,7 +103,7 @@ Chorevo supports two main user journeys:
 │       │   │   ├── pose_landmarker_lite.task
 │       │   │   ├── pose_landmarker_full.task
 │       │   │   └── holistic_landmarker.task
-│       │   ├── java/com/example/chorevo/
+│       │   ├── java/com/example/physiolens/
 │       │   └── res/
 │       ├── test/
 │       └── androidTest/
@@ -119,11 +119,11 @@ Chorevo supports two main user journeys:
 
 ## Code Organization
 
-The main source package is `app/src/main/java/com/example/chorevo/`.
+The main source package is `app/src/main/java/com/example/physiolens/`.
 
 ### Entry points
 
-- `Chorevo.kt`
+- `PhysioLens.kt`
   - Application class
   - Initializes Firebase
   - Installs Firebase App Check debug provider in debug builds
@@ -187,7 +187,7 @@ The main source package is `app/src/main/java/com/example/chorevo/`.
   - Firebase configuration required at runtime
 - `DEPLOYMENT.md`
   - deploying Firebase by hand and the full Play Store release checklist
-- `SECURITY.md`
+- `specs/001-physio-self-guided-rehab/SECURITY.md`
   - how the app protects users and data, and known limitations
 
 ## Build Requirements
@@ -322,11 +322,11 @@ app/build/outputs/apk/debug/app-debug.apk
 
 Each Android CI run uploads (kept 3 days; an upload that fails, for example because the account's artifact storage is full, doesn't fail the build):
 
-- `chorevo-debug-apk`: the debug APK, installable for testing.
-- `chorevo-release-apk`: the release APK. It is signed and installable only
+- `physiolens-debug-apk`: the debug APK, installable for testing.
+- `physiolens-release-apk`: the release APK. It is signed and installable only
   when the release signing secrets are set (see Setup for Release); otherwise
   it is `app-release-unsigned.apk`, which Android won't install.
-- `chorevo-release-aab`: the signed App Bundle for Google Play (only when
+- `physiolens-release-aab`: the signed App Bundle for Google Play (only when
   the signing secrets are set).
 - `instrumented-test-results`: emulator test reports (only when tests fail).
 
@@ -343,7 +343,7 @@ build is left unsigned. The key and its passwords are never committed:
 ### 1. Create your upload key (once)
 
 ```bash
-keytool -genkeypair -v -keystore chorevo-upload-key.jks -alias upload \
+keytool -genkeypair -v -keystore physiolens-upload-key.jks -alias upload \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
@@ -367,13 +367,13 @@ In GitHub, go to **Settings → Secrets and variables → Actions** and add:
 
 | Secret | Value |
 |---|---|
-| `RELEASE_KEYSTORE_BASE64` | output of `base64 -w0 chorevo-upload-key.jks` (macOS: `base64 -i chorevo-upload-key.jks`) |
+| `RELEASE_KEYSTORE_BASE64` | output of `base64 -w0 physiolens-upload-key.jks` (macOS: `base64 -i physiolens-upload-key.jks`) |
 | `RELEASE_KEYSTORE_PASSWORD` | the keystore password |
 | `RELEASE_KEY_ALIAS` | `upload` |
 | `RELEASE_KEY_PASSWORD` | the key password |
 
 From then on, the CI build job produces a signed, installable release APK and
-a signed `chorevo-release-aab` you can upload to Play. The key only exists on
+a signed `physiolens-release-aab` you can upload to Play. The key only exists on
 the build machine during the build and is deleted afterwards. Pull requests
 from forks don't get secrets, so their builds stay unsigned.
 
@@ -391,7 +391,7 @@ Then add the SHA-1 and SHA-256 fingerprints of **both** keys:
 Your upload key's fingerprints:
 
 ```bash
-keytool -list -v -keystore chorevo-upload-key.jks -alias upload
+keytool -list -v -keystore physiolens-upload-key.jks -alias upload
 ```
 
 Google's app signing key fingerprints are in Play Console → Test and release →

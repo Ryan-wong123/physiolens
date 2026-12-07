@@ -1,4 +1,4 @@
-# Deploying and releasing Chorevo
+# Deploying and releasing PhysioLens
 
 Everything needed to deploy the Firebase backend and to release the Android
 app on Google Play, in order. Tick items off as you go.
@@ -136,7 +136,7 @@ committed (`*.jks`, `*.keystore` and `keystore.properties` are gitignored).
 1. Create the key and keep it, and its passwords, somewhere safe (a password
    manager). If you lose it, you have to ask Google to reset the upload key.
    ```
-   keytool -genkeypair -v -keystore chorevo-upload-key.jks -alias upload \
+   keytool -genkeypair -v -keystore physiolens-upload-key.jks -alias upload \
      -keyalg RSA -keysize 2048 -validity 10000
    ```
 2. **Local builds:** copy `keystore.properties.example` to
@@ -145,16 +145,16 @@ committed (`*.jks`, `*.keystore` and `keystore.properties` are gitignored).
    the App Bundle for Play.
 3. **CI:** add these repository secrets (GitHub → Settings → Secrets and
    variables → Actions):
-   - `RELEASE_KEYSTORE_BASE64`: the output of `base64 -w0 chorevo-upload-key.jks`
-     (on macOS, `base64 -i chorevo-upload-key.jks`)
+   - `RELEASE_KEYSTORE_BASE64`: the output of `base64 -w0 physiolens-upload-key.jks`
+     (on macOS, `base64 -i physiolens-upload-key.jks`)
    - `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` (`upload`) and
      `RELEASE_KEY_PASSWORD`
 
    With these set, the Android CI build job signs the release APK and also
-   uploads a signed `chorevo-release-aab` for Play. Secrets aren't available
+   uploads a signed `physiolens-release-aab` for Play. Secrets aren't available
    to pull requests from forks, so those builds stay unsigned.
 4. Get the key's fingerprints (for Firebase and `assetlinks.json`):
-   `keytool -list -v -keystore chorevo-upload-key.jks -alias upload`.
+   `keytool -list -v -keystore physiolens-upload-key.jks -alias upload`.
 
 Signed release builds also upload their R8 mapping file to Crashlytics, so
 crash reports from users are readable. Unsigned builds skip that upload.
@@ -291,7 +291,7 @@ Update this table whenever the app starts collecting something new.
 2. **16 KB pages:** Play requires native libraries to support 16 KB page
    sizes for Android 15+ targets. Check TensorFlow Lite, MediaPipe and
    Filament with the APK Analyzer or `zipalign -c -P 16 -v 4 app-release.apk`.
-3. **Internal testing:** upload the App Bundle (`chorevo-release-aab` from CI,
+3. **Internal testing:** upload the App Bundle (`physiolens-release-aab` from CI,
    or `./gradlew bundleRelease`) to the internal testing track and have a few
    people use it for a few days.
 4. **Production:** promote the build, ideally as a staged rollout (e.g. 10%,
@@ -303,7 +303,7 @@ Update this table whenever the app starts collecting something new.
   errors, readable thanks to the uploaded mapping files.
 - **Analytics** (Firebase Console → Analytics → Events): sign-ups, uploads,
   practice sessions and group activity. The event list is defined in
-  the app's telemetry code (`app/src/main/java/com/example/chorevo/core/telemetry/`)
+  the app's telemetry code (`app/src/main/java/com/example/physiolens/core/telemetry/`)
   and must carry no health data (see the constitution, principle II).
 - **App Check** metrics, until enforcement is on.
 - **Billing** and function alerts.

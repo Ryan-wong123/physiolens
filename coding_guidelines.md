@@ -1,4 +1,14 @@
-# Chorevo Coding Guidelines
+# PhysioLens Coding Guidelines
+
+The app is being revamped from a dance-learning app (formerly "Chorevo") into a
+self-guided physiotherapy app; see `specs/001-physio-self-guided-rehab/` for the
+current spec, plan and tasks. Until that migration lands, the sections below
+(package list, dance/AR-specific rules) describe the app as it exists in the
+code today, including packages such as `danceactivity` and `dancelibrarylist`
+that are scheduled for retirement per `tasks.md` Phase 13. New feature work
+should follow the package names in `plan.md`'s Source Code tree (`exercise`,
+`program`, `progress`, `safety`, `therapist`) instead of adding to the dance
+packages.
 
 ## 1. Project Defaults
 

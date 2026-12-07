@@ -67,7 +67,7 @@ specs/001-physio-self-guided-rehab/
 ### Source Code (repository root)
 
 ```text
-app/src/main/java/com/example/chorevo/
+app/src/main/java/com/example/physiolens/
 ├── exercise/              # NEW: library, exercise detail, live session screen, RepCounter,
 │                          #      FormRuleEvaluator, RangeOfMotionTracker, reference loader
 ├── program/               # NEW: program browse, enrollment, today's plan, schedule snapshot
@@ -95,7 +95,7 @@ rules-tests/               # new suites: roles, links, summaries, exercises, mod
 scripts/                   # migration script for dance data (admin only)
 ```
 
-**Structure Decision**: Keep the single Android module and existing package conventions from `coding_guidelines.md`. Add feature packages instead of renaming the application id. Retire dance packages after replacements pass their tests, so the app keeps building throughout.
+**Structure Decision**: Keep the single Android module and existing package conventions from `coding_guidelines.md`. The Kotlin source package was renamed `com.example.chorevo` → `com.example.physiolens` (directories, package declarations, and the `Chorevo`/`ChorevoMessagingService`/`ChorevoTheme` classes) on 2026-12-07; the Gradle `applicationId` and the Firebase project's registered `google-services.json` package name stay `com.example.chorevo`, since changing those requires re-registering the app in the Firebase console and would break existing deep links and Google Sign-In. Add feature packages instead of renaming the application id. Retire dance packages after replacements pass their tests, so the app keeps building throughout.
 
 ## Planning decisions for the spec's open items
 
@@ -112,7 +112,7 @@ scripts/                   # migration script for dance data (admin only)
 3. **Programs and progress**: program browse and enrollment, today's plan, consistency function, progress screens, reminders tied to schedule.
 4. **Therapist**: verification flow, authoring with reference generation and review, publish, invites and links, assignments, consent-scoped summaries, pain alerts.
 5. **Community adaptation**: exercise likes and comments, groups reframing, report and hide flow, consistency-only leaderboard, share links.
-6. **Migration and cleanup**: Room migration, dance data script, retire dance packages, functions and rules, update the remaining root docs (`SECURITY.md`, `README.md`, `DEPLOYMENT.md`, `coding_guidelines.md`). The old `prd.md`, `architecture.md`, `agent.md`, `tasks.md` and `testcase.md` were deleted on 2026-12-07; `specs/001-physio-self-guided-rehab/` is the single source of truth for requirements, design and tasks.
+6. **Migration and cleanup**: Room migration, dance data script, retire dance packages, functions and rules, update the remaining root docs (`README.md`, `DEPLOYMENT.md`, `coding_guidelines.md`) and this folder's `SECURITY.md` (moved here from the repository root on 2026-12-07). The old `prd.md`, `architecture.md`, `agent.md`, `tasks.md`, `testcase.md`, `briefs/chorevo.md` and `personas.json` were deleted on 2026-12-07; `specs/001-physio-self-guided-rehab/` is the single source of truth for requirements, design and tasks.
 7. **Acceptance**: quickstart run, accessibility and privacy checks, pilot measures.
 
 Phases 2 and 4 can run in parallel after phase 1 if rules and contracts are stable.
