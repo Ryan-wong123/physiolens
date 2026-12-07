@@ -147,7 +147,7 @@ class AuthViewModelTest {
 
         assertEquals("Please enter a display name.", vm.uiState.value.status)
         assertFalse(vm.uiState.value.loading)
-        coVerify(exactly = 0) { repo.signUp(any(), any(), any()) }
+        coVerify(exactly = 0) { repo.signUp(any(), any(), any(), any()) }
     }
 
     @Test
@@ -161,13 +161,13 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Use a password with at least 8 characters.", vm.uiState.value.status)
-        coVerify(exactly = 0) { repo.signUp(any(), any(), any()) }
+        coVerify(exactly = 0) { repo.signUp(any(), any(), any(), any()) }
         assertTrue(telemetry.events.isEmpty())
     }
 
     @Test
     fun submit_signupPasswordOfExactlyEightCharacters_isAccepted() = runTest {
-        coEvery { repo.signUp("a@b.com", "12345678", "Ann") } returns Result.success(profile)
+        coEvery { repo.signUp("a@b.com", "12345678", "Ann", UserRole.PATIENT) } returns Result.success(profile)
         vm.setMode(AuthMode.SIGNUP)
         vm.setEmail("a@b.com")
         vm.setPassword("12345678")
@@ -176,7 +176,7 @@ class AuthViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.signUp("a@b.com", "12345678", "Ann") }
+        coVerify(exactly = 1) { repo.signUp("a@b.com", "12345678", "Ann", UserRole.PATIENT) }
         assertNull(vm.uiState.value.status)
     }
 
@@ -185,7 +185,7 @@ class AuthViewModelTest {
     @Test
     fun submit_signupSuccess_trimsInputs_emitsAuthed_andLogsSignUp() = runTest {
         val events = collectEvents()
-        coEvery { repo.signUp("a@b.com", "password1", "Ann") } returns Result.success(profile)
+        coEvery { repo.signUp("a@b.com", "password1", "Ann", UserRole.PATIENT) } returns Result.success(profile)
         vm.setMode(AuthMode.SIGNUP)
         vm.setEmail("  a@b.com  ")
         vm.setPassword("password1")
@@ -194,7 +194,7 @@ class AuthViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { repo.signUp("a@b.com", "password1", "Ann") }
+        coVerify(exactly = 1) { repo.signUp("a@b.com", "password1", "Ann", UserRole.PATIENT) }
         assertEquals(listOf<AuthEvent>(AuthEvent.Authed(profile)), events)
         assertEquals(
             listOf(AnalyticsEvents.SIGN_UP to mapOf(AnalyticsEvents.PARAM_METHOD to "email")),
@@ -209,7 +209,7 @@ class AuthViewModelTest {
     @Test
     fun submit_signupEmailCollision_showsGenericMessage_andEmitsNothing() = runTest {
         val events = collectEvents()
-        coEvery { repo.signUp(any(), any(), any()) } returns
+        coEvery { repo.signUp(any(), any(), any(), any()) } returns
             Result.failure(mockk<FirebaseAuthUserCollisionException>())
         vm.setMode(AuthMode.SIGNUP)
         vm.setEmail("a@b.com")
@@ -230,7 +230,7 @@ class AuthViewModelTest {
 
     @Test
     fun submit_signupWeakPasswordFromServer_showsStrongerPasswordMessage() = runTest {
-        coEvery { repo.signUp(any(), any(), any()) } returns
+        coEvery { repo.signUp(any(), any(), any(), any()) } returns
             Result.failure(mockk<FirebaseAuthWeakPasswordException>())
         vm.setMode(AuthMode.SIGNUP)
         vm.setEmail("a@b.com")
@@ -257,7 +257,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         coVerify(exactly = 1) { repo.signIn("a@b.com", " pw ") }
-        coVerify(exactly = 0) { repo.signUp(any(), any(), any()) }
+        coVerify(exactly = 0) { repo.signUp(any(), any(), any(), any()) }
         assertEquals(listOf<AuthEvent>(AuthEvent.Authed(profile)), events)
         assertEquals(
             listOf(AnalyticsEvents.LOGIN to mapOf(AnalyticsEvents.PARAM_METHOD to "email")),
@@ -381,7 +381,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Enter a valid email address.", vm.uiState.value.status)
-        coVerify(exactly = 0) { repo.signUp(any(), any(), any()) }
+        coVerify(exactly = 0) { repo.signUp(any(), any(), any(), any()) }
     }
 
     @Test

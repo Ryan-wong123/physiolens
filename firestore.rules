@@ -10,6 +10,17 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // Capabilities come only from custom claims that Cloud Functions set
+    // (functions/roles.js). The profile `role` field is a sign-up preference
+    // and is never read for authorization (research R1, R2).
+    function isVerifiedTherapist() {
+      return signedIn() && request.auth.token.get('therapist', false) == true;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
     // ── Shared validation ─────────────────────────────────────────────────
     // Client timestamps (epoch ms) must be close to the server's clock, so
     // nobody can pin content to the top or bottom of a list by forging dates.
@@ -154,8 +165,10 @@ service cloud.firestore {
         && (!('displayName' in changed) || isName(data.displayName))
         && (!('photoUrl' in changed) || isOptionalHttpsUrl(data.photoUrl))
         && (!('lastSeen' in changed) || data.lastSeen is int)
-        // Roles are never granted from the client.
-        && (!('role' in changed) || data.role == 'USER');
+        // `role` is only the sign-up preference. It grants nothing: no rule
+        // authorizes from it (see isVerifiedTherapist and isAdmin).
+        && (!('role' in changed) || data.role in ['PATIENT', 'THERAPIST'])
+        && (!('leaderboardOptIn' in changed) || data.leaderboardOptIn is bool);
     }
 
     // Profiles: other users may read one profile at a time (name, photo,
@@ -164,17 +177,35 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow create: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'lastSeen', 'username'])
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'lastSeen', 'username', 'leaderboardOptIn'])
         && validProfileFields(request.resource.data, request.resource.data.keys())
         && usernameClaimOk(uid);
       allow update: if isOwner(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'lastSeen', 'username', 'email'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'lastSeen', 'username', 'email', 'leaderboardOptIn'])
         // Email may only be removed (older app versions stored it).
         && !('email' in request.resource.data)
         && validProfileFields(request.resource.data, request.resource.data.diff(resource.data).affectedKeys())
         && usernameClaimOk(uid)
         && oldUsernameReleased();
       allow delete: if false;
+
+      // Safety acknowledgement (spec FR-002, research R12). Exercise sessions
+      // and pain logs require this document to exist (added with those rules).
+      // It is created once; a later notice version may replace it, never lower it.
+      match /consents/safety {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['version', 'acknowledgedAt'])
+          && request.resource.data.version is int
+          && request.resource.data.version >= 1
+          && isRecent(request.resource.data.acknowledgedAt, hourMs());
+        allow update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['version', 'acknowledgedAt'])
+          && request.resource.data.version is int
+          && request.resource.data.version > resource.data.version
+          && isRecent(request.resource.data.acknowledgedAt, hourMs());
+        allow delete: if false;
+      }
 
       // Rewards are computed by Cloud Functions from synced practice
       // sessions (functions/rewards.js); the app can only read them.
@@ -554,6 +585,28 @@ service cloud.firestore {
         && (resource.data.inviteeUid == request.auth.uid
           || resource.data.inviterUid == request.auth.uid
           || isGroupOwner(resource.data.groupId));
+    }
+
+    // Therapist verification request (research R1). The owner submits one
+    // `pending` request; an admin decides through a Cloud Function, which is
+    // the only writer of `status`, `reviewedAt` and `reviewerUid`. The
+    // optional document is a private Storage file under verification/{uid}/.
+    match /therapistVerification/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['status', 'body', 'licenceRef', 'submittedAt', 'documentPath'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 100
+        && request.resource.data.licenceRef is string
+        && request.resource.data.licenceRef.size() > 0
+        && request.resource.data.licenceRef.size() <= 60
+        && isRecent(request.resource.data.submittedAt, hourMs())
+        && (!('documentPath' in request.resource.data)
+          || (request.resource.data.documentPath is string
+            && request.resource.data.documentPath.matches('verification/' + uid + '/[A-Za-z0-9._-]{1,128}')));
+      allow update, delete: if false;
     }
 
     // Invite code -> group, so a code can open a private group the user can't

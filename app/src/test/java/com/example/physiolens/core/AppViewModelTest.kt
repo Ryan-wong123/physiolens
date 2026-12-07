@@ -13,6 +13,7 @@ import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
 import com.example.physiolens.firebase.UserProfile
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.notification.NotificationPreferencesDataStore
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -414,6 +415,46 @@ class AppViewModelTest {
         vm.openWeeklyChallenges()
         assertTrue(vm.navigateBack())
         assertEquals(Screen.PROFILE, vm.uiState.value.screen)
+    }
+
+    @Test
+    fun onAuthed_patientStartsOnHome_therapistOnMyContent() {
+        vm.onAuthed(makeProfile())
+        assertEquals(Screen.HOME, vm.uiState.value.screen)
+
+        vm.onAuthed(makeProfile().copy(role = UserRole.THERAPIST))
+        assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
+    }
+
+    @Test
+    fun patientTabs_exercisesAndProgress_goBackToHome() {
+        vm.onAuthed(makeProfile())
+        listOf<() -> Unit>(vm::openExercises, vm::openProgress).forEach { open ->
+            open()
+            assertTrue(vm.navigateBack())
+            assertEquals(Screen.HOME, vm.uiState.value.screen)
+        }
+    }
+
+    @Test
+    fun therapistTabs_goBackToMyContent_andMyContentLeavesTheApp() {
+        vm.onAuthed(makeProfile().copy(role = UserRole.THERAPIST))
+        listOf<() -> Unit>(vm::openMyPatients, vm::openCommunity, vm::openProfile).forEach { open ->
+            open()
+            assertTrue(vm.navigateBack())
+            assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
+        }
+        assertFalse(vm.navigateBack())
+    }
+
+    @Test
+    fun therapistSettings_goToProfile_thenToMyContent() {
+        vm.onAuthed(makeProfile().copy(role = UserRole.THERAPIST))
+        vm.openSettings()
+        assertTrue(vm.navigateBack())
+        assertEquals(Screen.PROFILE, vm.uiState.value.screen)
+        assertTrue(vm.navigateBack())
+        assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
     }
 
     @Test

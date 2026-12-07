@@ -83,6 +83,7 @@ class FirebaseAuthRepositoryTest {
         every { snapshot.getString("displayName") } returns "Mark"
         every { snapshot.getString("photoUrl") } returns null
         every { snapshot.getString("username") } returns null
+        every { snapshot.getString("role") } returns null
         every {
             leaderboardDoc.set(any<Map<String, Any?>>(), SetOptions.merge())
         } returns Tasks.forResult(null)
@@ -100,7 +101,7 @@ class FirebaseAuthRepositoryTest {
         assertEquals("uid123", profile.uid)
         assertEquals("a@b.com", profile.email)
         assertEquals("Mark", profile.displayName)
-        assertEquals(UserRole.USER, profile.role)
+        assertEquals(UserRole.PATIENT, profile.role)
 
         verify(exactly = 1) {
             auth.createUserWithEmailAndPassword("a@b.com", "pass123")
@@ -111,8 +112,8 @@ class FirebaseAuthRepositoryTest {
         verify(exactly = 1) {
             docRef.set(
                 match<Map<String, Any?>> { m: Map<String, Any?> ->
-                    // No email or role in the readable profile.
-                    m["displayName"] == "Mark" && m["email"] is FieldValue && !m.containsKey("role")
+                    // No email in the readable profile; the sign-up role preference is stored.
+                    m["displayName"] == "Mark" && m["email"] is FieldValue && m["role"] == "PATIENT"
                 },
                 SetOptions.merge()
             )
@@ -175,6 +176,7 @@ class FirebaseAuthRepositoryTest {
         every { snapshot.getString("displayName") } returns "  Devin  "
         every { snapshot.getString("photoUrl") } returns null
         every { snapshot.getString("username") } returns null
+        every { snapshot.getString("role") } returns null
 
         every {
             docRef.set(any<Map<String, Any?>>(), SetOptions.merge())
@@ -196,7 +198,7 @@ class FirebaseAuthRepositoryTest {
         assertEquals("uid999", profile.uid)
         assertEquals("real@user.com", profile.email)
         assertEquals("Devin", profile.displayName)
-        assertEquals(UserRole.USER, profile.role)
+        assertEquals(UserRole.PATIENT, profile.role)
         assertNull(profile.photoUrl)
 
         verify(exactly = 1) { auth.signInWithEmailAndPassword("x@y.com", "pw") }
@@ -250,6 +252,7 @@ class FirebaseAuthRepositoryTest {
         every { snapshot.getString("displayName") } returns "Google User"
         every { snapshot.getString("photoUrl") } returns null
         every { snapshot.getString("username") } returns null
+        every { snapshot.getString("role") } returns null
         every { leaderboardDoc.set(any<Map<String, Any?>>(), SetOptions.merge()) } returns Tasks.forResult(null)
 
         val result = repo.signInWithGoogle("id-token-123")
@@ -297,6 +300,7 @@ class FirebaseAuthRepositoryTest {
         every { snapshot.getString("displayName") } returns storedName
         every { snapshot.getString("photoUrl") } returns storedPhoto
         every { snapshot.getString("username") } returns null
+        every { snapshot.getString("role") } returns null
         every { docRef.set(any<Map<String, Any?>>(), SetOptions.merge()) } returns Tasks.forResult(null)
         every { leaderboardDoc.set(any<Map<String, Any?>>(), SetOptions.merge()) } returns Tasks.forResult(null)
         return Triple(makeRepo(auth, db), docRef, leaderboardDoc)

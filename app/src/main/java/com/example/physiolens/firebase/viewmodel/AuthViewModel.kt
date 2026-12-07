@@ -14,6 +14,7 @@ import com.example.physiolens.firebase.AuthMode
 import com.example.physiolens.firebase.AuthProvider
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
 import com.example.physiolens.firebase.UserProfile
+import com.example.physiolens.firebase.UserRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,8 @@ data class AuthUiState(
     val email: String = "",
     val password: String = "",
     val displayName: String = "",
+    /** Sign-up choice; a preference only, therapist abilities need verification. */
+    val role: UserRole = UserRole.PATIENT,
     val status: String? = null,
     val loading: Boolean = false,
     val passwordVisible: Boolean = false,
@@ -77,6 +80,8 @@ class AuthViewModel @Inject constructor(
     fun setPassword(v: String) = _uiState.update { it.copy(password = v) }
     /** Updates the display name field. */
     fun setDisplayName(v: String) = _uiState.update { it.copy(displayName = v) }
+    /** Sets whether the new account is a patient or a physiotherapist. */
+    fun setRole(v: UserRole) = _uiState.update { it.copy(role = v) }
     /** Toggles whether the password field is currently visible. */
     fun togglePasswordVisible() = _uiState.update { it.copy(passwordVisible = !it.passwordVisible) }
 
@@ -103,7 +108,8 @@ class AuthViewModel @Inject constructor(
                 repo.signUp(
                     email = s.email.trim(),
                     password = s.password,
-                    displayName = s.displayName.trim()
+                    displayName = s.displayName.trim(),
+                    role = s.role
                 )
             } else {
                 repo.signIn(s.email.trim(), s.password)

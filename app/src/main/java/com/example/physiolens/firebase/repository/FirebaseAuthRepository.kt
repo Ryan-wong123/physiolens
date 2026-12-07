@@ -28,7 +28,8 @@ class FirebaseAuthRepository @Inject constructor(
     suspend fun signUp(
         email: String,
         password: String,
-        displayName: String
+        displayName: String,
+        role: UserRole = UserRole.PATIENT
     ): Result<UserProfile> = runCatching {
         val res = auth.createUserWithEmailAndPassword(email, password).await()
         val user = res.user ?: error("Signup failed")
@@ -37,7 +38,8 @@ class FirebaseAuthRepository @Inject constructor(
         syncUserProfile(
             user = user,
             fallbackEmail = email,
-            explicitDisplayName = displayName.trim()
+            explicitDisplayName = displayName.trim(),
+            newRole = role
         )
     }
 
@@ -101,7 +103,7 @@ class FirebaseAuthRepository @Inject constructor(
             uid = user.uid,
             email = user.email,
             displayName = snap.getString("displayName")?.trim(),
-            role = UserRole.USER,
+            role = UserRole.fromWire(snap.getString("role")),
             photoUrl = snap.getString("photoUrl"),
             username = snap.getString("username")?.takeUnless { it.isBlank() }
         )
@@ -148,6 +150,7 @@ class FirebaseAuthRepository @Inject constructor(
         user: FirebaseUser,
         fallbackEmail: String? = user.email,
         explicitDisplayName: String? = null,
+        newRole: UserRole? = null,
         fallbackDisplayName: String? = null,
         fallbackPhotoUrl: String? = user.photoUrl?.toString()
     ): UserProfile {
@@ -164,7 +167,7 @@ class FirebaseAuthRepository @Inject constructor(
 
         // Profiles are readable by other users, so no email here (it comes from
         // Firebase Auth); older versions stored it, so remove it. The role is
-        // never written by the app.
+        // only a sign-up preference and is written once, when the account is created.
         val fields = mutableMapOf<String, Any?>(
             "uid" to user.uid,
             "email" to FieldValue.delete(),
@@ -173,6 +176,7 @@ class FirebaseAuthRepository @Inject constructor(
         // Only write name/photo when there is a value, so merge never nulls them out.
         if (displayName != null) fields["displayName"] = displayName
         if (photoUrl != null) fields["photoUrl"] = photoUrl
+        if (newRole != null) fields["role"] = newRole.wire
 
         userRef.set(fields, SetOptions.merge()).await()
         // The leaderboard copy of name and photo is kept by a Cloud Function.
@@ -181,7 +185,7 @@ class FirebaseAuthRepository @Inject constructor(
             uid = user.uid,
             email = user.email ?: fallbackEmail,
             displayName = displayName,
-            role = UserRole.USER,
+            role = newRole ?: UserRole.fromWire(existing.getString("role")),
             photoUrl = photoUrl,
             username = username
         )

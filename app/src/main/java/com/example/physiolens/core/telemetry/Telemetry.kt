@@ -5,7 +5,9 @@ package com.example.physiolens.core.telemetry
  * behind one interface, so ViewModels can be tested with [NoOpTelemetry].
  *
  * Never put personal data (names, emails, free text) into events or keys:
- * ids, counts, scores and enum-like strings only.
+ * ids, counts, scores and enum-like strings only. Health data (pain, notes,
+ * conditions, exercise-session details) is never allowed; [TelemetryPrivacy]
+ * enforces this before anything is sent.
  */
 interface Telemetry {
     /** Ties events and crash reports to the signed-in user's id (null on sign-out). */

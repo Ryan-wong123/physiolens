@@ -3,7 +3,7 @@ package com.example.physiolens.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ── Brand ────────────────────────────────────────────────────────────────────
-// PhysioLens "stage" palette: brand teal as the primary, neon magenta as the accent.
+// PhysioLens palette: calm brand teal as the primary, warm coral as the accent.
 
 /** Original PhysioLens brand teal. */
 val BrandTeal = Color(0xFF00B8C8)
@@ -13,10 +13,10 @@ val Teal300 = Color(0xFF3FE3EE)
 val Teal700 = Color(0xFF00737E)
 val Teal900 = Color(0xFF00363B)
 
-val Magenta300 = Color(0xFFFF7AB0)
-val Magenta400 = Color(0xFFFF3D8B)
-val Magenta600 = Color(0xFFD01C69)
-val Magenta900 = Color(0xFF3F0020)
+val Coral300 = Color(0xFFFFB09A)
+val Coral400 = Color(0xFFFF7A5C)
+val Coral600 = Color(0xFFC2410C)
+val Coral900 = Color(0xFF3F1408)
 
 val Violet300 = Color(0xFFB3A1FF)
 val Violet600 = Color(0xFF5B3FE0)
@@ -26,7 +26,7 @@ val Green700 = Color(0xFF15803D)
 val Red300 = Color(0xFFFF8A8A)
 val Red700 = Color(0xFFC62828)
 
-// ── Dark "stage" surfaces ────────────────────────────────────────────────────
+// ── Dark surfaces ────────────────────────────────────────────────────
 val Ink950 = Color(0xFF0A0A10)
 val Ink900 = Color(0xFF111119)
 val Ink850 = Color(0xFF16161F)

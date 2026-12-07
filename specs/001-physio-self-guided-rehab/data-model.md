@@ -8,8 +8,8 @@ Cloud: Firestore (F) and Storage (S). Device: Room (R) and DataStore (D). "Fn" m
 |---|---|---|---|
 | User profile | F `users/{uid}` (kept) | uid, displayName, photoUrl, username, role (`PATIENT` or `THERAPIST`, preference only), lastSeen, leaderboardOptIn | owner |
 | Recovery context | F `users/{uid}/recovery/context` | bodyAreas[], conditionLabel (free text, 100 chars), clinicianCleared (bool), updatedAt | owner |
-| Safety consent | F `users/{uid}/consents/safety` | version, acknowledgedAt (server time) | owner, create once per version |
-| Therapist verification | F `therapistVerification/{uid}` | status (`pending`, `verified`, `rejected`, `suspended`), body, licenceRef, submittedAt, reviewedAt, reviewerUid | owner creates `pending` submission; status changes Fn |
+| Safety consent | F `users/{uid}/consents/safety` | version, acknowledgedAt (server time) | owner; created once, replaced only by a higher version |
+| Therapist verification | F `therapistVerification/{uid}` | status (`pending`, `verified`, `rejected`, `suspended`), body (1-100), licenceRef (1-60), submittedAt, documentPath (optional, `verification/{uid}/{file}`), reviewedAt, reviewerUid | owner creates `pending` submission; status changes Fn |
 | Verification document | S `verification/{uid}/{file}` | image or PDF, size capped | owner write; readable by owner and admin Fn only |
 | Custom claims | Firebase Auth token | therapist (bool), admin (bool) | Fn |
 

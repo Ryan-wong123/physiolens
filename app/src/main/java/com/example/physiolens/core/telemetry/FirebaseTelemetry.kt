@@ -24,14 +24,17 @@ class FirebaseTelemetry @Inject constructor(
     }
 
     override fun logEvent(name: String, params: Map<String, Any?>) {
-        runCatching { analytics.logEvent(name, params.toBundle()) }
+        if (!TelemetryPrivacy.isSafeEventName(name)) return
+        runCatching { analytics.logEvent(name, TelemetryPrivacy.sanitizeParams(params).toBundle()) }
     }
 
     override fun recordError(error: Throwable, where: String) {
         runCatching {
-            crashlytics.log("Handled error in $where")
-            crashlytics.setCustomKey("last_error_where", where)
-            crashlytics.recordException(error)
+            // Type and stack only: the message can echo user or health text.
+            val label = TelemetryPrivacy.safeWhere(where)
+            crashlytics.log("Handled error in $label")
+            crashlytics.setCustomKey("last_error_where", label)
+            crashlytics.recordException(TelemetryPrivacy.scrub(error))
         }
     }
 

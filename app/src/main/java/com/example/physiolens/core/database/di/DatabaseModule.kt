@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import com.example.physiolens.core.database.AppDb
 import com.example.physiolens.danceactivity.repository.DanceSessionDao
+import com.example.physiolens.progress.ExerciseSessionDao
+import com.example.physiolens.progress.PainLogDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -26,7 +28,7 @@ object DatabaseModule {
             AppDb::class.java,
             "app.db"
         )
-            .addMigrations(AppDb.MIGRATION_5_6)
+            .addMigrations(AppDb.MIGRATION_5_6, AppDb.MIGRATION_6_7)
             // Only pre-release development versions (1–4) and downgrades are
             // wiped; any other missing migration fails loudly instead of
             // deleting users' unsynced sessions.
@@ -40,4 +42,12 @@ object DatabaseModule {
     fun provideDanceSessionDao(db: AppDb): DanceSessionDao {
         return db.danceSessionDao()
     }
+
+    /** Provides exercise session dao. */
+    @Provides
+    fun provideExerciseSessionDao(db: AppDb): ExerciseSessionDao = db.exerciseSessionDao()
+
+    /** Provides pain log dao. */
+    @Provides
+    fun providePainLogDao(db: AppDb): PainLogDao = db.painLogDao()
 }

@@ -69,5 +69,7 @@ test("danceShare logs and still serves the fallback page when Firestore fails", 
   assert.match(res.body, /Check out this dance on Chorevo/);
   assert.equal(c.logger.entries.error.length, 1);
   assert.equal(c.logger.entries.error[0][1].danceId, "abc");
-  assert.equal(c.logger.entries.error[0][1].errorMessage, "firestore down");
+  // The error message is never logged; its code is.
+  assert.equal(c.logger.entries.error[0][1].errorMessage, undefined);
+  assert.equal(c.logger.entries.error[0][1].errorCode, 14);
 });

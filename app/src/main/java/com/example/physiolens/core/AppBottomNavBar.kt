@@ -15,12 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
@@ -47,15 +52,42 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.physiolens.core.viewmodel.Screen
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.ui.theme.PhysioLensTheme
 import com.example.physiolens.ui.theme.PillShape
 
-enum class BottomNavItem(val label: String) {
-    HOME("Home"),
-    UPLOAD("Upload"),
-    COMMUNITY("Groups"),
-    LEADERBOARD("Score"),
-    PROFILE("Profile")
+/**
+ * Bottom navigation destinations. Patients see Home, Exercises, Progress,
+ * Community and Profile; therapists see My Content, My Patients, Community and Profile.
+ */
+enum class BottomNavItem(val label: String, val contentDescription: String) {
+    HOME("Home", "Home plan"),
+    EXERCISES("Exercises", "Exercises"),
+    PROGRESS("Progress", "Progress"),
+    MY_CONTENT("My Content", "My content"),
+    MY_PATIENTS("My Patients", "My patients"),
+    COMMUNITY("Community", "Community"),
+    PROFILE("Profile", "Profile");
+
+    companion object {
+        /** The tabs shown for [role], in display order. */
+        fun forRole(role: UserRole): List<BottomNavItem> =
+            if (role == UserRole.THERAPIST) listOf(MY_CONTENT, MY_PATIENTS, COMMUNITY, PROFILE)
+            else listOf(HOME, EXERCISES, PROGRESS, COMMUNITY, PROFILE)
+
+        /** The tab that appears selected on [screen]. */
+        fun forScreen(screen: Screen): BottomNavItem = when (screen) {
+            Screen.AUTH, Screen.HOME, Screen.DANCE_PRACTICE, Screen.UPLOAD, Screen.LEADERBOARD -> HOME
+            Screen.EXERCISES -> EXERCISES
+            Screen.PROGRESS -> PROGRESS
+            Screen.MY_CONTENT -> MY_CONTENT
+            Screen.MY_PATIENTS -> MY_PATIENTS
+            Screen.COMMUNITY -> COMMUNITY
+            Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES -> PROFILE
+        }
+    }
 }
 
 /** Height of the floating bar itself. */
@@ -78,16 +110,14 @@ class FloatingBarState {
 
 val LocalFloatingBarState = staticCompositionLocalOf { FloatingBarState() }
 
-/**
- * Floating, translucent pill navigation bar with a raised gradient upload
- * button in the centre (TikTok style).
- */
+/** Floating, translucent pill navigation bar showing the tabs for the signed-in role. */
 @Composable
 fun AppBottomNavBar(
+    items: List<BottomNavItem>,
     selected: BottomNavItem,
     onSelect: (BottomNavItem) -> Unit,
     modifier: Modifier = Modifier,
-    /** Pending group invitations, shown as a badge on the Groups tab. */
+    /** Pending group invitations, shown as a badge on the Community tab. */
     groupsBadge: Int = 0
 ) {
     val colors = PhysioLensTheme.colors
@@ -110,19 +140,30 @@ fun AppBottomNavBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            NavTab(BottomNavItem.HOME, selected, Icons.Filled.Home, Icons.Outlined.Home, "Home", onSelect)
-            NavTab(
-                BottomNavItem.LEADERBOARD, selected,
-                Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents, "Leaderboard", onSelect
-            )
-            UploadButton(
-                selected = selected == BottomNavItem.UPLOAD,
-                onClick = { onSelect(BottomNavItem.UPLOAD) }
-            )
-            NavTab(BottomNavItem.COMMUNITY, selected, Icons.Filled.Groups, Icons.Outlined.Groups, "Groups", onSelect, badge = groupsBadge)
-            NavTab(BottomNavItem.PROFILE, selected, Icons.Filled.Person, Icons.Outlined.Person, "Profile", onSelect)
+            items.forEach { item ->
+                val (filled, outlined) = item.icons()
+                NavTab(
+                    item = item,
+                    selected = selected,
+                    selectedIcon = filled,
+                    icon = outlined,
+                    contentDescription = item.contentDescription,
+                    onSelect = onSelect,
+                    badge = if (item == BottomNavItem.COMMUNITY) groupsBadge else 0
+                )
+            }
         }
     }
+}
+
+private fun BottomNavItem.icons(): Pair<ImageVector, ImageVector> = when (this) {
+    BottomNavItem.HOME -> Icons.Filled.Home to Icons.Outlined.Home
+    BottomNavItem.EXERCISES -> Icons.Filled.FitnessCenter to Icons.Outlined.FitnessCenter
+    BottomNavItem.PROGRESS -> Icons.Filled.ShowChart to Icons.Outlined.ShowChart
+    BottomNavItem.MY_CONTENT -> Icons.Filled.VideoLibrary to Icons.Outlined.VideoLibrary
+    BottomNavItem.MY_PATIENTS -> Icons.Filled.People to Icons.Outlined.People
+    BottomNavItem.COMMUNITY -> Icons.Filled.Groups to Icons.Outlined.Groups
+    BottomNavItem.PROFILE -> Icons.Filled.Person to Icons.Outlined.Person
 }
 
 @Composable
@@ -178,42 +219,12 @@ private fun RowScope.NavTab(
         }
         Text(
             text = item.label,
-            style = MaterialTheme.typography.labelSmall,
+            // Slightly smaller and untracked so "Community" and "My Patients" fit their slot.
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp)
         )
-    }
-}
-
-/** Raised circular gradient "+" button for creating an upload. */
-@Composable
-private fun RowScope.UploadButton(selected: Boolean, onClick: () -> Unit) {
-    val colors = PhysioLensTheme.colors
-
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight(),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 56.dp, height = 44.dp)
-                .shadow(elevation = if (selected) 2.dp else 10.dp, shape = PillShape, clip = false)
-                .clip(PillShape)
-                .background(colors.brandGradient)
-                .clickable(role = Role.Button, onClick = onClick)
-                .testTag("bottomNav_${BottomNavItem.UPLOAD.name}"),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Upload",
-                tint = colors.onGradient,
-                modifier = Modifier.size(26.dp)
-            )
-        }
     }
 }

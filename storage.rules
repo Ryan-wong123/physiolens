@@ -23,6 +23,20 @@ service firebase.storage {
           || firestore.get(dancePath).data.educatorUid == request.auth.uid);
     }
 
+    // Verified physiotherapist: a custom claim set only by Cloud Functions.
+    // The profile `role` field is never used for access.
+    function isVerifiedTherapist() {
+      return isSignedIn() && request.auth.token.get('therapist', false) == true;
+    }
+
+    // The author of an exercise (Firestore) uploads its reference files.
+    function isExerciseAuthor(exerciseId) {
+      let exercisePath = /databases/(default)/documents/exercises/$(exerciseId);
+      return isSignedIn()
+        && firestore.exists(exercisePath)
+        && firestore.get(exercisePath).data.authorUid == request.auth.uid;
+    }
+
     function isUpload(maxBytes, contentTypePattern) {
       return request.resource.size < maxBytes
         && request.resource.contentType.matches(contentTypePattern);
@@ -98,6 +112,50 @@ service firebase.storage {
     match /danceTemplates/{fileName} {
       allow get: if canReadTemplate(fileName);
       allow list, write: if false;
+    }
+
+    // Exercise demo media: exerciseMedia/{authorUid}/{exerciseId}/{file}.
+    // Only a verified therapist uploads, into their own folder. Others watch
+    // through the download URLs stored on public exercises; nobody lists a
+    // folder (it would reveal private exercises).
+    match /exerciseMedia/{authorUid}/{exerciseId}/{fileName} {
+      allow get: if isOwner(authorUid);
+      allow list: if false;
+      allow create, update: if isOwner(authorUid)
+        && isVerifiedTherapist()
+        && exerciseId.matches('[A-Za-z0-9_-]{1,128}')
+        && ((fileName.matches('[A-Za-z0-9_-]{1,128}[.]mp4')
+            && isUpload(100 * 1024 * 1024, 'video/.*'))
+          || (fileName.matches('[A-Za-z0-9_-]{1,128}[.](jpg|jpeg|png|webp)')
+            && isUpload(5 * 1024 * 1024, 'image/.*')));
+      // Deleting stays possible after a suspension so authors can clean up.
+      allow delete: if isOwner(authorUid);
+    }
+
+    // Approved reference files (pose track, rep model, form rules), one file
+    // per exercise version: exerciseRefs/{exerciseId}/v{n}.json. The author
+    // uploads from the device worker; any signed-in user reads one by path to
+    // run the exercise. Reference files hold joint-angle rules, no personal data.
+    match /exerciseRefs/{exerciseId}/{fileName} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isVerifiedTherapist()
+        && isExerciseAuthor(exerciseId)
+        && fileName.matches('v[0-9]{1,4}[.]json')
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType == 'application/json';
+      allow delete: if isExerciseAuthor(exerciseId);
+    }
+
+    // Therapist verification documents: verification/{uid}/{file}. Private to
+    // the owner; administrators read them only through Cloud Functions.
+    match /verification/{userId}/{fileName} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9._-]{1,128}')
+        && isUpload(10 * 1024 * 1024, 'image/.*|application/pdf');
+      allow delete: if isOwner(userId);
     }
 
     match /{allPaths=**} {

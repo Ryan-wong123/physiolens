@@ -14,6 +14,7 @@ import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
 import com.example.physiolens.firebase.UserProfile
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.notification.NotificationPreferencesDataStore
 import com.example.physiolens.notification.PushTokens
 import com.example.physiolens.notification.ReminderScheduler
@@ -80,7 +81,7 @@ class AppViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     profile = p,
-                    screen = if (p == null) Screen.AUTH else Screen.HOME,
+                    screen = if (p == null) Screen.AUTH else Screen.rootFor(p.role),
                     didAuthCheck = true
                 )
             }
@@ -261,7 +262,7 @@ class AppViewModel @Inject constructor(
 
     /** Stores the authenticated user and sends the app to the home screen. */
     fun onAuthed(profile: UserProfile) {
-        _uiState.update { it.copy(profile = profile, screen = Screen.HOME) }
+        _uiState.update { it.copy(profile = profile, screen = Screen.rootFor(profile.role)) }
         // Upload any sessions this account saved offline before signing out.
         viewModelScope.launch { runCatching { retryUploader.retryUnsyncedSessions(profile.uid) } }
         // Consume any deep link that arrived before the user logged in.
@@ -390,9 +391,15 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    /** Returns to the home feed and clears any selected practice dance. */
+    /**
+     * Returns to the signed-in user's root screen (Home for patients, My Content
+     * for therapists) and clears any selected practice dance.
+     */
     fun backToHome() {
-        _uiState.update { it.copy(screen = Screen.HOME, selectedDanceItem = null, sharedDance = null) }
+        _uiState.update {
+            val root = it.profile?.let { p -> Screen.rootFor(p.role) } ?: Screen.HOME
+            it.copy(screen = root, selectedDanceItem = null, sharedDance = null)
+        }
     }
 
     /**
@@ -400,10 +407,12 @@ class AppViewModel @Inject constructor(
      * Returns false on root screens so the system can close the app.
      */
     fun navigateBack(): Boolean {
-        when (_uiState.value.screen.backTarget) {
-            Screen.HOME -> backToHome()
+        val state = _uiState.value
+        val target = state.screen.backTarget(state.profile?.role ?: UserRole.PATIENT)
+        when (target) {
+            null -> return false
             Screen.PROFILE -> openProfile()
-            else -> return false
+            else -> backToHome()
         }
         return true
     }
@@ -431,6 +440,18 @@ class AppViewModel @Inject constructor(
 
     /** Opens the settings screen for notification and profile-related preferences. */
     fun openSettings() = _uiState.update { it.copy(screen = Screen.SETTINGS) }
+
+    /** Opens the patient Exercises tab (placeholder until the exercise library phase). */
+    fun openExercises() = _uiState.update { it.copy(screen = Screen.EXERCISES) }
+
+    /** Opens the patient Progress tab (placeholder until the progress phase). */
+    fun openProgress() = _uiState.update { it.copy(screen = Screen.PROGRESS) }
+
+    /** Opens the therapist My Content tab (placeholder until the authoring phase). */
+    fun openMyContent() = _uiState.update { it.copy(screen = Screen.MY_CONTENT) }
+
+    /** Opens the therapist My Patients tab (placeholder until the patient-link phase). */
+    fun openMyPatients() = _uiState.update { it.copy(screen = Screen.MY_PATIENTS) }
 
     /** Opens the leaderboard screen to compare ranking metrics with other users. */
     fun openLeaderboard() = _uiState.update { it.copy(screen = Screen.LEADERBOARD) }

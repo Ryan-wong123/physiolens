@@ -28,6 +28,7 @@ import com.example.physiolens.core.FloatingBarState
 import com.example.physiolens.core.LocalFloatingBarInset
 import com.example.physiolens.core.LocalFloatingBarState
 import com.example.physiolens.core.viewmodel.Screen
+import com.example.physiolens.firebase.UserRole
 
 /**
  * Wraps app content with the floating bottom navigation bar.
@@ -39,11 +40,8 @@ import com.example.physiolens.core.viewmodel.Screen
 @Composable
 fun AppNavigationRoute(
     screen: Screen,
-    onHomeSelected: () -> Unit,
-    onUploadSelected: () -> Unit,
-    onCommunitySelected: () -> Unit,
-    onLeaderboardSelected: () -> Unit,
-    onProfileSelected: () -> Unit,
+    role: UserRole,
+    onTabSelected: (BottomNavItem) -> Unit,
     groupsBadge: Int = 0,
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -81,17 +79,10 @@ fun AppNavigationRoute(
                         .padding(bottom = FloatingBarBottomMargin)
                 ) {
                     AppBottomNavBar(
-                        selected = screen.toBottomNavItem(),
+                        items = BottomNavItem.forRole(role),
+                        selected = BottomNavItem.forScreen(screen),
                         groupsBadge = groupsBadge,
-                        onSelect = { tab ->
-                            when (tab) {
-                                BottomNavItem.HOME -> onHomeSelected()
-                                BottomNavItem.UPLOAD -> onUploadSelected()
-                                BottomNavItem.COMMUNITY -> onCommunitySelected()
-                                BottomNavItem.LEADERBOARD -> onLeaderboardSelected()
-                                BottomNavItem.PROFILE -> onProfileSelected()
-                            }
-                        }
+                        onSelect = onTabSelected
                     )
                 }
             }
@@ -101,13 +92,3 @@ fun AppNavigationRoute(
 
 /** Hides shared navigation on immersive screens that need the full viewport. */
 private fun Screen.shouldShowBottomBar(): Boolean = this != Screen.AUTH && this != Screen.DANCE_PRACTICE
-
-/** Maps each screen to the bottom navigation item that should appear selected. */
-private fun Screen.toBottomNavItem(): BottomNavItem = when (this) {
-    Screen.AUTH -> BottomNavItem.HOME
-    Screen.HOME, Screen.DANCE_PRACTICE -> BottomNavItem.HOME
-    Screen.UPLOAD -> BottomNavItem.UPLOAD
-    Screen.COMMUNITY -> BottomNavItem.COMMUNITY
-    Screen.LEADERBOARD -> BottomNavItem.LEADERBOARD
-    Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES -> BottomNavItem.PROFILE
-}

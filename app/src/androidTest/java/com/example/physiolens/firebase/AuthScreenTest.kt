@@ -3,12 +3,15 @@ package com.example.physiolens.firebase
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
@@ -58,7 +61,7 @@ class AuthScreenTest {
         // Only the button says "Login" (the old corner label is gone); the
         // subtitle says what the mode is.
         composeRule.onAllNodesWithText("Login").assertCountEquals(1)
-        composeRule.onNodeWithText("Sign in to keep dancing").assertIsDisplayed()
+        composeRule.onNodeWithText("Sign in to continue your exercises").assertIsDisplayed()
         loginButton().assertIsDisplayed()
     }
 
@@ -76,7 +79,41 @@ class AuthScreenTest {
         composeRule.onNodeWithText("Display Name").assertIsDisplayed()
         composeRule.onNodeWithText("Enter your Email").assertIsDisplayed()
         composeRule.onNodeWithText("Create Account").assertIsDisplayed()
-        composeRule.onNodeWithText("Login here").assertIsDisplayed()
+        // The sign-up form scrolls; the footer link sits below the fold on shorter screens.
+        composeRule.onNodeWithText("Login here").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun signupShowsPatientAndPhysiotherapistChoice_patientSelectedByDefault() {
+        composeRule.setContent { AuthScreen(onAuthed = {}, vm = vm) }
+
+        composeRule.onNodeWithText("Sign up here").performClick()
+
+        composeRule.onNodeWithText("I am a").assertIsDisplayed()
+        composeRule.onNodeWithText("Patient").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Physiotherapist").assertIsDisplayed().assertIsNotSelected()
+    }
+
+    @Test
+    fun choosingPhysiotherapist_updatesTheRole_andExplainsVerification() {
+        composeRule.setContent { AuthScreen(onAuthed = {}, vm = vm) }
+
+        composeRule.onNodeWithText("Sign up here").performClick()
+        composeRule.onNodeWithText("Physiotherapist").performClick()
+
+        composeRule.onNodeWithText("Physiotherapist").assertIsSelected()
+        composeRule.onNodeWithText("Patient").assertIsNotSelected()
+        composeRule.onNodeWithText("Publishing exercises for others needs a verified licence.", substring = true)
+            .assertIsDisplayed()
+        assertEquals(UserRole.THERAPIST, vm.uiState.value.role)
+    }
+
+    @Test
+    fun loginMode_hasNoRoleChoice() {
+        composeRule.setContent { AuthScreen(onAuthed = {}, vm = vm) }
+
+        composeRule.onAllNodesWithText("I am a").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Physiotherapist").assertCountEquals(0)
     }
 
     @Test
@@ -91,9 +128,9 @@ class AuthScreenTest {
         composeRule.onNodeWithText("Sign up here").performClick()
         composeRule.onNodeWithText("Enter your Email").performTextInput("new@example.com")
         composeRule.onNodeWithText("Enter your password").performTextInput("123456")
-        composeRule.onNodeWithText("Create Account").performClick()
+        composeRule.onNodeWithText("Create Account").performScrollTo().performClick()
 
-        composeRule.onNodeWithText("Please enter a display name.").assertIsDisplayed()
+        composeRule.onNodeWithText("Please enter a display name.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -119,7 +156,7 @@ class AuthScreenTest {
 
         composeRule.onNodeWithText("Username / Email").performTextInput("test@example.com")
         composeRule.onNodeWithText("Enter your password").performTextInput("123456")
-        loginButton().performClick()
+        loginButton().performScrollTo().performClick()
 
         composeRule.waitUntil(5_000) {
             authedProfile != null
@@ -143,11 +180,11 @@ class AuthScreenTest {
 
         composeRule.onNodeWithText("Username / Email").performTextInput("wrong@example.com")
         composeRule.onNodeWithText("Enter your password").performTextInput("wrongpass")
-        loginButton().performClick()
+        loginButton().performScrollTo().performClick()
 
         composeRule.waitUntil(5_000) {
             runCatching {
-                composeRule.onNodeWithText("Invalid credentials").assertIsDisplayed()
+                composeRule.onNodeWithText("Invalid credentials").performScrollTo().assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }

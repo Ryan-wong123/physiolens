@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.physiolens.core.viewmodel.AppViewModel
+import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
 import com.example.physiolens.core.routes.AuthRoute
 import com.example.physiolens.core.routes.CommunityRoute
@@ -132,11 +133,18 @@ fun AppRouter(
 
         AppNavigationRoute(
             screen = state.screen,
-            onHomeSelected = appViewModel::backToHome,
-            onUploadSelected = appViewModel::openUpload,
-            onCommunitySelected = appViewModel::openCommunity,
-            onLeaderboardSelected = appViewModel::openLeaderboard,
-            onProfileSelected = appViewModel::openProfile,
+            role = profile.role,
+            onTabSelected = { tab ->
+                when (tab) {
+                    BottomNavItem.HOME -> appViewModel.backToHome()
+                    BottomNavItem.EXERCISES -> appViewModel.openExercises()
+                    BottomNavItem.PROGRESS -> appViewModel.openProgress()
+                    BottomNavItem.MY_CONTENT -> appViewModel.openMyContent()
+                    BottomNavItem.MY_PATIENTS -> appViewModel.openMyPatients()
+                    BottomNavItem.COMMUNITY -> appViewModel.openCommunity()
+                    BottomNavItem.PROFILE -> appViewModel.openProfile()
+                }
+            },
             groupsBadge = groupsState.invitations.size
         ) { navInnerPadding ->
             AppRouteContent(
@@ -201,7 +209,7 @@ private fun AppRouteContent(
     var backProgress by remember { mutableFloatStateOf(0f) }
     val backScale by animateFloatAsState(1f - 0.1f * backProgress, label = "backScale")
     LaunchedEffect(screen) { backProgress = 0f }
-    PredictiveBackHandler(enabled = screen.backTarget != null) { events ->
+    PredictiveBackHandler(enabled = screen.backTarget(profile.role) != null) { events ->
         try {
             events.collect { backProgress = it.progress }
             appViewModel.navigateBack()
@@ -276,6 +284,26 @@ private fun AppRouteContent(
                         onInviteHandled = appViewModel::clearGroupInvite
                     )
                 }
+
+                Screen.EXERCISES -> PlaceholderRoute(
+                    title = "Exercises",
+                    message = "The exercise library arrives in a later update."
+                )
+
+                Screen.PROGRESS -> PlaceholderRoute(
+                    title = "Progress",
+                    message = "Your pain and progress charts arrive in a later update."
+                )
+
+                Screen.MY_CONTENT -> PlaceholderRoute(
+                    title = "My Content",
+                    message = "Create and publish exercises and programs in a later update."
+                )
+
+                Screen.MY_PATIENTS -> PlaceholderRoute(
+                    title = "My Patients",
+                    message = "Linking with patients arrives in a later update."
+                )
 
                 Screen.LEADERBOARD -> {
                     LeaderboardRoute(

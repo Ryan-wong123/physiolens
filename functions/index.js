@@ -1,5 +1,5 @@
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
-const logger = require("firebase-functions/logger");
+const { logger, describeError } = require("./logging"); // guarded: ids and counts only
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { parseDanceId, renderDancePage } = require("./render");
@@ -28,7 +28,7 @@ exports.danceShare = onRequest({ region: "us-central1", maxInstances: 10 }, asyn
       const snap = await getFirestore().collection("danceLibrary").doc(danceId).get();
       if (snap.exists) dance = snap.data();
     } catch (err) {
-      logger.error("Failed to load dance for share page", { danceId, errorCode: err.code, errorMessage: String(err && err.message) });
+      logger.error("Failed to load dance for share page", { danceId, ...describeError(err) });
     }
   }
 
@@ -65,7 +65,7 @@ exports.danceDerivedFields = onDocumentWritten(
     try {
       await updateCategoryCounts(db, before, after);
     } catch (err) {
-      logger.warn("Category count update failed", { danceId: event.params.danceId, error: String(err && err.message) });
+      logger.warn("Category count update failed", { danceId: event.params.danceId, ...describeError(err) });
     }
     if (!after) return;
 
@@ -131,7 +131,7 @@ exports.refreshDiscovery = onSchedule(
       try {
         logger.info(name, await work());
       } catch (err) {
-        logger.error(`${name} failed`, { error: String(err && err.message) });
+        logger.error(`${name} failed`, { ...describeError(err) });
       }
     };
     await catchUp("Old private dance links", () => revokeOldPrivateLinks(db, getStorage().bucket(), { newToken: randomUUID, logger }));
@@ -283,7 +283,7 @@ exports.groupCleanup = onDocumentDeleted(
 
     const bucket = getStorage().bucket();
     await Promise.all(paths.map((p) => bucket.file(p).delete({ ignoreNotFound: true }).catch((err) =>
-      logger.warn("Could not delete group file", { path: p, error: String(err && err.message) })
+      logger.warn("Could not delete group file", { path: p, ...describeError(err) })
     )));
 
     // Only this group's own invite document (a group can't name someone else's code).
@@ -517,7 +517,7 @@ exports.deleteUserData = functionsV1
     const bucket = getStorage().bucket();
     for (const prefix of userStoragePrefixes(uid)) {
       await bucket.deleteFiles({ prefix }).catch((err) =>
-        logger.warn("Could not delete user files", { prefix, error: String(err && err.message) })
+        logger.warn("Could not delete user files", { prefix, ...describeError(err) })
       );
     }
     logger.info("Deleted user data", { uid, ...counts });

@@ -41,7 +41,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -143,7 +146,7 @@ fun AuthScreen(
                 modifier = Modifier.testTag("authWordmark")
             )
             Text(
-                text = "Learn to dance with live AI feedback",
+                text = "Guided home exercises with live form feedback",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
@@ -173,9 +176,9 @@ fun AuthScreen(
                         )
                         Text(
                             text = if (s.mode == AuthMode.LOGIN) {
-                                "Sign in to keep dancing"
+                                "Sign in to continue your exercises"
                             } else {
-                                "Create an account to start dancing"
+                                "Create an account to get started"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -193,6 +196,40 @@ fun AuthScreen(
                             leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
                             colors = authTextFieldColors
                         )
+                        Text(
+                            text = "I am a",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Selection shows a tick as well as a colour change, so it never relies on colour alone.
+                            val chipColors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = primaryTeal.copy(alpha = 0.22f),
+                                selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedLeadingIconColor = primaryTeal
+                            )
+                            listOf(
+                                UserRole.PATIENT to "Patient",
+                                UserRole.THERAPIST to "Physiotherapist"
+                            ).forEach { (role, label) ->
+                                FilterChip(
+                                    selected = s.role == role,
+                                    onClick = { vm.setRole(role) },
+                                    label = { Text(label) },
+                                    leadingIcon = if (s.role == role) {
+                                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                    } else null,
+                                    colors = chipColors
+                                )
+                            }
+                        }
+                        if (s.role == UserRole.THERAPIST) {
+                            Text(
+                                text = "Publishing exercises for others needs a verified licence. You can apply after signing up.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     OutlinedTextField(

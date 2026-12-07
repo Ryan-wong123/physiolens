@@ -2,20 +2,42 @@ package com.example.physiolens.core.viewmodel
 
 import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.UserProfile
+import com.example.physiolens.firebase.UserRole
 
 enum class Screen {
-    AUTH, HOME, DANCE_PRACTICE, UPLOAD, COMMUNITY, PROFILE, LEADERBOARD, SETTINGS, WEEKLY_CHALLENGES;
+    AUTH, HOME, DANCE_PRACTICE, UPLOAD, COMMUNITY, PROFILE, LEADERBOARD, SETTINGS, WEEKLY_CHALLENGES,
+
+    /** Patient tabs; placeholders until the Exercises and Progress phases. */
+    EXERCISES, PROGRESS,
+
+    /** Therapist tabs; placeholders until the authoring and patient-link phases. */
+    MY_CONTENT, MY_PATIENTS;
 
     /**
-     * Where the system back gesture goes from this screen, or null when back
-     * should leave the app (home and sign-in are the roots).
+     * Where the system back gesture goes from this screen for a patient, or null
+     * when back should leave the app (home and sign-in are the roots).
      */
     val backTarget: Screen?
-        get() = when (this) {
-            DANCE_PRACTICE, UPLOAD, COMMUNITY, LEADERBOARD, PROFILE -> HOME
-            SETTINGS, WEEKLY_CHALLENGES -> PROFILE
-            AUTH, HOME -> null
+        get() = backTarget(UserRole.PATIENT)
+
+    /**
+     * Where back goes for [role]. Tab destinations go to that role's root
+     * (Home for patients, My Content for therapists), settings sub-screens go to
+     * Profile, and the root and sign-in leave the app.
+     */
+    fun backTarget(role: UserRole): Screen? {
+        val root = rootFor(role)
+        return when {
+            this == AUTH || this == root -> null
+            this == SETTINGS || this == WEEKLY_CHALLENGES -> PROFILE
+            else -> root
         }
+    }
+
+    companion object {
+        /** The first screen after sign-in, and the root back returns to. */
+        fun rootFor(role: UserRole): Screen = if (role == UserRole.THERAPIST) MY_CONTENT else HOME
+    }
 }
 
 /** App colour scheme choice. Dark is the default look. */

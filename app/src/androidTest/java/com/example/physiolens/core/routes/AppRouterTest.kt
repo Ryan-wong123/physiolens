@@ -29,7 +29,9 @@ import com.example.physiolens.core.FloatingBarHeight
 import com.example.physiolens.core.LocalFloatingBarInset
 import com.example.physiolens.core.LocalFloatingBarState
 import com.example.physiolens.core.viewmodel.AppViewModel
+import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.UserProfile
@@ -136,6 +138,7 @@ class AppRouterTest {
     /** Hosts the navigation scaffold the way AppRouter does: tabs switch the current screen. */
     private fun setNavigation(
         start: Screen = Screen.HOME,
+        role: UserRole = UserRole.PATIENT,
         groupsBadge: Int = 0,
         content: @androidx.compose.runtime.Composable (Screen, androidx.compose.foundation.layout.PaddingValues) -> Unit =
             { screen, _ -> Text("current:${screen.name}") }
@@ -144,73 +147,94 @@ class AppRouterTest {
             var screen by remember { mutableStateOf(start) }
             AppNavigationRoute(
                 screen = screen,
-                onHomeSelected = { screen = Screen.HOME },
-                onUploadSelected = { screen = Screen.UPLOAD },
-                onCommunitySelected = { screen = Screen.COMMUNITY },
-                onLeaderboardSelected = { screen = Screen.LEADERBOARD },
-                onProfileSelected = { screen = Screen.PROFILE },
+                role = role,
+                onTabSelected = { tab ->
+                    screen = when (tab) {
+                        BottomNavItem.HOME -> Screen.HOME
+                        BottomNavItem.EXERCISES -> Screen.EXERCISES
+                        BottomNavItem.PROGRESS -> Screen.PROGRESS
+                        BottomNavItem.MY_CONTENT -> Screen.MY_CONTENT
+                        BottomNavItem.MY_PATIENTS -> Screen.MY_PATIENTS
+                        BottomNavItem.COMMUNITY -> Screen.COMMUNITY
+                        BottomNavItem.PROFILE -> Screen.PROFILE
+                    }
+                },
                 groupsBadge = groupsBadge
             ) { padding -> content(screen, padding) }
         }
     }
 
     @Test
-    fun bottomBar_showsFiveDestinations() {
+    fun patientBar_showsHomeExercisesProgressCommunityProfile() {
         setNavigation()
 
         composeRule.onNodeWithTag("floatingBottomBar").assertIsDisplayed()
-        listOf("HOME", "LEADERBOARD", "UPLOAD", "COMMUNITY", "PROFILE").forEach {
+        listOf("HOME", "EXERCISES", "PROGRESS", "COMMUNITY", "PROFILE").forEach {
             composeRule.onNodeWithTag("bottomNav_$it").assertIsDisplayed()
         }
-        composeRule.onNodeWithText("Home").assertIsDisplayed()
-        composeRule.onNodeWithText("Score").assertIsDisplayed()
-        composeRule.onNodeWithText("Groups").assertIsDisplayed()
-        composeRule.onNodeWithText("Profile").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Upload").assertIsDisplayed()
+        listOf("Home", "Exercises", "Progress", "Community", "Profile").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
+        composeRule.onAllNodesWithTag("bottomNav_UPLOAD").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("bottomNav_LEADERBOARD").assertCountEquals(0)
     }
 
     @Test
-    fun clickingEachTab_switchesTheCurrentScreen() {
+    fun therapistBar_showsMyContentMyPatientsCommunityProfile() {
+        setNavigation(start = Screen.MY_CONTENT, role = UserRole.THERAPIST)
+
+        listOf("MY_CONTENT", "MY_PATIENTS", "COMMUNITY", "PROFILE").forEach {
+            composeRule.onNodeWithTag("bottomNav_$it").assertIsDisplayed()
+        }
+        composeRule.onAllNodesWithTag("bottomNav_HOME").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("bottomNav_EXERCISES").assertCountEquals(0)
+    }
+
+    @Test
+    fun clickingEachPatientTab_switchesTheCurrentScreen() {
         setNavigation(start = Screen.HOME)
         composeRule.onNodeWithText("current:HOME").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("bottomNav_UPLOAD").performClick()
-        composeRule.onNodeWithText("current:UPLOAD").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("bottomNav_COMMUNITY").performClick()
-        composeRule.onNodeWithText("current:COMMUNITY").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("bottomNav_LEADERBOARD").performClick()
-        composeRule.onNodeWithText("current:LEADERBOARD").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("bottomNav_PROFILE").performClick()
-        composeRule.onNodeWithText("current:PROFILE").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("bottomNav_HOME").performClick()
-        composeRule.onNodeWithText("current:HOME").assertIsDisplayed()
+        listOf("EXERCISES", "PROGRESS", "COMMUNITY", "PROFILE", "HOME").forEach { tab ->
+            composeRule.onNodeWithTag("bottomNav_$tab").performClick()
+            composeRule.onNodeWithText("current:$tab").assertIsDisplayed()
+        }
     }
 
     @Test
-    fun clickingATab_callsOnlyItsOwnCallback() {
-        val calls = mutableListOf<String>()
+    fun clickingEachTherapistTab_switchesTheCurrentScreen() {
+        setNavigation(start = Screen.MY_CONTENT, role = UserRole.THERAPIST)
+
+        listOf("MY_PATIENTS", "COMMUNITY", "PROFILE", "MY_CONTENT").forEach { tab ->
+            composeRule.onNodeWithTag("bottomNav_$tab").performClick()
+            composeRule.onNodeWithText("current:$tab").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun clickingATab_reportsOnlyThatTab() {
+        val calls = mutableListOf<BottomNavItem>()
         composeRule.setContent {
             AppNavigationRoute(
                 screen = Screen.HOME,
-                onHomeSelected = { calls += "home" },
-                onUploadSelected = { calls += "upload" },
-                onCommunitySelected = { calls += "community" },
-                onLeaderboardSelected = { calls += "leaderboard" },
-                onProfileSelected = { calls += "profile" }
+                role = UserRole.PATIENT,
+                onTabSelected = { calls += it }
             ) { Text("content") }
         }
 
-        composeRule.onNodeWithTag("bottomNav_LEADERBOARD").performClick()
+        composeRule.onNodeWithTag("bottomNav_PROGRESS").performClick()
         composeRule.onNodeWithTag("bottomNav_PROFILE").performClick()
         composeRule.onNodeWithTag("bottomNav_COMMUNITY").performClick()
-        composeRule.onNodeWithTag("bottomNav_UPLOAD").performClick()
+        composeRule.onNodeWithTag("bottomNav_EXERCISES").performClick()
         composeRule.onNodeWithTag("bottomNav_HOME").performClick()
 
-        assertEquals(listOf("leaderboard", "profile", "community", "upload", "home"), calls)
+        assertEquals(
+            listOf(
+                BottomNavItem.PROGRESS, BottomNavItem.PROFILE, BottomNavItem.COMMUNITY,
+                BottomNavItem.EXERCISES, BottomNavItem.HOME
+            ),
+            calls
+        )
     }
 
     @Test
@@ -259,7 +283,7 @@ class AppRouterTest {
         // The tab merges its children, so the badge's own tag only exists in the unmerged tree.
         composeRule.onNodeWithTag("bottomNavBadge_COMMUNITY", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithText("3").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Groups, 3 new").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Community, 3 new").assertIsDisplayed()
     }
 
     @Test
@@ -274,7 +298,7 @@ class AppRouterTest {
         setNavigation(groupsBadge = 0)
 
         composeRule.onAllNodesWithTag("bottomNavBadge_COMMUNITY").assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("Groups").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Community").assertIsDisplayed()
     }
 
     // ── AppNavigationRoute: content padding ──────────────────────────────────
@@ -289,13 +313,13 @@ class AppRouterTest {
         composeRule.setContent {
             AppNavigationRoute(
                 screen = screen,
-                onHomeSelected = {}, onUploadSelected = {}, onCommunitySelected = {},
-                onLeaderboardSelected = {}, onProfileSelected = {}
+                role = UserRole.PATIENT,
+                onTabSelected = {}
             ) { padding ->
                 val inset = LocalFloatingBarInset.current
                 when (screen) {
                     Screen.HOME -> { homeBottom = padding.calculateBottomPadding(); homeInset = inset }
-                    Screen.UPLOAD -> uploadBottom = padding.calculateBottomPadding()
+                    Screen.EXERCISES -> uploadBottom = padding.calculateBottomPadding()
                     Screen.AUTH -> authBottom = padding.calculateBottomPadding()
                     else -> Unit
                 }
@@ -303,7 +327,7 @@ class AppRouterTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.runOnUiThread { screen = Screen.UPLOAD }
+        composeRule.runOnUiThread { screen = Screen.EXERCISES }
         composeRule.waitForIdle()
         composeRule.runOnUiThread { screen = Screen.AUTH }
         composeRule.waitForIdle()
