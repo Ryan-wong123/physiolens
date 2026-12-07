@@ -112,7 +112,7 @@ scripts/                   # migration script for dance data (admin only)
 3. **Programs and progress**: program browse and enrollment, today's plan, consistency function, progress screens, reminders tied to schedule.
 4. **Therapist**: verification flow, authoring with reference generation and review, publish, invites and links, assignments, consent-scoped summaries, pain alerts.
 5. **Community adaptation**: exercise likes and comments, groups reframing, report and hide flow, consistency-only leaderboard, share links.
-6. **Migration and cleanup**: Room migration, dance data script, retire dance packages, functions and rules, update docs (`prd.md`, `architecture.md`, `SECURITY.md`, `README.md`).
+6. **Migration and cleanup**: Room migration, dance data script, retire dance packages, functions and rules, update the remaining root docs (`SECURITY.md`, `README.md`, `DEPLOYMENT.md`, `coding_guidelines.md`). The old `prd.md`, `architecture.md`, `agent.md`, `tasks.md` and `testcase.md` were deleted on 2026-12-07; `specs/001-physio-self-guided-rehab/` is the single source of truth for requirements, design and tasks.
 7. **Acceptance**: quickstart run, accessibility and privacy checks, pilot measures.
 
 Phases 2 and 4 can run in parallel after phase 1 if rules and contracts are stable.

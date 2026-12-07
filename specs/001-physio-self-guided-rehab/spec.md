@@ -14,6 +14,10 @@ The existing app lets people learn dance routines with live camera pose feedback
 
 The app is a self-help companion with two kinds of people in it: **patients** and **physiotherapists**. Physiotherapists create exercises and programs and can assign programs to patients who have agreed to be linked to them. The app itself does not diagnose, prescribe or replace a clinician; any prescription comes from a human physiotherapist.
 
+## Source of truth
+
+This folder (`specs/001-physio-self-guided-rehab/`) is the single source of truth. The previous `prd.md`, `architecture.md`, `agent.md`, `tasks.md` and `testcase.md` were removed on 2026-12-07; the old app's behavior is documented only by the code itself.
+
 ## Terms
 
 - **Physiotherapist** and **therapist** mean the same role.

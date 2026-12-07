@@ -302,7 +302,8 @@ Update this table whenever the app starts collecting something new.
 - **Crashlytics** (Firebase Console → Crashlytics): new crashes and handled
   errors, readable thanks to the uploaded mapping files.
 - **Analytics** (Firebase Console → Analytics → Events): sign-ups, uploads,
-  practice sessions and group activity. The event list is in
-  `architecture.md` → Observability.
+  practice sessions and group activity. The event list is defined in
+  the app's telemetry code (`app/src/main/java/com/example/chorevo/core/telemetry/`)
+  and must carry no health data (see the constitution, principle II).
 - **App Check** metrics, until enforcement is on.
 - **Billing** and function alerts.
