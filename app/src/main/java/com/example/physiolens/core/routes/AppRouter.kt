@@ -59,6 +59,9 @@ import com.example.physiolens.core.routes.UploadRoute
 import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.dancelibrarylist.viewmodel.DanceLibraryListViewModel
 import com.example.physiolens.firebase.UserProfile
+import com.example.physiolens.safety.SafetyNoticeScreen
+import com.example.physiolens.safety.SafetyStatus
+import com.example.physiolens.safety.SafetyViewModel
 import com.example.physiolens.videouploads.viewmodel.VideoUploadsViewModel
 
 /**
@@ -93,6 +96,21 @@ fun AppRouter(
             return@Scaffold
         }
 
+        // People who were already signed in see the new welcome once after the update (FR-071).
+        if (state.profile != null) {
+            when (state.onboardingSeen) {
+                null -> {
+                    StartupLoadingRoute()
+                    return@Scaffold
+                }
+                false -> {
+                    OnboardingScreen(onFinish = appViewModel::completeOnboarding)
+                    return@Scaffold
+                }
+                true -> Unit
+            }
+        }
+
         // After auth check, if no signed-in profile exists, force auth
         // First launch shows the welcome carousel, then sign-in.
         if (state.profile == null) {
@@ -104,6 +122,28 @@ fun AppRouter(
                 }
             }
             return@Scaffold
+        }
+
+        // Nothing else is reachable until the safety notice is acknowledged (spec FR-002, SC-004).
+        // Existing users see it on their first launch after the update (FR-071).
+        val safetyViewModel: SafetyViewModel = hiltViewModel()
+        val safetyState = safetyViewModel.uiState.collectAsStateWithLifecycle().value
+        LaunchedEffect(state.profile.uid) { safetyViewModel.bind(state.profile.uid) }
+        when (safetyState.status) {
+            SafetyStatus.UNKNOWN -> {
+                StartupLoadingRoute()
+                return@Scaffold
+            }
+            SafetyStatus.NEEDED -> {
+                SafetyNoticeScreen(
+                    state = safetyState,
+                    onUnderstood = safetyViewModel::setUnderstood,
+                    onReadiness = safetyViewModel::setReadiness,
+                    onAcknowledge = safetyViewModel::acknowledge
+                )
+                return@Scaffold
+            }
+            SafetyStatus.DONE -> Unit
         }
 
         val danceLibraryViewModel: DanceLibraryListViewModel = hiltViewModel()

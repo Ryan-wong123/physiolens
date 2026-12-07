@@ -40,16 +40,16 @@ private data class OnboardingPage(val title: String, val body: String)
 
 private val ONBOARDING_PAGES = listOf(
     OnboardingPage(
-        title = "Learn any routine",
-        body = "Swipe through dance videos from creators and pick one to learn, at your own pace."
+        title = "Guided home exercises",
+        body = "Follow exercises and recovery programs chosen by you or your physiotherapist, step by step, at your own pace."
     ),
     OnboardingPage(
-        title = "Live AI feedback",
-        body = "Your camera tracks your body and hands and scores every move in real time, right on your phone."
+        title = "Live form feedback",
+        body = "Your camera counts your reps and cues your form on your phone. Video is never uploaded."
     ),
     OnboardingPage(
-        title = "Level up every week",
-        body = "Earn points, keep your streak, unlock badges and climb the leaderboard with friends."
+        title = "Safe and in your control",
+        body = "PhysioLens is not medical advice. Report pain at any time and the exercise pauses. Your health details stay private."
     )
 )
 

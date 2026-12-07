@@ -130,3 +130,39 @@ Phase 2 checkpoint: T007-T019 all checked. Open from Phase 3: T020 stays uncheck
 Full unit suite after both changes: 796 tests, 0 failures, 0 errors.
 
 Remaining limits for Phase 2: the therapist tab bar is covered by the instrumented test, not a screenshot; nothing is deployed or committed; `bootstrap-admin.js` has not been run live.
+
+## 2026-12-08 - Phase 3: safe onboarding and safety guardrails (T021-T030; T020 open)
+
+| Task | Change | Evidence |
+|---|---|---|
+| T029 | `firestore.rules`: `users/{uid}/recovery/context`, owner read, create, update and delete only; body areas from a fixed list (<=8), `conditionLabel` <=100, `clinicianCleared` bool, `updatedAt` within 1 hour, no other fields. `data-model.md` and the access matrix now list the allowed body areas | `rules-tests/recovery.test.js` 11 pass (owner create, read, edit, delete; empty context; another user, signed-out, therapist claim and admin claim all denied; label 100 vs 101; bad areas and types; stale time; wrong document id). Full rules suite: 130 tests, 128 pass, 0 fail, 2 todo |
+| T024 | `SafetyRepository` and `FirebaseSafetyRepository`: acknowledgement in `users/{uid}/consents/safety` plus a per-account DataStore copy so the gate works offline; an offline acknowledgement is retried on the next lookup; a server copy is found on a new device | `SafetyRepositoryTest` 5 pass (write shape, offline then retried, new device, none, no repeat send). Not exercised against the live Firebase project (it would write to a real account) |
+| T021, T023 | `SafetyViewModel` (gate status, readiness check, understood box), `SafetyNoticeScreen` (gate and read-only review modes). The copy says not medical advice and makes no diagnostic claim; "Not sure" and "No" show advice to check with a professional but still allow continuing | `SafetyViewModelTest` 20 pass (gate, version bump, lookup failure keeps the gate closed, account change resets, copy has no diagnostic wording, plus the pain flow cases below) |
+| T028 | `PainStopFlow` state machine (pause, rate 0-10, confirm, stop, rest or continue), `PainStopDialog`, `PainStopHost`, `ImInPainButton`. Level 8 or higher, or the severe-symptom choice, hides "continue" and shows stop-and-get-help advice; the dialog cannot be dismissed by back or outside tap | Pain cases in `SafetyViewModelTest` (levels 8-10 refuse continue, symptom without a number, clamping, order) |
+| T027 | `RecoveryContext`, `RecoveryContextRepository`, `RecoveryContextViewModel`, `RecoveryContextScreen` (body areas, label with counter, clearance switch, save, delete with confirmation) | `RecoveryContextTest` 8 pass |
+| T030 | `PrecautionsPanel` (precautions as written, a "who should not do this" line, a fallback telling the user to ask a professional when none are listed) | `SafetyFlowTest` cases |
+| T026 | Settings card "Safety and recovery" with "Review safety notice" and "Your recovery details"; the settings screen now scrolls | `SettingsSafetyEntriesTest` 2 pass on the device |
+| T025 | `AppRouter` shows the notice and readiness check before anything else for a signed-in user who has not acknowledged the current notice version; people who were already signed in see it on their first launch after the update. The welcome carousel is rewritten for PhysioLens and uses a new DataStore key, so existing users see it once too, signed in or not | `AppRouterTest` 29 pass on the device (new case: a signed-in user who has not seen the new welcome gets it before the app). Real app launched on the phone with the existing signed-in account: the notice screen appeared first. Nothing was tapped, so no consent was written to that account |
+| T022 | `SafetyFlowTest` | 12 of 12 pass on the phone: gate blocks the app, button disabled until the check is answered and the box ticked, acknowledged opens the app, "Not sure" advice, review mode, pain rating then mild advice with continue, severe advice with no continue, severe symptom, precautions panel with and without items, recovery edit, save and confirmed delete, label over the limit disables save |
+
+Defects found by looking at the screens on the phone, and fixed: pain-level chips and the severe-symptom button had no visible edge, and selected chips were shown by colour only, so selected chips now carry a tick and unselected ones an edge; the "clinician cleared me" label crowded its switch. The old onboarding test expected the dance title and now expects the new one.
+
+Totals after Phase 3: unit suite 829 pass, 0 fail, 0 errors; rules 130 tests (128 pass, 2 todo); device: `SafetyFlowTest` 12, `SettingsSafetyEntriesTest` 2, `AppRouterTest` 29, `AuthScreenTest` 8, `MigrationOnDeviceTest` 1, all pass.
+
+**T020 stays open.** Its two positive controls need the exercise-session rules (T049) and the pain-log rules (T099), which belong to later phases. Phase 3's checkpoint (US3 verified independently) is met for T021-T030.
+
+Limits: the signed-in gate in `AppRouter` is covered by a gate wired the same way in `SafetyFlowTest` and by the real launch, not by an `AppRouter` instrumented test (it needs Hilt). "I'm in pain" and `PrecautionsPanel` are components with no exercise screen to sit in yet; they are wired in by T042 and the exercise detail work. The recovery context and the acknowledgement have not been written to the live project. Nothing is deployed or committed. The phone now shows the new welcome carousel, then the notice, to the signed-in account on its next launch.
+
+## 2026-12-08 - T020 closed; session and pain-log rules added early (T099 done, T049 partly)
+
+At the user's request, T020 was closed now instead of waiting for T049 and T099.
+
+| Item | Change | Evidence |
+|---|---|---|
+| `firestore.rules` `users/{uid}/exerciseSessions/{id}` | Create only with `consents/safety` present; fixed field list; scores 0-1; reps 0-500 and `repsGood <= repsTotal`; mode `live`, `timer` or `manual`; `painEvents` at most 20; no update; owner read and delete. The start time is only required not to be in the future, because sessions upload from the offline queue | `consent-gate.test.js` |
+| `firestore.rules` `users/{uid}/painLogs/{id}` | Create only with the consent present; level an integer 0-10; note at most 500; optional `sessionId`; no update; owner read and delete | `consent-gate.test.js` |
+| T020 | The two `todo` controls are now real tests and pass, plus read, delete, no-edit, therapist-claim-cannot-read, and value-limit cases | Rules suite: 134 tests, 134 pass, 0 fail, 0 todo |
+
+Checked: T020 and T099 (the pain-log rules match the matrix and are covered by the tests above). T092 (dedicated `rules-tests/pain-logs.test.js`) stays open.
+**Not done: T049 stays open.** The matrix also requires that the exercise is readable by the user. That needs the exercise rules (T052), so it is a `TODO(T052)` comment in the rules and the session test file T035 still has to add that case. Until then a signed-in owner with the consent can create a session that names any exercise id.
+Nothing is deployed. The app has no code yet that uploads sessions or pain logs to Firestore, so these rules are tested in the emulator only.

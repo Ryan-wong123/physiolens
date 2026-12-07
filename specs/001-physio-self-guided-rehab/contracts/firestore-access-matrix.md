@@ -7,7 +7,7 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | Path | Read | Write | Validation highlights |
 |---|---|---|---|
 | `users/{uid}` | signed-in, single get, no list | owner | no email; `role` in `PATIENT`/`THERAPIST` (grants nothing); `leaderboardOptIn` bool; username claim as today |
-| `users/{uid}/recovery/*` | owner | owner | conditionLabel <=100; bodyAreas from allowed list |
+| `users/{uid}/recovery/context` | owner | owner create, update, delete (only the document named `context`) | conditionLabel <=100; bodyAreas only from `KNEE`, `HIP`, `ANKLE_FOOT`, `SHOULDER`, `ELBOW_WRIST`, `BACK`, `NECK`, `OTHER` (<=8); clinicianCleared bool; updatedAt within 1 hour; no other fields |
 | `users/{uid}/consents/safety` | owner | owner create; update only to a higher `version` (re-acknowledgement of a newer notice); no delete | version int >= 1; acknowledgedAt within 1 hour of server time; no other fields |
 | `users/{uid}/enrollments/{id}` | owner | owner for `source == "self"` (create, status updates only); Fn for `source == "therapist"` | program must be public or have a program access record |
 | `users/{uid}/exerciseSessions/{id}` | owner | owner create (only if `consents/safety` exists) and delete | scores 0-1; reps >= 0 and <= 500; repsGood <= repsTotal; painEvents <= 20; exercise must be readable by the user |

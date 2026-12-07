@@ -502,6 +502,20 @@ class AppRouterTest {
     }
 
     @Test
+    fun appRouter_signedInUserWhoHasNotSeenTheNewWelcome_seesItOnceBeforeTheApp() {
+        coEvery { authRepo.getCurrentUserProfile() } returns profile
+        every { settings.onboardingSeenFlow } returns flowOf(false)
+        val vm = readyViewModel()
+
+        composeRule.setContent { AppRouter(appViewModel = vm) }
+
+        waitForTagExists("onboarding")
+        composeRule.onNodeWithTag("onboarding").assertIsDisplayed()
+        waitForTextExists("Guided home exercises")
+        composeRule.onAllNodesWithTag("floatingBottomBar").assertCountEquals(0)
+    }
+
+    @Test
     fun appRouter_firstLaunchSignedOut_showsOnboardingWithoutBottomBar() {
         every { settings.onboardingSeenFlow } returns flowOf(false)
         val vm = readyViewModel()
@@ -510,7 +524,7 @@ class AppRouterTest {
 
         waitForTagExists("onboarding")
         composeRule.onNodeWithTag("onboarding").assertIsDisplayed()
-        waitForTextExists("Learn any routine")
+        waitForTextExists("Guided home exercises")
         composeRule.onAllNodesWithTag("floatingBottomBar").assertCountEquals(0)
         coVerify(exactly = 0) { settings.setOnboardingSeen() }
     }

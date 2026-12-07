@@ -207,6 +207,81 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Recovery context (spec FR-004): optional, owner only, editable and deletable.
+      // No therapist or other reader gets it under any link state (access matrix).
+      match /recovery/{docId} {
+        function validRecovery(d) {
+          return d.keys().hasOnly(['bodyAreas', 'conditionLabel', 'clinicianCleared', 'updatedAt'])
+            && d.bodyAreas is list
+            && d.bodyAreas.size() <= 8
+            && d.bodyAreas.hasOnly(['KNEE', 'HIP', 'ANKLE_FOOT', 'SHOULDER', 'ELBOW_WRIST', 'BACK', 'NECK', 'OTHER'])
+            && d.conditionLabel is string
+            && d.conditionLabel.size() <= 100
+            && d.clinicianCleared is bool
+            && isRecent(d.updatedAt, hourMs());
+        }
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && docId == 'context' && validRecovery(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Exercise sessions (spec FR-027, FR-042; access matrix). Created once, only after
+      // the safety consent exists (SC-004), never edited, deletable by the owner. They are
+      // uploaded from the offline queue, so the start time is not tied to server time.
+      // TODO(T052): also require that the exercise is readable by the user (needs exercise rules).
+      match /exerciseSessions/{sessionId} {
+        function hasSafetyConsent() {
+          return exists(/databases/$(database)/documents/users/$(uid)/consents/safety);
+        }
+        function isScore(v) {
+          return (v is int || v is float) && v >= 0 && v <= 1;
+        }
+        function validSession(d) {
+          return d.keys().hasOnly(['exerciseId', 'exerciseVersion', 'enrollmentId', 'startedAt',
+              'tzOffsetMinutes', 'durationMs', 'mode', 'repsTotal', 'repsGood', 'formScore',
+              'romDegrees', 'painEvents'])
+            && d.keys().hasAll(['exerciseId', 'exerciseVersion', 'startedAt', 'tzOffsetMinutes',
+              'durationMs', 'mode', 'repsTotal', 'repsGood', 'formScore', 'painEvents'])
+            && d.exerciseId is string && d.exerciseId.size() > 0 && d.exerciseId.size() <= 128
+            && d.exerciseVersion is int && d.exerciseVersion >= 1
+            && (!('enrollmentId' in d) || (d.enrollmentId is string && d.enrollmentId.size() <= 128))
+            && d.startedAt is int && d.startedAt > 0 && d.startedAt < request.time.toMillis() + hourMs()
+            && d.tzOffsetMinutes is int && d.tzOffsetMinutes >= -840 && d.tzOffsetMinutes <= 840
+            && d.durationMs is int && d.durationMs >= 0 && d.durationMs <= 6 * hourMs()
+            && d.mode in ['live', 'timer', 'manual']
+            && d.repsTotal is int && d.repsTotal >= 0 && d.repsTotal <= 500
+            && d.repsGood is int && d.repsGood >= 0 && d.repsGood <= d.repsTotal
+            && isScore(d.formScore)
+            && (!('romDegrees' in d) || d.romDegrees == null
+                || ((d.romDegrees is int || d.romDegrees is float) && d.romDegrees >= 0 && d.romDegrees <= 360))
+            && d.painEvents is list && d.painEvents.size() <= 20;
+        }
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && hasSafetyConsent() && validSession(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+
+      // Pain logs (access matrix): owner only, created after the safety consent exists,
+      // never edited, deletable by the owner. Offline logs sync later, so the time is only
+      // checked not to be in the future.
+      match /painLogs/{painId} {
+        function validPainLog(d) {
+          return d.keys().hasOnly(['level', 'note', 'sessionId', 'createdAt'])
+            && d.keys().hasAll(['level', 'createdAt'])
+            && d.level is int && d.level >= 0 && d.level <= 10
+            && (!('note' in d) || d.note == null || isShortText(d.note, 500))
+            && (!('sessionId' in d) || d.sessionId == null || (d.sessionId is string && d.sessionId.size() <= 128))
+            && d.createdAt is int && d.createdAt > 0 && d.createdAt < request.time.toMillis() + hourMs();
+        }
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid)/consents/safety)
+          && validPainLog(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+
       // Rewards are computed by Cloud Functions from synced practice
       // sessions (functions/rewards.js); the app can only read them.
       match /points/{docId} {

@@ -35,6 +35,17 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.foundation.layout.heightIn
+import com.example.physiolens.safety.RecoveryContextScreen
+import com.example.physiolens.safety.RecoveryContextViewModel
+import com.example.physiolens.safety.SafetyNoticeScreen
+import com.example.physiolens.safety.SafetyUiState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -118,6 +129,8 @@ fun SettingsScreen(
     val selectedMinute = uiState.notificationMinute
 
     var showTimePicker by remember { mutableStateOf(false) }
+    var showSafetyNotice by remember { mutableStateOf(false) }
+    var showRecovery by remember { mutableStateOf(false) }
     var localPreviewUri by remember { mutableStateOf<Uri?>(null) }
 
     DisposableEffect(context, pushEnabled) {
@@ -186,6 +199,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
                 .navigationBarsPadding()
         ) {
@@ -233,6 +247,14 @@ fun SettingsScreen(
                 cardColor = cardBg
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SafetyCard(
+                onReviewNotice = { showSafetyNotice = true },
+                onRecovery = { showRecovery = true },
+                cardColor = cardBg
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
@@ -263,6 +285,41 @@ fun SettingsScreen(
             ) {
                 Text("Delete account", color = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+
+    if (showSafetyNotice) {
+        Dialog(
+            onDismissRequest = { showSafetyNotice = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            SafetyNoticeScreen(
+                state = SafetyUiState(),
+                onUnderstood = {},
+                onReadiness = {},
+                onAcknowledge = {},
+                onClose = { showSafetyNotice = false }
+            )
+        }
+    }
+
+    if (showRecovery) {
+        Dialog(
+            onDismissRequest = { showRecovery = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val recoveryVm: RecoveryContextViewModel = hiltViewModel()
+            val recoveryState by recoveryVm.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(currentProfile.uid) { recoveryVm.load(currentProfile.uid) }
+            RecoveryContextScreen(
+                state = recoveryState,
+                onToggleArea = recoveryVm::toggleArea,
+                onLabel = recoveryVm::setLabel,
+                onCleared = recoveryVm::setCleared,
+                onSave = recoveryVm::save,
+                onDelete = recoveryVm::delete,
+                onClose = { showRecovery = false }
+            )
         }
     }
 
@@ -740,4 +797,30 @@ private fun formatTime(hour: Int, minute: Int): String {
     val amPm = if (calendar.get(Calendar.AM_PM) == Calendar.AM) "AM" else "PM"
 
     return "$hour12:$minuteText $amPm"
+}
+
+/** Entries for the safety notice (spec FR-003) and the optional recovery details (FR-004). */
+@Composable
+private fun SafetyCard(
+    onReviewNotice: () -> Unit,
+    onRecovery: () -> Unit,
+    cardColor: Color
+) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().testTag("safetyCard"),
+        colors = CardDefaults.cardColors(containerColor = cardColor)
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Safety and recovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(
+                onClick = onReviewNotice,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reviewSafetyNotice")
+            ) { Text("Review safety notice") }
+            OutlinedButton(
+                onClick = onRecovery,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("openRecoveryContext")
+            ) { Text("Your recovery details") }
+        }
+    }
 }

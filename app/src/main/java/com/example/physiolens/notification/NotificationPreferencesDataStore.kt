@@ -26,7 +26,8 @@ class NotificationPreferencesDataStore @Inject constructor(
         val NOTIFICATION_HOUR = intPreferencesKey("notification_hour")
         val NOTIFICATION_MINUTE = intPreferencesKey("notification_minute")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen")
+        // v2: the PhysioLens welcome. A new key so people who saw the old dance welcome see this one once (FR-071).
+        val ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen_physiolens")
     }
 
     /** True once the welcome carousel has been finished or skipped on this device. */

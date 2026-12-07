@@ -68,20 +68,20 @@
 
 ### Tests
 
-- [ ] T020 [P] [US3] Rules test: a session or pain log cannot be created without `consents/safety` in `rules-tests/consent-gate.test.js` (FR-002, SC-004). Denial cases pass; the two positive controls are `todo` and close with T049 and T099, so this task stays open until then
-- [ ] T021 [P] [US3] Unit test for the safety gate ViewModel and pain-flow state machine in `TEST/safety/SafetyViewModelTest.kt` (FR-006, FR-007, SC-005)
-- [ ] T022 [P] [US3] UI test for onboarding gating and pain stop dialog in `ATEST/safety/SafetyFlowTest.kt`
+- [x] T020 [P] [US3] Rules test: a session or pain log cannot be created without `consents/safety` in `rules-tests/consent-gate.test.js` (FR-002, SC-004). Denial cases and both positive controls pass (the controls use the session and pain-log rules added early under T049 and T099)
+- [x] T021 [P] [US3] Unit test for the safety gate ViewModel and pain-flow state machine in `TEST/safety/SafetyViewModelTest.kt` (FR-006, FR-007, SC-005)
+- [x] T022 [P] [US3] UI test for onboarding gating and pain stop dialog in `ATEST/safety/SafetyFlowTest.kt`
 
 ### Implementation
 
-- [ ] T023 [US3] Implement safety notice and readiness check screen in `APP/safety/SafetyNoticeScreen.kt` with copy that makes no diagnostic claim (FR-002, FR-008)
-- [ ] T024 [US3] Implement `SafetyRepository` storing the acknowledgement in `users/{uid}/consents/safety` and DataStore in `APP/safety/SafetyRepository.kt`; cite `data-model.md` `Safety consent.acknowledgedAt` (FR-002)
-- [ ] T025 [US3] Gate first launch and exercise start on acknowledgement; show the new onboarding to existing signed-in users on first launch after update, in `APP/core/routes/` and `APP/firebase/OnboardingScreen.kt` (FR-071)
-- [ ] T026 [US3] Add "Review safety notice" entry in settings in `APP/notification/SettingsScreen.kt` (FR-003)
-- [ ] T027 [US3] Implement recovery context screen and repository in `APP/safety/RecoveryContextScreen.kt` and `APP/safety/RecoveryContextRepository.kt`, editable and deletable; cite `data-model.md` `Recovery context.conditionLabel` (FR-004)
-- [ ] T028 [US3] Implement the pain stop flow (pause, rate, stop, rest or continue, severe advice) in `APP/safety/PainStopFlow.kt` and wire a one-tap "I'm in pain" control placeholder for the session screen (FR-006, FR-007)
-- [ ] T029 [US3] Add rules for `users/{uid}/recovery/*` in `firestore.rules` with tests in `rules-tests/recovery.test.js`
-- [ ] T030 [US3] Add precaution display component `APP/exercise/PrecautionsPanel.kt` used before any exercise starts (FR-005)
+- [x] T023 [US3] Implement safety notice and readiness check screen in `APP/safety/SafetyNoticeScreen.kt` with copy that makes no diagnostic claim (FR-002, FR-008)
+- [x] T024 [US3] Implement `SafetyRepository` storing the acknowledgement in `users/{uid}/consents/safety` and DataStore in `APP/safety/SafetyRepository.kt`; cite `data-model.md` `Safety consent.acknowledgedAt` (FR-002)
+- [x] T025 [US3] Gate first launch and exercise start on acknowledgement; show the new onboarding to existing signed-in users on first launch after update, in `APP/core/routes/` and `APP/firebase/OnboardingScreen.kt` (FR-071)
+- [x] T026 [US3] Add "Review safety notice" entry in settings in `APP/notification/SettingsScreen.kt` (FR-003)
+- [x] T027 [US3] Implement recovery context screen and repository in `APP/safety/RecoveryContextScreen.kt` and `APP/safety/RecoveryContextRepository.kt`, editable and deletable; cite `data-model.md` `Recovery context.conditionLabel` and `Recovery context.bodyAreas` (FR-004)
+- [x] T028 [US3] Implement the pain stop flow (pause, rate, stop, rest or continue, severe advice) in `APP/safety/PainStopFlow.kt` and wire a one-tap "I'm in pain" control placeholder for the session screen (FR-006, FR-007)
+- [x] T029 [US3] Add rules for `users/{uid}/recovery/*` in `firestore.rules` with tests in `rules-tests/recovery.test.js`; cite `data-model.md` `Recovery context.conditionLabel` and `Recovery context.bodyAreas`
+- [x] T030 [US3] Add precaution display component `APP/exercise/PrecautionsPanel.kt` used before any exercise starts (FR-005)
 
 **Checkpoint**: US3 verified independently.
 
@@ -116,7 +116,7 @@
 - [ ] T046 [US1] Implement interruption handling (call or app switch pauses, resume or discard) in `ExerciseSessionViewModel.kt`
 - [ ] T047 [US1] Implement `ExerciseSessionRepository` saving to Room first and syncing to `users/{uid}/exerciseSessions`, adapting `APP/firebase/AutoRetryUploaderService.kt`, with no duplicates after reconnect in `APP/exercise/ExerciseSessionRepository.kt`; cite `data-model.md` `Exercise session.painEvents` (FR-027, SC-007)
 - [ ] T048 [US1] Add session summary screen (reps, good-form reps, duration, range of motion) in `APP/exercise/SessionSummaryScreen.kt` (FR-023)
-- [ ] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
+- [ ] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); **Partly done early (2026-12-08): consent gate, field limits, create-once and owner delete are in `firestore.rules` and tested in `rules-tests/consent-gate.test.js`; still open: the "exercise must be readable by the user" check, which needs the exercise rules (T052), marked `TODO(T052)` in the rules.** cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
 - [ ] T050 [US1] Verify no camera frame is stored or transmitted: add a unit or instrumented check and manual network trace note in `TEST/exercise/NoFrameLeakTest.kt` (FR-025, SC-010)
 
 **Checkpoint**: US1 verified independently using seeded exercises and fixtures.
@@ -233,7 +233,7 @@
 - [ ] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
 - [ ] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a node:test test in `functions/test/deletionRecompute.test.js` (FR-042)
 - [ ] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
-- [ ] T099 [US4] Add pain logs rules to `firestore.rules` per matrix; cite `data-model.md` `Pain log.level`
+- [x] T099 [US4] Add pain logs rules to `firestore.rules` per matrix; cite `data-model.md` `Pain log.level` and `data-model.md` `Pain log.note`
 
 **Checkpoint**: US4 verified independently.
 

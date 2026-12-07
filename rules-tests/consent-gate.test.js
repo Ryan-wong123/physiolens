@@ -2,9 +2,8 @@
 // an exercise session or a pain log can only be created after the owner has
 // acknowledged the safety notice (`users/{uid}/consents/safety`).
 //
-// Denial cases run against the current rules. The "allowed with consent" cases are the
-// positive controls that make the denial cases meaningful, and they need the session
-// rules (T049) and pain-log rules (T099); until those land they are reported as todo.
+// The denial cases only mean something because the positive controls below prove the same
+// writes succeed once the consent exists.
 const test = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -13,7 +12,7 @@ const {
   assertSucceeds,
   assertFails,
 } = require("@firebase/rules-unit-testing");
-const { doc, setDoc } = require("firebase/firestore");
+const { doc, setDoc, getDoc, deleteDoc } = require("firebase/firestore");
 
 let env;
 const root = path.join(__dirname, "..");
@@ -79,16 +78,63 @@ test("the client cannot fake the gate by writing the consent and a session toget
   await assertFails(setDoc(sessionRef(as("u1"), "u2"), session()));
 });
 
-// ── Positive controls: with consent the owner can write (pending T049 and T099) ──
+// ── Positive controls: with consent the owner can write ─────────────────────
 
-test("an exercise session can be created once the owner has acknowledged the notice",
-  { todo: "needs the exerciseSessions rules (T049)" }, async () => {
-    await giveConsent("u1");
-    await assertSucceeds(setDoc(sessionRef(as("u1"), "u1"), session()));
-  });
+test("an exercise session can be created once the owner has acknowledged the notice", async () => {
+  await giveConsent("u1");
+  await assertSucceeds(setDoc(sessionRef(as("u1"), "u1"), session()));
+});
 
-test("a pain log can be created once the owner has acknowledged the notice",
-  { todo: "needs the pain-log rules (T099)" }, async () => {
-    await giveConsent("u1");
-    await assertSucceeds(setDoc(painRef(as("u1"), "u1"), painLog()));
-  });
+test("a pain log can be created once the owner has acknowledged the notice", async () => {
+  await giveConsent("u1");
+  await assertSucceeds(setDoc(painRef(as("u1"), "u1"), painLog()));
+});
+
+// ── The rest of the contract for these two paths ────────────────────────────
+
+test("the owner can read and delete their sessions and pain logs; nobody else can read them", async () => {
+  await giveConsent("u1");
+  await setDoc(sessionRef(as("u1"), "u1"), session());
+  await setDoc(painRef(as("u1"), "u1"), painLog());
+  await assertSucceeds(getDoc(sessionRef(as("u1"), "u1")));
+  await assertSucceeds(getDoc(painRef(as("u1"), "u1")));
+  await assertFails(getDoc(sessionRef(as("u2"), "u1")));
+  const therapist = env.authenticatedContext("t1", { therapist: true }).firestore();
+  await assertFails(getDoc(sessionRef(therapist, "u1")));
+  await assertFails(getDoc(painRef(therapist, "u1")));
+  await assertSucceeds(deleteDoc(sessionRef(as("u1"), "u1")));
+  await assertSucceeds(deleteDoc(painRef(as("u1"), "u1")));
+});
+
+test("sessions and pain logs cannot be edited after they are written", async () => {
+  await giveConsent("u1");
+  await setDoc(sessionRef(as("u1"), "u1"), session());
+  await setDoc(painRef(as("u1"), "u1"), painLog());
+  await assertFails(setDoc(sessionRef(as("u1"), "u1"), { ...session(), repsGood: 9 }));
+  await assertFails(setDoc(painRef(as("u1"), "u1"), { ...painLog(), level: 1 }));
+});
+
+test("session values are limited", async () => {
+  await giveConsent("u1");
+  const write = (over) => setDoc(sessionRef(as("u1"), "u1", "x" + Math.random()), { ...session(), ...over });
+  await assertFails(write({ formScore: 1.5 }));
+  await assertFails(write({ formScore: -0.1 }));
+  await assertFails(write({ repsTotal: 501, repsGood: 10 }));
+  await assertFails(write({ repsTotal: 5, repsGood: 6 }));
+  await assertFails(write({ painEvents: new Array(21).fill({ atRep: 1, level: 3 }) }));
+  await assertFails(write({ mode: "video" }));
+  await assertFails(write({ extra: "x" }));
+  await assertSucceeds(write({ painEvents: new Array(20).fill({ atRep: 1, level: 3 }), romDegrees: 95.5, enrollmentId: "en1" }));
+});
+
+test("pain log values are limited", async () => {
+  await giveConsent("u1");
+  const write = (over) => setDoc(painRef(as("u1"), "u1", "x" + Math.random()), { ...painLog(), ...over });
+  await assertFails(write({ level: 11 }));
+  await assertFails(write({ level: -1 }));
+  await assertFails(write({ level: 2.5 }));
+  await assertFails(write({ note: "x".repeat(501) }));
+  await assertFails(write({ extra: "x" }));
+  await assertSucceeds(write({ level: 10, note: "x".repeat(500), sessionId: "s1" }));
+  await assertSucceeds(write({ level: 0 }));
+});
