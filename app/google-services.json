@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "432503115723",
+    "project_id": "chorevo-dea05",
+    "storage_bucket": "chorevo-dea05.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:432503115723:android:cacf97bb602c251e65b04e",
+        "android_client_info": {
+          "package_name": "com.example.chorevo"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "432503115723-sd88qi9l42m2u3rsgi1f1evme64aduiq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.chorevo",
+            "certificate_hash": "121dd9f4985b3e1ad75a6a00401e995505d46f1d"
+          }
+        },
+        {
+          "client_id": "432503115723-k31gbph4r006o7e3uda6taim1npd9e1b.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDD7qMDtrKO1z_vMHcYrToD0NdU9vlOibc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "432503115723-k31gbph4r006o7e3uda6taim1npd9e1b.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

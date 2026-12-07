@@ -1,0 +1,107 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // A dance's pose template ({danceId}.json) is readable by its creator and,
+    // for public dances, by any signed-in user (to practise it). Private
+    // dances' templates stay private. Checks the dance in Firestore.
+    function canReadTemplate(fileName) {
+      let danceId = fileName.split('[.]')[0];
+      let dancePath = /databases/(default)/documents/danceLibrary/$(danceId);
+      return isSignedIn()
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]json')
+        && firestore.exists(dancePath)
+        && (firestore.get(dancePath).data.get('visibility', 'private') == 'public'
+          || firestore.get(dancePath).data.educatorUid == request.auth.uid);
+    }
+
+    function isUpload(maxBytes, contentTypePattern) {
+      return request.resource.size < maxBytes
+        && request.resource.contentType.matches(contentTypePattern);
+    }
+
+    // `read` is split into get and list: nobody can list a folder (that would
+    // reveal every file name, including private dances). The app plays other
+    // users' videos through their download URLs, so direct reads by path are
+    // only needed by the owner.
+
+    // Dance videos: danceVideos/{uid}/{danceId}.mp4
+    match /danceVideos/{userId}/{fileName} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]mp4')
+        && isUpload(200 * 1024 * 1024, 'video/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // Cover frames: danceThumbnails/{uid}/{danceId}.jpg
+    match /danceThumbnails/{userId}/{fileName} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]jpg')
+        && isUpload(10 * 1024 * 1024, 'image/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // Group-only videos and covers: groupVideos/{uid}/{postId}.mp4,
+    // groupThumbnails/{uid}/{postId}.jpg. Their download URLs are only stored
+    // in group posts, which Firestore rules limit to the group's readers.
+    match /groupVideos/{userId}/{fileName} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]mp4')
+        && isUpload(200 * 1024 * 1024, 'video/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    match /groupThumbnails/{userId}/{fileName} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]jpg')
+        && isUpload(10 * 1024 * 1024, 'image/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    match /profilePhotos/{userId}/{fileName} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && isUpload(10 * 1024 * 1024, 'image/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // Generated pose templates, scoped to the uploader. Practising someone
+    // else's public dance reads its template by path.
+    match /danceTemplates/{userId}/{fileName} {
+      allow get: if isOwner(userId) || canReadTemplate(fileName);
+      allow list: if false;
+      allow create, update: if isOwner(userId)
+        && fileName.matches('[A-Za-z0-9_-]{1,128}[.]json')
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType == 'application/json';
+      allow delete: if isOwner(userId);
+    }
+
+    // Templates written before uploader scoping: readable, no longer writable.
+    match /danceTemplates/{fileName} {
+      allow get: if canReadTemplate(fileName);
+      allow list, write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

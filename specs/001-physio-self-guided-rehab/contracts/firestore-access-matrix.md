@@ -1,0 +1,49 @@
+# Contract: Firestore and Storage Access Matrix
+
+Default is deny. "Verified therapist" means `request.auth.token.therapist == true`. "Admin" means `request.auth.token.admin == true`. "Link active" means `therapistLinks/{linkId}.status == "active"` read with `get()`. Every row needs a test in `rules-tests/`.
+
+## Firestore
+
+| Path | Read | Write | Validation highlights |
+|---|---|---|---|
+| `users/{uid}` | signed-in, single get, no list | owner | no email; `role` in `PATIENT`/`THERAPIST` (grants nothing); `leaderboardOptIn` bool; username claim as today |
+| `users/{uid}/recovery/*` | owner | owner | conditionLabel <=100; bodyAreas from allowed list |
+| `users/{uid}/consents/safety` | owner | owner create only | version int; acknowledgedAt within 1 hour of server time |
+| `users/{uid}/enrollments/{id}` | owner | owner for `source == "self"` (create, status updates only); Fn for `source == "therapist"` | program must be public or have a program access record |
+| `users/{uid}/exerciseSessions/{id}` | owner | owner create (only if `consents/safety` exists) and delete | scores 0-1; reps >= 0 and <= 500; repsGood <= repsTotal; painEvents <= 20; exercise must be readable by the user |
+| `users/{uid}/painLogs/{id}` | owner | owner create and delete, and only if `consents/safety` exists | level 0-10; note <=500 |
+| `users/{uid}/consistency/*` | owner | Fn only | |
+| `therapistVerification/{uid}` | owner, admin | owner create (status `pending` only); status changes Fn | licenceRef <=60 |
+| `exercises/{id}` | public and published: signed-in; private or draft: author and holders of `exerciseAccess` | author; `visibility == "public"` or `status == "published"` needs verified therapist; version only increases; counters, `hidden`, author fields are Fn or immutable | precautions >=1 when published; array sizes capped; media paths must be the author's own |
+| `exercises/{id}/likes/{uid}`, `comments/{id}` | whoever can read the exercise; hidden comments only to author, exercise author, admin | as the old dance rules | text 1-1000; no edits; author or exercise owner may delete |
+| `programs/{id}` (+ likes, comments) | same pattern as exercises, with `programAccess` | verified therapist author only | weeks <=26, items <=200 total, referenced exercises must exist |
+| `exerciseAccess/*`, `programAccess/*` | the patient it names, the therapist it names | Fn only | |
+| `therapistInvites/{code}` | single get by any signed-in user | verified therapist create; patient may set `usedBy` once via accept flow (Fn) | expires in 7 days |
+| `therapistLinks/{linkId}` | the therapist and the patient of that link | create: Fn (accept flow); patient may update `sharedCategories`, `alertsOptIn`, `status` -> `ended`; therapist may update `status` -> `ended` only | no other field changes |
+| `patientSummaries/{linkId}` | therapist of the link while link active (suspension does not change this) | Fn only | |
+| `adminQueue/{id}` | admin only | Fn only | type `verification` or `report`; ids and paths only, no health data |
+| `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target |
+| `usernames/*`, `groups/*`, `members/*`, `groupInvites/*`, `groupInvitations/*`, `communityPosts/*` | as today | as today | add `hidden` handling; hidden posts and replies readable only by author, group owner, admin |
+| `leaderboardStats/{uid}` | signed-in | Fn only | document exists only for opted-in users |
+| `danceLibrary/*`, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards` | read-only (transition) | none after release | removed after migration step 4 |
+
+## Storage
+
+| Path | Read | Write | Limits |
+|---|---|---|---|
+| `exerciseMedia/{authorUid}/{exerciseId}/*` | author by path; others through download URLs of public exercises; no listing | author, verified therapist for public content | video <=100 MB, image <=5 MB, type checked |
+| `exerciseRefs/{exerciseId}/*` | signed-in | Fn and worker upload by the author only | JSON <=2 MB |
+| `verification/{uid}/*` | owner, admin Fn | owner | image or PDF <=10 MB; never public |
+| `profilePhotos/{uid}/*` | as today | as today | |
+| group media | as today | as today | |
+
+## Required denial tests (examples)
+
+- A user who writes `role: "THERAPIST"` still cannot create a public exercise.
+- A therapist cannot read a patient's `exerciseSessions`, `painLogs`, `recovery` or `enrollments` under any link state.
+- A therapist cannot read `patientSummaries/{linkId}` after the patient ends the link.
+- A patient cannot change another patient's link or edit `status` from `ended` back to `active`.
+- A session cannot be created without the safety consent.
+- A private exercise is unreadable without an access record.
+- A hidden comment is unreadable to ordinary users.
+- A non-opted-in user has no `leaderboardStats` document, and a client cannot create one.

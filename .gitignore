@@ -1,0 +1,47 @@
+*.iml
+.gradle
+.gradle-home/
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Local YOLO export/runtime artifacts. Keep model downloads out of Git unless
+# a future task explicitly chooses a small redistributable test fixture.
+/yolo_export_env/
+/yolo*_saved_model/
+/yolov*_saved_model/
+/yolo*.pt
+/yolov*.pt
+/yolo*.onnx
+/yolov*.onnx
+/calibration_image_sample_data_*.npy
+.firebase/
+
+# Secrets and signing material: never commit
+.env
+.env.*
+*.jks
+keystore.properties
+*.keystore
+*.p12
+*.pem
+*service-account*.json
+gha-creds-*.json
+firebase-debug*.log
+firestore-debug.log
+
+# iOS (Xcode project is generated from iosApp/project.yml)
+iosApp/iosApp.xcodeproj/
+iosApp/build/
+xcuserdata/
+runs/

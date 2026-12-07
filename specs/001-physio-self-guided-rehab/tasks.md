@@ -1,0 +1,393 @@
+# Tasks: Self-Guided Physiotherapy Revamp
+
+**Input**: Design documents from `specs/001-physio-self-guided-rehab/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md, `.specify/memory/constitution.md` (v1.1.0)
+
+**Tests**: Included. The plan and constitution require verified tasks (rules tests, jest, unit, UI and accessibility checks). A task is checked only after its verification passes (AGENTS.md section 5.1).
+
+**Organization**: Grouped by user story. Priority P1 stories are ordered by dependency: US3 (safety), US1 (live exercise), US8 (therapist authoring), US2 (programs), US9 (therapist link and assignment).
+
+## Format: `- [ ] T### [P?] [US#?] Description with file path`
+
+- **[P]**: can run in parallel (different files, no unfinished dependency)
+- **[US#]**: user story from spec.md
+- Paths are relative to the repository root. `APP` means `app/src/main/java/com/example/chorevo`. `TEST` means `app/src/test/java/com/example/chorevo`. `ATEST` means `app/src/androidTest/java/com/example/chorevo`.
+- Field limits live in `data-model.md`; tasks cite `data-model.md` `Entity.field` instead of repeating limits.
+- Mapping to plan.md phases: Phase 1-2 = plan phase 1; US3, US1 = plan phase 2; US2, US4, US5 = plan phase 3; US8, US9 = plan phase 4; US10, US7, US6 = plan phase 5; Phase 13 = plan phase 6; Phase 14 = plan phase 7.
+
+---
+
+## Phase 1: Setup
+
+**Purpose**: Confirm the toolchain, baseline and scaffolding. No behavior changes.
+
+- [ ] T001 Verify and record available tooling (Java 17, Node, Gradle wrapper, Firebase CLI and emulators, Android emulator or device, `python`) in `specs/001-physio-self-guided-rehab/progress.md`; list any missing item as an open verification gap
+- [ ] T002 Run the baseline checks before any change (`./gradlew :app:testDebugUnitTest`, `functions` jest, `rules-tests` suite) and record pass/fail counts in `specs/001-physio-self-guided-rehab/progress.md`
+- [ ] T003 [P] Measure the current pose pipeline on a baseline device (frames per second, inference latency, CPU) and record the numbers used to set performance targets in `specs/001-physio-self-guided-rehab/progress.md`
+- [ ] T004 [P] Create empty feature packages with package-info comments: `APP/exercise/`, `APP/program/`, `APP/progress/`, `APP/safety/`, `APP/therapist/`
+- [ ] T005 [P] Add test fixture folders `app/src/test/resources/pose-fixtures/` and `functions/test/support/` placeholders per `contracts/exercise-reference-format.md`
+- [ ] T006 Confirm `.gitignore` covers emulator data, `keystore.properties` and local env files; add missing entries in `.gitignore`
+
+---
+
+## Phase 2: Foundational (blocks all user stories)
+
+**Purpose**: Roles, claims, rules scaffolding, shared models, navigation shell and privacy hygiene.
+
+**CRITICAL**: No user story starts until this phase is complete.
+
+### Roles, claims and rules
+
+- [ ] T007 Add admin bootstrap and claim helpers (`setClaims`, `requireAdmin`, `requireTherapist`) in `functions/roles.js` with jest tests in `functions/test/roles.test.js` (R1, R2)
+- [ ] T008 Update `firestore.rules`: restrict `users/{uid}.role` to `PATIENT`/`THERAPIST` and ensure no rule authorizes from it; add `leaderboardOptIn`; add helper functions `isVerifiedTherapist()`, `isAdmin()` (FR-090); cite `data-model.md` `User profile.role`
+- [ ] T009 [P] Write rules tests for role escalation in `rules-tests/roles.test.js`: a user who writes `role: "THERAPIST"` cannot publish publicly; claims-holder can (spec SC-015 groundwork)
+- [ ] T010 Add `therapistVerification/{uid}` and `users/{uid}/consents/safety` rules per `contracts/firestore-access-matrix.md` in `firestore.rules`; cite `data-model.md` `Therapist verification.status` and `Safety consent.version`
+- [ ] T011 [P] Write rules tests for verification and consent paths in `rules-tests/consent-verification.test.js` (owner-only read, create-once, no client status change)
+- [ ] T012 Add `verification/{uid}/*` and `exerciseMedia`, `exerciseRefs` path rules in `storage.rules` per the matrix; add `rules-tests/storage-exercise-media.test.js`
+
+### App foundations
+
+- [ ] T013 Add Room entities `ExerciseSessionEntity` and `PainLogEntity`, DAOs and an additive migration (new tables only; the dance table drop is T153), in `APP/core/database/` and `TEST/core/database/MigrationTest.kt`; cite `data-model.md` `Exercise session.syncState` and `Pain log.syncState` (FR-027, R15)
+- [ ] T014 [P] Create shared domain models in `APP/exercise/ExerciseModels.kt` and `APP/program/ProgramModels.kt` matching `data-model.md` `Exercise` and `Program`
+- [ ] T015 [P] Extend `APP/firebase/AuthModels.kt` and the sign-up flow in `APP/firebase/AuthScreen.kt` with the patient or physiotherapist choice and `APP/firebase/viewmodel` state; unit test in `TEST/firebase/`; keeps existing email and Google sign-in unchanged (FR-001); cite `data-model.md` `User profile.role`
+- [ ] T016 Replace bottom navigation destinations and routes with patient set (Home plan, Exercises, Progress, Community, Profile) and therapist set (My Content, My Patients, Community, Profile) in `APP/core/AppBottomNavBar.kt` and `APP/core/routes/`; keep back-navigation behavior from prd.md; use temporary placeholder screens for destinations that are built in later phases so navigation never points at missing screens
+- [ ] T017 [P] Apply the new brand (product name PhysioLens, application id unchanged): strings, app name, icon and colors in `app/src/main/res/` and `APP/ui/theme/`; no dance wording remains in user-visible resources (FR-070)
+- [ ] T018 Audit telemetry in `APP/core/telemetry/` so events carry no pain, notes, condition or exercise-session details; add a unit test in `TEST/core/telemetry/PrivacyEventsTest.kt` asserting a forbidden-field list and in Firebase Crashlytics: no custom keys, logs or exception messages with health fields, with scrubbing and a unit test in `TEST/core/telemetry/CrashReportingPrivacyTest.kt` (FR-062, constitution II)
+- [ ] T019 [P] Add function logging guard in `functions/logging.js` (ids and counts only) and a jest test `functions/test/logging.test.js` (constitution II)
+
+**Checkpoint**: roles, claims, base rules, models and navigation are in place; stories can start.
+
+---
+
+## Phase 3: User Story 3 - Safe onboarding and safety guardrails (Priority: P1)
+
+**Goal**: No exercise before the notice and readiness check; pain stop flow works.
+
+**Independent Test**: New user cannot reach an exercise until acknowledged; tapping pain pauses a session and severe pain shows stop advice.
+
+### Tests
+
+- [ ] T020 [P] [US3] Rules test: a session or pain log cannot be created without `consents/safety` in `rules-tests/consent-gate.test.js` (FR-002, SC-004)
+- [ ] T021 [P] [US3] Unit test for the safety gate ViewModel and pain-flow state machine in `TEST/safety/SafetyViewModelTest.kt` (FR-006, FR-007, SC-005)
+- [ ] T022 [P] [US3] UI test for onboarding gating and pain stop dialog in `ATEST/safety/SafetyFlowTest.kt`
+
+### Implementation
+
+- [ ] T023 [US3] Implement safety notice and readiness check screen in `APP/safety/SafetyNoticeScreen.kt` with copy that makes no diagnostic claim (FR-002, FR-008)
+- [ ] T024 [US3] Implement `SafetyRepository` storing the acknowledgement in `users/{uid}/consents/safety` and DataStore in `APP/safety/SafetyRepository.kt`; cite `data-model.md` `Safety consent.acknowledgedAt` (FR-002)
+- [ ] T025 [US3] Gate first launch and exercise start on acknowledgement; show the new onboarding to existing signed-in users on first launch after update, in `APP/core/routes/` and `APP/firebase/OnboardingScreen.kt` (FR-071)
+- [ ] T026 [US3] Add "Review safety notice" entry in settings in `APP/notification/SettingsScreen.kt` (FR-003)
+- [ ] T027 [US3] Implement recovery context screen and repository in `APP/safety/RecoveryContextScreen.kt` and `APP/safety/RecoveryContextRepository.kt`, editable and deletable; cite `data-model.md` `Recovery context.conditionLabel` (FR-004)
+- [ ] T028 [US3] Implement the pain stop flow (pause, rate, stop, rest or continue, severe advice) in `APP/safety/PainStopFlow.kt` and wire a one-tap "I'm in pain" control placeholder for the session screen (FR-006, FR-007)
+- [ ] T029 [US3] Add rules for `users/{uid}/recovery/*` in `firestore.rules` with tests in `rules-tests/recovery.test.js`
+- [ ] T030 [US3] Add precaution display component `APP/exercise/PrecautionsPanel.kt` used before any exercise starts (FR-005)
+
+**Checkpoint**: US3 verified independently.
+
+---
+
+## Phase 4: User Story 1 - Do an exercise with live form guidance (Priority: P1) MVP
+
+**Goal**: Rep counting, form cues and session summary with offline save.
+
+**Independent Test**: Open an exercise, do 10 reps, see count, cue on a bad rep and a saved summary.
+
+### Tests
+
+- [ ] T031 [P] [US1] Record landmark fixtures for three rep styles (squat-like, raise-like, hold) with expected counts in `app/src/test/resources/pose-fixtures/` and a README of how they were produced
+- [ ] T032 [P] [US1] Unit tests for `RepCounter` against fixtures (within 10 percent, SC-002) in `TEST/exercise/RepCounterTest.kt`
+- [ ] T033 [P] [US1] Unit tests for `FormRuleEvaluator` (cue within 2 seconds of deviation, severity handling, SC-003) in `TEST/exercise/FormRuleEvaluatorTest.kt`
+- [ ] T034 [P] [US1] Unit tests for `RangeOfMotionTracker` and framing check in `TEST/exercise/RangeOfMotionTest.kt` (FR-020, FR-028)
+- [ ] T035 [P] [US1] Rules tests for session create (scores, reps, readable exercise, consent) in `rules-tests/exercise-sessions.test.js`; cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`
+- [ ] T036 [P] [US1] UI test for tracking-lost pause and resume in `ATEST/exercise/LiveSessionTest.kt`
+
+### Implementation
+
+- [ ] T037 [US1] Implement reference file parser and models per `contracts/exercise-reference-format.md` in `APP/exercise/ExerciseReference.kt`, ignoring unknown fields and embedding the existing `PoseTemplateJson` track
+- [ ] T038 [P] [US1] Implement `RepCounter` in `APP/exercise/RepCounter.kt` (smoothed angle, thresholds, min rep time, hold) (FR-021)
+- [ ] T039 [P] [US1] Implement `FormRuleEvaluator` in `APP/exercise/FormRuleEvaluator.kt` with cues of at most 60 characters (FR-022, FR-023)
+- [ ] T040 [P] [US1] Implement `RangeOfMotionTracker` in `APP/exercise/RangeOfMotionTracker.kt` (FR-028)
+- [ ] T041 [US1] Implement framing check using `framing.requiredJoints` and single-person selection (closest to centre) in `APP/exercise/FramingChecker.kt` and `APP/posedetection/` (FR-020, edge case: several people)
+- [ ] T042 [US1] Build the live exercise screen with camera, overlay, rep counter, cues and pain control in `APP/exercise/ExerciseSessionScreen.kt` and `ExerciseSessionViewModel.kt`, reusing `APP/core/CameraBinder.kt` and `APP/posedetection/PoseLandmarkerHelper.kt` with lifecycle cleanup
+- [ ] T043 [US1] Add audio cues (spoken or tone) with a settings toggle in `APP/exercise/AudioCues.kt` (FR-024, FR-081)
+- [ ] T044 [US1] Implement timer-only and manual-log modes and the camera-permission-denied path in `APP/exercise/TimerSessionScreen.kt` (FR-026, FR-014)
+- [ ] T045 [US1] Implement degrade-gracefully behavior (reduce inference rate, tell the user) using `APP/posedetection/GpuSupport.kt` in `APP/exercise/PerformanceGovernor.kt` (edge case: low-end phone)
+- [ ] T046 [US1] Implement interruption handling (call or app switch pauses, resume or discard) in `ExerciseSessionViewModel.kt`
+- [ ] T047 [US1] Implement `ExerciseSessionRepository` saving to Room first and syncing to `users/{uid}/exerciseSessions`, adapting `APP/firebase/AutoRetryUploaderService.kt`, with no duplicates after reconnect in `APP/exercise/ExerciseSessionRepository.kt`; cite `data-model.md` `Exercise session.painEvents` (FR-027, SC-007)
+- [ ] T048 [US1] Add session summary screen (reps, good-form reps, duration, range of motion) in `APP/exercise/SessionSummaryScreen.kt` (FR-023)
+- [ ] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
+- [ ] T050 [US1] Verify no camera frame is stored or transmitted: add a unit or instrumented check and manual network trace note in `TEST/exercise/NoFrameLeakTest.kt` (FR-025, SC-010)
+
+**Checkpoint**: US1 verified independently using seeded exercises and fixtures.
+
+---
+
+## Phase 5: User Story 8 - Physiotherapist creates exercises and programs (Priority: P1)
+
+**Goal**: Verified therapists author, review and publish exercises and programs.
+
+**Independent Test**: A verified therapist publishes an exercise with an approved reference and a two-exercise program; a patient sees and starts them.
+
+### Tests
+
+- [ ] T051 [P] [US8] jest tests for `submitTherapistVerification` and `reviewTherapist` in `functions/test/therapistVerification.test.js`
+- [ ] T052 [P] [US8] Rules tests for exercises and programs (public needs claim, private access, precautions required, immutable author, version only increases) in `rules-tests/exercises-programs.test.js`; cite `data-model.md` `Exercise.precautions`, `Exercise.version`, `Program.weeks`
+- [ ] T053 [P] [US8] jest tests for `exerciseDerivedFields` and like and comment counters in `functions/test/exercises.test.js`
+- [ ] T054 [P] [US8] Unit tests for reference proposal (primary joint, thresholds from an angle signal) in `TEST/therapist/ReferenceProposalTest.kt`
+
+### Implementation
+
+- [ ] T055 [US8] Implement `submitTherapistVerification` and `reviewTherapist` callables in `functions/therapist.js` and export them in `functions/index.js` (FR-090); callables set `enforceAppCheck: true` and the jest test checks it
+- [ ] T056 [US8] Implement therapist verification submission screen and status view in `APP/therapist/VerificationScreen.kt` with private document upload to `verification/{uid}/` (FR-090)
+- [ ] T057 [US8] Add admin review script or callable usage notes in `scripts/admin/review-therapist.md` and `scripts/admin/reviewTherapist.js` (planning decision R1)
+- [ ] T149 [US8] Add `scripts/admin/listPendingTherapists.js` to list pending verifications, and document how an administrator receives the `admin` claim in `scripts/admin/review-therapist.md` (FR-090)
+- [ ] T151 [US8] Implement retention for verification data: delete the uploaded document after a decision, purge rejected records after 30 days, in `functions/therapist.js` with a jest test in `functions/test/therapistRetention.test.js` (constitution II)
+- [ ] T058 [US8] Add `exercises` and `programs` rules plus `exerciseAccess`, `programAccess` rules in `firestore.rules` per matrix; cite `data-model.md` `Exercise.precautions`, `Exercise.title`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.difficulty`, `Exercise.feedbackMode`, `Exercise.visibility`, `Exercise.status`, `Program.weeks`, `Program.targetAudience`, `Program.visibility`, `Program.status` (FR-030)
+- [ ] T059 [US8] Implement `exerciseDerivedFields`, `exerciseLikeCount`, `exerciseCommentCount` in `functions/exercises.js`, replacing the dance equivalents in `functions/index.js` registration (the dance versions stay until Phase 13)
+- [ ] T060 [US8] Adapt `APP/videouploads/VideoUploadActivityScreen.kt` and `UploadWizard.kt` into an exercise authoring wizard (demo upload, instructions, purpose, mistakes, precautions, difficulty, visibility) in `APP/therapist/ExerciseAuthoringWizard.kt` (FR-091, FR-092, FR-011); client validation mirrors `data-model.md` `Exercise.title`, `Exercise.difficulty`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.precautions`, `Exercise.visibility`
+- [ ] T061 [US8] Adapt `VideoTemplateGenerationWorker.kt` to produce the pose track and propose `repModel` and `formRules` (`APP/therapist/ReferenceProposal.kt`) (FR-093)
+- [ ] T062 [US8] Build the reference review screen (angle chart, draggable thresholds, rep preview, mark live or timer only) in `APP/therapist/ReferenceReviewScreen.kt` (FR-093, FR-014); approval requires a rep preview that counts at least 10 recorded reps within 10% of a human count (SC-002); cite `data-model.md` `Exercise.feedbackMode`
+- [ ] T063 [US8] Implement publish, unpublish and delete with the verified-claim check and version bump in `APP/therapist/ExerciseRepository.kt` (FR-091, FR-095); cite `data-model.md` `Exercise.version`
+- [ ] T064 [US8] Build program builder (weeks, days, sets, reps, hold, rest days, progression note) in `APP/therapist/ProgramBuilderScreen.kt` and `ProgramRepository.kt`; cite `data-model.md` `Program.durationWeeks` (FR-094, FR-033); cite `data-model.md` `Program.targetAudience`, `Program.weeks`, `Program.visibility`
+- [ ] T065 [US8] Build "My Content" screen listing the therapist's exercises and programs with status in `APP/therapist/MyContentScreen.kt`
+- [ ] T066 [US8] Show change notes when a published exercise or program is edited, and keep in-progress sessions on their started version, in `APP/therapist/ExerciseRepository.kt` and `APP/exercise/ExerciseSessionViewModel.kt` (FR-095)
+
+**Checkpoint**: US8 verified independently.
+
+---
+
+## Phase 6: User Story 2 - Follow a personal recovery program (Priority: P1)
+
+**Goal**: Patients choose a program and work through today's plan.
+
+**Independent Test**: Select a program, see today's exercises with targets, complete one and see progress update.
+
+### Tests
+
+- [ ] T067 [P] [US2] Unit tests for schedule resolution (today's plan, rest days, week progression, missed days resume) in `TEST/program/ScheduleResolverTest.kt` (FR-032, FR-033, FR-035)
+- [ ] T068 [P] [US2] Rules tests for enrollments (self enrollment, status-only updates, program readable) in `rules-tests/enrollments.test.js`
+- [ ] T069 [P] [US2] UI test for first-time choose-program then today's plan in `ATEST/program/TodayPlanTest.kt`
+
+### Implementation
+
+- [ ] T070 [US2] Implement program browse and detail screens with audience description in `APP/program/ProgramBrowseScreen.kt` and `ProgramDetailScreen.kt` (FR-031)
+- [ ] T071 [US2] Implement enrollment with schedule and exercise-version snapshot in `APP/program/EnrollmentRepository.kt`; cite `data-model.md` `Enrollment.status` (FR-031, R5); cite `data-model.md` `Enrollment.source`
+- [ ] T072 [US2] Implement `ScheduleResolver` in `APP/program/ScheduleResolver.kt` (local date, time zone changes, rest days, no-penalty resume)
+- [ ] T073 [US2] Build Home "today's plan" with set and rep targets and completion state in `APP/program/TodayPlanScreen.kt` (FR-032, SC-006)
+- [ ] T074 [US2] Add pause, restart, switch program and day-complete handling in `APP/program/EnrollmentViewModel.kt` (FR-031, FR-035)
+- [ ] T075 [US2] Show "what changed" before a session when targets change in `APP/program/ChangeNoticeDialog.kt` (FR-034)
+- [ ] T076 [US2] Add enrollments rules in `firestore.rules` per matrix
+
+**Checkpoint**: US2 verified independently.
+
+---
+
+## Phase 7: User Story 9 - Therapist assigns a program to a linked patient (Priority: P1)
+
+**Goal**: Consent-based link, assignment and consent-scoped summaries.
+
+**Independent Test**: Invite, accept, assign, patient sees plan, therapist sees only shared categories, link end removes access.
+
+### Tests
+
+- [ ] T077 [P] [US9] jest tests for `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/test/links.test.js`
+- [ ] T078 [P] [US9] jest tests for `summaryFromSession` (only shared categories, delete on end, idempotent) in `functions/test/summaries.test.js`
+- [ ] T079 [P] [US9] jest tests for `painAlert` (threshold, opt-in, rate limit, neutral payload) in `functions/test/painAlert.test.js`
+- [ ] T080 [P] [US9] Rules tests for links, invites, summaries, access records, including all denial cases in `contracts/firestore-access-matrix.md` in `rules-tests/therapist-links.test.js` (SC-015, SC-016); include a case showing a suspended therapist's access is unchanged while the link is active
+- [ ] T081 [P] [US9] UI test for invite, accept and assign flow in `ATEST/therapist/LinkAssignTest.kt`
+
+### Implementation
+
+- [ ] T082 [US9] Add rules for `therapistInvites`, `therapistLinks`, `patientSummaries`, `exerciseAccess`, `programAccess` in `firestore.rules`; cite `data-model.md` `Link.sharedCategories`, `Link.status`
+- [ ] T083 [US9] Implement `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/links.js` and export in `functions/index.js` (FR-100, FR-101); cite `data-model.md` `Invite code.expiresAt`; callables set `enforceAppCheck: true`; `acceptTherapistLink` takes the patient's chosen `sharedCategories` and `alertsOptIn` and the jest tests check it
+- [ ] T084 [US9] Implement `accessOnAssignment` trigger in `functions/links.js` for access records on assignment start and end (R4)
+- [ ] T085 [US9] Implement `summaryFromSession` trigger in `functions/summaries.js` building `patientSummaries/{linkId}` from shared categories only; also runs on pain log create or delete, session delete and link updates; deletes on end (FR-102, FR-103); cite `data-model.md` `Patient summary.recentSessions`
+- [ ] T086 [US9] Implement `painAlert` trigger in `functions/painAlert.js` with neutral push and rate limit (FR-104, R13)
+- [ ] T087 [US9] Build patient "My therapist" screens: accept invite by code (and ask which categories to share, default none, before activating), sharing toggles per category, alerts toggle, end link, in `APP/therapist/PatientLinkScreen.kt` and `LinkRepository.kt` (FR-100, FR-102, FR-104)
+- [ ] T088 [US9] Build therapist "My Patients" list, invite creation (code and QR using `APP/community/InviteQr.kt`), and patient detail view of the summary in `APP/therapist/MyPatientsScreen.kt` and `PatientDetailScreen.kt` (FR-105)
+- [ ] T089 [US9] Build assign-program flow with per-patient adjustments and note in `APP/therapist/AssignProgramScreen.kt`; show assigning therapist in the patient's plan in `APP/program/TodayPlanScreen.kt` (FR-101, constitution I)
+- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/ChorevoMessagingService.kt` and `functions/links.js`
+
+**Checkpoint**: US9 verified independently; P1 scope complete.
+
+---
+
+## Phase 8: User Story 4 - Track pain and recovery progress (Priority: P2)
+
+**Goal**: Pain logs and trends.
+
+**Independent Test**: After several sessions with pain check-ins, Progress shows trends matching input.
+
+### Tests
+
+- [ ] T091 [P] [US4] Unit tests for trend computation and the pain-upward rule (average rise of 2 or more over 3 sessions) in `TEST/progress/TrendsTest.kt` (FR-043)
+- [ ] T092 [P] [US4] Rules tests for pain logs (consent, owner only, delete) in `rules-tests/pain-logs.test.js`; cite `data-model.md` `Pain log.level`
+- [ ] T093 [P] [US4] UI test for logging pain in under 15 seconds and empty state in `ATEST/progress/PainLogTest.kt`
+
+### Implementation
+
+- [ ] T094 [US4] Implement `PainLogRepository` with Room-first sync in `APP/progress/PainLogRepository.kt` (FR-040); cite `data-model.md` `Pain log.level`
+- [ ] T095 [US4] Add post-session pain prompt (skippable) and manual log entry in `APP/progress/PainLogSheet.kt` (FR-040); cite `data-model.md` `Pain log.note`
+- [ ] T096 [US4] Implement trend calculations in `APP/progress/Trends.kt` and charts moving the chart composables from `APP/analytics/` into `APP/progress/` in `APP/progress/ProgressScreen.kt` for week, month, all time (FR-041)
+- [ ] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
+- [ ] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a jest test in `functions/test/deletionRecompute.test.js` (FR-042)
+- [ ] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
+- [ ] T099 [US4] Add pain logs rules to `firestore.rules` per matrix; cite `data-model.md` `Pain log.level`
+
+**Checkpoint**: US4 verified independently.
+
+---
+
+## Phase 9: User Story 5 - Reminders and adherence streaks (Priority: P2)
+
+**Goal**: Reminders follow the schedule; consistency streak without penalty.
+
+**Independent Test**: Reminder fires on a planned day; completing the day extends the streak; rest day keeps it.
+
+### Tests
+
+- [ ] T100 [P] [US5] jest tests for `consistencyFromSession` (streak, rest days, clamps, 30 sessions per day, idempotent) in `functions/test/consistency.test.js` (FR-051)
+- [ ] T101 [P] [US5] Unit tests for reminder scheduling from enrollment schedule in `TEST/notification/ReminderScheduleTest.kt` (FR-050)
+
+### Implementation
+
+- [ ] T102 [US5] Implement `consistencyFromSession` and `weeklyGoals` in `functions/consistency.js`, adapting `functions/rewards.js` and `functions/test/support`; cite `data-model.md` `Consistency record.streak` (FR-051, FR-052); callables set `enforceAppCheck: true`
+- [ ] T103 [US5] Add `users/{uid}/consistency/*` rules (Fn only) in `firestore.rules` with a case in `rules-tests/consistency.test.js`
+- [ ] T104 [US5] Tie `APP/notification/ReminderScheduler.kt` to active enrollment days with neutral notification text and no health detail on the lock screen (FR-050, FR-053)
+- [ ] T105 [US5] Build consistency streak card and milestone messages (no ranking) in `APP/progress/ConsistencyCard.kt` replacing `APP/weeklychallenge/WeeklyChallengeSummaryCard.kt` usage (FR-052)
+
+**Checkpoint**: US5 verified independently.
+
+---
+
+## Phase 10: User Story 6 - Learn about the exercise and condition (Priority: P3)
+
+**Goal**: Rich exercise pages and short education.
+
+**Independent Test**: Open an exercise and find demo, steps, purpose, mistakes, precautions.
+
+- [ ] T106 [P] [US6] UI test for exercise detail content in `ATEST/exercise/ExerciseDetailTest.kt`
+- [ ] T107 [US6] Build the exercise library (browse by body area and goal, search by name, difficulty) in `APP/exercise/ExerciseLibraryScreen.kt` adapting `APP/dancelibrarylist/` discovery code (FR-010)
+- [ ] T108 [US6] Build exercise detail with demo, numbered steps, purpose, common mistakes, precautions and author attribution in `APP/exercise/ExerciseDetailScreen.kt` (FR-011, FR-013)
+- [ ] T109 [US6] Add slow-speed and replay controls to the demo player in `APP/core/SharedPlayerView.kt` (FR-012)
+- [ ] T110 [US6] Add short recovery education cards (pain versus discomfort, rest) as static resources in `app/src/main/res/` and `APP/exercise/EducationCards.kt`, reviewed by a physiotherapist before release
+
+**Checkpoint**: US6 verified.
+
+---
+
+## Phase 11: User Story 7 - Share a progress summary with a clinician (Priority: P3)
+
+**Goal**: User-initiated summary export.
+
+**Independent Test**: Generate a summary for a date range and share it; nothing leaves the account otherwise.
+
+- [ ] T111 [P] [US7] Unit tests for summary generation and full data export contents in `TEST/progress/SummaryExportTest.kt` (FR-060, FR-061)
+- [ ] T112 [US7] Implement recovery summary generation (date range, readable text or PDF-free formatted file) in `APP/progress/RecoverySummary.kt`
+- [ ] T113 [US7] Implement system share-sheet action with an explicit confirm step in `APP/progress/ShareSummaryDialog.kt` (FR-060)
+- [ ] T114 [US7] Implement on-device full data export (own Firestore documents plus Room) to one JSON file in `APP/progress/DataExport.kt` and a settings entry (FR-061, R14)
+
+**Checkpoint**: US7 verified.
+
+---
+
+## Phase 12: User Story 10 - Recovery community around exercise (Priority: P3)
+
+**Goal**: Usernames, likes, comments, groups, consistency-only leaderboard with moderation.
+
+**Independent Test**: Set username, join group, post, like, comment, report, opt in and out of the leaderboard.
+
+### Tests
+
+- [ ] T115 [P] [US10] jest tests for `onReport` thresholds and `blockedWordFilter` in `functions/test/moderation.test.js`
+- [ ] T116 [P] [US10] jest tests for `leaderboardFromProfile` and `leaderboardFromConsistency` (opt-in only, removal on opt-out) in `functions/test/leaderboard.test.js`
+- [ ] T117 [P] [US10] Rules tests for hidden content, reports, exercise likes and comments in `rules-tests/community-moderation.test.js`; cite `data-model.md` `Report.reason`; also assert reported content is hidden within 1 minute (SC-018)
+- [ ] T118 [P] [US10] UI test for posting warning and no auto-included health data in `ATEST/community/PostPrivacyTest.kt` (FR-115, FR-116, SC-017)
+
+### Implementation
+
+- [ ] T119 [US10] Implement `onReport`, `blockedWordFilter` and `moderateContent` in `functions/moderation.js` and export them (FR-113, R10); the callable sets `enforceAppCheck: true`
+- [ ] T150 [US10] Add an `adminQueue` collection written by `onReport` and verification submissions, an admin push notification with no health content, and `scripts/admin/listReports.js` for the review queue, with jest tests in `functions/test/adminQueue.test.js` (FR-113, planning decision R10); add `adminQueue` rules (admin read, Fn write) in `firestore.rules` with `rules-tests/admin-queue.test.js`, and `scripts/admin/moderate.js` to restore or delete hidden content through `moderateContent`
+- [ ] T120 [US10] Add `reports` rules and `hidden` handling to group posts, replies, comments in `firestore.rules`; cite `data-model.md` `Report.reason`, `Report.note`
+- [ ] T121 [US10] Adapt likes and comments from dances to exercises and programs in `APP/exercise/ExerciseSocialRepository.kt` and UI in `ExerciseDetailScreen.kt` (FR-111); cite `data-model.md` `Comment.text`
+- [ ] T122 [US10] Reframe groups for recovery (copy, `therapistOwned` flag, owner removal tools) in `APP/community/` (FR-112)
+- [ ] T123 [US10] Add report and hide actions plus a pre-post warning about personal health information in `APP/community/ReportDialog.kt` and `GroupDetailScreen.kt` (FR-113, FR-116)
+- [ ] T124 [US10] Ensure post, comment and share composers never prefill pain, notes, condition or session data in `APP/community/` and `APP/core/share/` (FR-115)
+- [ ] T125 [US10] Adapt the leaderboard to consistency only with opt-in and leave controls in `APP/leaderboard/` and `functions/leaderboard.js` (FR-114)
+- [ ] T126 [US10] Replace `danceShare` with `exerciseShare` (public items only, neutral not-found for private) in `functions/index.js`, `functions/render.js` and `public/` (FR-117)
+- [ ] T127 [US10] Keep usernames behavior and verify identity shown to others is username only in `APP/firebase/Usernames.kt` and UI audit (FR-110)
+- [ ] T128 [US10] Update `refreshDiscovery` for public exercises and programs excluding hidden items in `functions/discovery.js`
+
+**Checkpoint**: US10 verified.
+
+---
+
+## Phase 13: Migration and cleanup
+
+**Purpose**: Retire dance data and code after replacements pass (research R15). Depends on Phases 3-12.
+
+- [ ] T129 Write the dance data archive and removal script with dry-run in `scripts/migrate-dance/migrate.js`, covering `danceLibrary`, likes, comments, `danceLearningSessions`, points, session rewards, challenges, dance media and templates; keeps users, usernames, groups, members, posts, invites (FR-070)
+- [ ] T130 [P] Add jest tests for the migration against emulator data in `functions/test/migrateDance.test.js` (dry run changes nothing; real run keeps kept collections)
+- [ ] T131 Recompute `leaderboardStats` as consistency stats for opted-in users in `scripts/migrate-dance/rebuildLeaderboard.js`
+- [ ] T132 Run the script on a copy of production-shaped data and record counts before and after in `specs/001-physio-self-guided-rehab/progress.md` (quickstart scenario 15)
+- [ ] T133 Extend `deleteUserData` for all new collections, links, summaries, therapist content, verification document and reports in `functions/index.js`, with tests in `functions/test/index.deleteUserData.test.js` (FR-061, SC-008)
+- [ ] T134 Remove retired app code and resources: `APP/danceactivity/`, `APP/dancelibrarylist/`, `APP/analytics/` leftovers, `APP/weeklychallenge/`, dance avatar assets; ensure the app still builds (`./gradlew :app:assembleDebug`) (FR-070)
+- [ ] T153 Drop the old dance session Room table with an explicit migration and show a one-time notice that unsynced dance sessions are discarded, in `APP/core/database/` and `APP/core/routes/` (research R15)
+- [ ] T135 Remove retired functions (`rewardsFromSession`, `weeklyChallenges`, `danceDerivedFields`, `danceShare`, `danceLikeCount`, dance branches) and their tests after migration step 4 in `functions/`
+- [ ] T136 Remove rules for `danceLibrary`, `danceLearningSessions`, points, session rewards from `firestore.rules`, `storage.rules`, and delete or update tests in `rules-tests/dance-privacy.test.js` and `rules-tests/firestore-gaps.test.js`
+- [ ] T137 Update `firestore.indexes.json` for new queries (exercises by body area and visibility, programs, reports, summaries) and remove dance indexes
+- [ ] T138 Update every root document to match the built PhysioLens app, checking each against the final implementation and removing dance-era content: `prd.md` (rewrite from the final spec), `architecture.md`, `SECURITY.md` (new roles, links, summaries, moderation), `README.md`, `DEPLOYMENT.md`, `agent.md`, and the `coding_guidelines.md` package list; write a new root `testcase.md` of physio test cases derived from the spec acceptance scenarios and `quickstart.md`; keep `legacy/tasks.md` and `legacy/testcase.md` as historical reference and remove `legacy/` only if explicitly authorized; verify with a search that no root document still describes dance features as current
+- [ ] T139 Update CI workflows `.github/workflows/android.yml` and `firebase.yml` for new test suites and the Firebase emulator; leave `.github/workflows/ios.yml` unchanged because iOS is out of scope, and confirm no edits to `shared/` are needed (constitution technical constraints)
+
+---
+
+## Phase 14: Polish, verification and acceptance
+
+**Purpose**: Cross-cutting checks from `quickstart.md`. Do not check a task if its check could not run; record the gap.
+
+- [ ] T140 [P] Accessibility pass: run `python scripts/a11y.py`, TalkBack walkthrough, 200 percent font, touch targets on exercise, plan, progress and therapist screens; fix findings (FR-080, FR-081, SC-011)
+- [ ] T141 [P] Privacy pass: capture network traffic in a full session and confirm no frames leave the device; grep logs, analytics and push payloads for health fields (SC-010, FR-062)
+- [ ] T142 [P] Security review against constitution II and III: re-read rules versus `contracts/firestore-access-matrix.md`, run the full `rules-tests` suite, record results in `progress.md`
+- [ ] T143 Performance check on baseline and low-end devices against targets recorded in T003; set final numeric targets and record outcome in `progress.md`
+- [ ] T144 Run all 15 quickstart scenarios on emulators and record pass or fail per scenario in `progress.md`
+- [ ] T145 Run `/speckit-analyze` and resolve inconsistencies among spec, plan and tasks; reconcile task checkboxes with evidence
+- [ ] T146 Run `/speckit-converge` to compare implementation with spec and append any unbuilt work as new tasks (new IDs)
+- [ ] T147 Seed content and legal gate: confirm reviewed physiotherapist seed exercises and programs cover the launch body areas, and legal review of health copy and privacy policy is recorded (spec assumptions; plan risks)
+- [ ] T148 Pilot measurement plan: define how SC-001, SC-006, SC-009, SC-012, SC-013 and SC-014 are measured and who collects them in `specs/001-physio-self-guided-rehab/pilot-plan.md`
+
+---
+
+## Dependencies and Execution Order
+
+- Phase 1 then Phase 2 (blocks everything).
+- US3 (Phase 3) before US1 UI work that starts exercises, but US1 tests and pure units (T031-T040) can start after Phase 2.
+- US1 needs exercise models from T014 and seeded exercises; US8 delivers real content but US1 can use fixtures.
+- US2 needs US8 programs (or seeded programs) and US1 session saving.
+- US9 needs US8 content, US2 enrollments and US1 sessions.
+- US4 needs US1 sessions; US5 needs US2 enrollments and US1 sessions.
+- US6 needs US8 exercise data; US7 needs US4 data; US10 needs exercises (US8) and consistency (US5) for the leaderboard.
+- Phase 13 needs all earlier stories; T134-T136 run only after T129-T132; T153 runs after T134.
+- Phase 14 last.
+
+### Parallel opportunities
+
+- Phase 2: T009, T011, T012, T014, T015, T017, T018, T019 can run in parallel after T007 and T008.
+- US1: T031-T036 tests in parallel; T038, T039, T040 in parallel.
+- US8 and US1 can run in parallel after Phase 2 if rules and contracts are stable (plan).
+- US4, US5 and US6 can run in parallel once US1 and US2 are done.
+- Phase 14: T140, T141, T142 in parallel.
+
+## Implementation Strategy
+
+- **MVP**: Phases 1-2, US3, then US1 with seeded exercises. This delivers safe onboarding plus live guided exercise.
+- **Increment 2**: US8 and US2 (real content and plans).
+- **Increment 3**: US9 (therapist link and assignment), completing P1 scope.
+- **Increment 4**: US4 and US5, then P3 stories US6, US7, US10.
+- **Release gate**: Phase 13 and Phase 14, including seed content and legal review.
+
+## Notes
+
+- Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
+- Preserve task IDs; append new tasks with unused IDs (next is T154).
+- Do not commit, push or deploy without explicit authorization.

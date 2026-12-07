@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 11 and older (Auto Backup, adb backup). Same allow-list as
+    data_extraction_rules.xml: only reminder/theme preferences.
+-->
+<full-backup-content>
+    <include domain="file" path="datastore/notification_preferences.preferences_pb" />
+</full-backup-content>

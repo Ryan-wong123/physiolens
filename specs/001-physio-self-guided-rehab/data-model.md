@@ -1,0 +1,73 @@
+# Data Model: Self-Guided Physiotherapy Revamp
+
+Cloud: Firestore (F) and Storage (S). Device: Room (R) and DataStore (D). "Fn" means written only by Cloud Functions. Field lists are logical; exact validation is in `contracts/firestore-access-matrix.md`.
+
+## Users and roles
+
+| Entity | Where | Key fields | Written by |
+|---|---|---|---|
+| User profile | F `users/{uid}` (kept) | uid, displayName, photoUrl, username, role (`PATIENT` or `THERAPIST`, preference only), lastSeen, leaderboardOptIn | owner |
+| Recovery context | F `users/{uid}/recovery/context` | bodyAreas[], conditionLabel (free text, 100 chars), clinicianCleared (bool), updatedAt | owner |
+| Safety consent | F `users/{uid}/consents/safety` | version, acknowledgedAt (server time) | owner, create once per version |
+| Therapist verification | F `therapistVerification/{uid}` | status (`pending`, `verified`, `rejected`, `suspended`), body, licenceRef, submittedAt, reviewedAt, reviewerUid | owner creates `pending` submission; status changes Fn |
+| Verification document | S `verification/{uid}/{file}` | image or PDF, size capped | owner write; readable by owner and admin Fn only |
+| Custom claims | Firebase Auth token | therapist (bool), admin (bool) | Fn |
+
+State: `pending` -> `verified` | `rejected`; `verified` -> `suspended` -> `verified`. Suspension hides the therapist's public content and ends no links automatically, but blocks new assignments.
+
+## Content (therapist authored)
+
+| Entity | Where | Key fields |
+|---|---|---|
+| Exercise | F `exercises/{exerciseId}` | authorUid, authorUsername, title (<=80), bodyArea, goal, difficulty (1-3), purpose, instructions[] (<=12), commonMistakes[] (<=8), precautions[] (>=1 required), demoVideoPath, thumbPath, feedbackMode (`live` or `timer`), referencePath, version (int), visibility (`public` or `private`), status (`draft` or `published`), likeCount, commentCount, hidden, createdAt, updatedAt |
+| Exercise reference | S `exerciseRefs/{exerciseId}/v{n}.json` | see `contracts/exercise-reference-format.md` |
+| Exercise media | S `exerciseMedia/{authorUid}/{exerciseId}/...` | demo video, thumbnail |
+| Program | F `programs/{programId}` | authorUid, authorUsername, title, targetAudience (<=200), bodyArea, durationWeeks (1-26), weeks[] (each: days[] with items[] of exerciseId, exerciseVersion, sets, reps, holdSeconds, restSeconds; restDays[]), progressionNote, visibility, status, version, likeCount, commentCount, hidden, createdAt, updatedAt |
+| Access record | F `exerciseAccess/{exerciseId}_{patientUid}`, `programAccess/{programId}_{patientUid}` | exerciseId or programId, patientUid, therapistUid, createdAt; Fn only |
+
+Rules: publishing a `public` item needs the verified therapist claim. Sets 1-10, reps 1-50, hold 0-120 s. A published exercise must have at least one precaution and a demo. `likeCount` and `commentCount` are Fn only.
+
+## Therapist-patient link
+
+| Entity | Where | Key fields |
+|---|---|---|
+| Invite code | F `therapistInvites/{code}` | therapistUid, createdAt, expiresAt (7 days), usedBy |
+| Link | F `therapistLinks/{therapistUid}_{patientUid}` | therapistUid, patientUid, status (`invited`, `active`, `ended`), sharedCategories {adherence, painTrend, formQuality, sessionHistory} (bool each), alertsOptIn (bool), createdAt, endedAt, endedBy |
+| Patient summary | F `patientSummaries/{linkId}` | adherence {plannedDays, completedDays, streak}, painTrend [{date, level}] (only if shared), formQuality [{date, goodRepRate}] (only if shared), recentSessions [{date, exerciseId, repsGood, repsTotal}] (<=30, only if shared), updatedAt; Fn only |
+
+State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side). Only the patient can set `sharedCategories` and `alertsOptIn`. Ended links keep no summary (Fn deletes it).
+
+## Patient programs and sessions
+
+| Entity | Where | Key fields |
+|---|---|---|
+| Enrollment | F `users/{uid}/enrollments/{id}` | programId, programVersion, schedule snapshot, source (`self` or `therapist`), assignedBy (therapist uid), adjustments, therapistNote, startDate, status (`active`, `paused`, `completed`, `ended`) |
+| Exercise session | F `users/{uid}/exerciseSessions/{sessionId}`; R `ExerciseSessionEntity` | exerciseId, exerciseVersion, enrollmentId, startedAt, tzOffsetMinutes, durationMs, mode (`live`, `timer`, `manual`), repsTotal, repsGood, formScore 0-1, romDegrees (nullable), painEvents[] {atRep, level}, syncState (R only) |
+| Pain log | F `users/{uid}/painLogs/{id}`; R `PainLogEntity` | level 0-10, note (<=500, optional), sessionId (optional), createdAt, syncState (R only) |
+| Consistency record | F `users/{uid}/consistency/current` | streak, bestStreak, weekPlanned, weekCompleted, milestones[]; Fn only |
+| Leaderboard entry | F `leaderboardStats/{uid}` (kept) | username, photoUrl, weeklyCompletionRate, activeDays, streak; exists only when opted in; Fn only |
+| Reminder settings | D (kept) | time, days, enabled |
+
+Sessions are immutable once uploaded; the owner may delete them. A session may only be created if the safety consent exists.
+
+## Community (adapted)
+
+| Entity | Where | Notes |
+|---|---|---|
+| Username | F `usernames/{handle}` (kept) | unique, claimed together with the profile |
+| Like | F `exercises/{id}/likes/{uid}`, `programs/{id}/likes/{uid}` | same shape as the old dance likes |
+| Comment | F `exercises/{id}/comments/{id}`, `programs/{id}/comments/{id}` | uid, username, text <=1000, hidden; no edits |
+| Group, member, invite, invitation, post, reply | F `groups/...`, `communityPosts/...`, `groupInvites`, `groupInvitations` (kept) | add `hidden` to posts and replies; groups gain optional `therapistOwned` flag |
+| Admin queue item | F `adminQueue/{id}` | type (`verification` or `report`), refPath, createdAt; no health data; Fn only, admin read |
+| Report | F `reports/{reportId}` | targetPath, reporterUid, reason (enum), note (<=300), createdAt; create-only by signed-in users, readable by admin Fn only |
+
+## Retired (dance) data
+
+`danceLibrary` and its likes and comments, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards`, weekly challenges, dance media in Storage, dance pose templates, and the old Room dance session table. See research R15 for the phased removal.
+
+## Relationships
+
+- Therapist 1..* Exercise, Therapist 1..* Program, Program *..* Exercise (by id and version).
+- Therapist *..* Patient through Link; Link 1..1 Patient Summary.
+- Patient 1..* Enrollment, Enrollment 1..* Session; Session 0..* Pain events; Pain log 0..1 Session.
+- Enrollment (source `therapist`) creates Program and Exercise access records for private content.
