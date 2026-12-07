@@ -187,7 +187,7 @@ The main source package is `app/src/main/java/com/example/chorevo/`.
   - Firebase configuration required at runtime
 - `DEPLOYMENT.md`
   - deploying Firebase by hand and the full Play Store release checklist
-- `SECURITY.md`
+- `specs/001-physio-self-guided-rehab/SECURITY.md`
   - how the app protects users and data, and known limitations
 
 ## Build Requirements

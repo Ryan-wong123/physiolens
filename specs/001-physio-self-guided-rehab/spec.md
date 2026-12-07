@@ -16,7 +16,7 @@ The app is a self-help companion with two kinds of people in it: **patients** an
 
 ## Source of truth
 
-This folder (`specs/001-physio-self-guided-rehab/`) is the single source of truth. The previous `prd.md`, `architecture.md`, `agent.md`, `tasks.md` and `testcase.md` were removed on 2026-12-07; the old app's behavior is documented only by the code itself.
+This folder (`specs/001-physio-self-guided-rehab/`) is the single source of truth. The previous `prd.md`, `architecture.md`, `agent.md`, `tasks.md`, `testcase.md`, `briefs/chorevo.md` and `personas.json` were removed on 2026-12-07, and `SECURITY.md` was moved into this folder the same day; the old app's behavior is documented only by the code itself.
 
 ## Terms
 

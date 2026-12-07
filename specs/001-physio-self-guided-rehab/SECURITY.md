@@ -2,7 +2,7 @@
 
 This is how Chorevo protects its users and data. The steps still to do in the
 Firebase, Google Cloud, GitHub and Play consoles before the Play Store release
-are in [DEPLOYMENT.md](DEPLOYMENT.md).
+are in [DEPLOYMENT.md](../../DEPLOYMENT.md).
 
 ## Threat model
 
@@ -107,7 +107,7 @@ hours for dances).
 
 Creating the upload key, signing, and every console step before releasing
 (Firebase, Google Cloud, GitHub, Play Console including the Data safety
-answers) are in [DEPLOYMENT.md](DEPLOYMENT.md).
+answers) are in [DEPLOYMENT.md](../../DEPLOYMENT.md).
 
 ## Known limitations
 
