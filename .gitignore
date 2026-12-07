@@ -39,6 +39,12 @@ keystore.properties
 gha-creds-*.json
 firebase-debug*.log
 firestore-debug.log
+*-debug.log
+.runtimeconfig.json
+
+# Firebase emulator export/import data (may contain test user data)
+/emulator-data/
+/.firebase-emulator-data/
 
 # iOS (Xcode project is generated from iosApp/project.yml)
 iosApp/iosApp.xcodeproj/

@@ -22,12 +22,12 @@
 
 **Purpose**: Confirm the toolchain, baseline and scaffolding. No behavior changes.
 
-- [ ] T001 Verify and record available tooling (Java 17, Node, Gradle wrapper, Firebase CLI and emulators, Android emulator or device, `python`) in `specs/001-physio-self-guided-rehab/progress.md`; list any missing item as an open verification gap
-- [ ] T002 Run the baseline checks before any change (`./gradlew :app:testDebugUnitTest`, `functions` jest, `rules-tests` suite) and record pass/fail counts in `specs/001-physio-self-guided-rehab/progress.md`
-- [ ] T003 [P] Measure the current pose pipeline on a baseline device (frames per second, inference latency, CPU) and record the numbers used to set performance targets in `specs/001-physio-self-guided-rehab/progress.md`
-- [ ] T004 [P] Create empty feature packages with package-info comments: `APP/exercise/`, `APP/program/`, `APP/progress/`, `APP/safety/`, `APP/therapist/`
-- [ ] T005 [P] Add test fixture folders `app/src/test/resources/pose-fixtures/` and `functions/test/support/` placeholders per `contracts/exercise-reference-format.md`
-- [ ] T006 Confirm `.gitignore` covers emulator data, `keystore.properties` and local env files; add missing entries in `.gitignore`
+- [x] T001 Verify and record available tooling (Java 17, Node, Gradle wrapper, Firebase CLI and emulators, Android emulator or device, `python`) in `specs/001-physio-self-guided-rehab/progress.md`; list any missing item as an open verification gap
+- [x] T002 Run the baseline checks before any change (`./gradlew :app:testDebugUnitTest`, `functions` jest, `rules-tests` suite) and record pass/fail counts in `specs/001-physio-self-guided-rehab/progress.md`
+- [x] T003 [P] Measure the current pose pipeline on a baseline device (frames per second, inference latency, CPU) and record the numbers used to set performance targets in `specs/001-physio-self-guided-rehab/progress.md`
+- [x] T004 [P] Create empty feature packages with package-info comments: `APP/exercise/`, `APP/program/`, `APP/progress/`, `APP/safety/`, `APP/therapist/`
+- [x] T005 [P] Add test fixture folders `app/src/test/resources/pose-fixtures/` and `functions/test/support/` placeholders per `contracts/exercise-reference-format.md`
+- [x] T006 Confirm `.gitignore` covers emulator data, `keystore.properties` and local env files; add missing entries in `.gitignore`
 
 ---
 
