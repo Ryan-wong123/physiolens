@@ -1,6 +1,6 @@
-# Chorevo security
+# PhysioLens security
 
-This is how Chorevo protects its users and data. The steps still to do in the
+This is how PhysioLens protects its users and data. The steps still to do in the
 Firebase, Google Cloud, GitHub and Play consoles before the Play Store release
 are in [DEPLOYMENT.md](../../DEPLOYMENT.md).
 

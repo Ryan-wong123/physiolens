@@ -21,7 +21,7 @@ on:
         description: "Address of the site or web app for the web personas (https://...)"
         default: ""
       app_dir:
-        description: App folder (repo root for Chorevo)
+        description: App folder (repo root for PhysioLens)
         default: "."
       app_id:
         description: Android package / iOS bundle id (if a platform uses another id, the one inside its built app is used)

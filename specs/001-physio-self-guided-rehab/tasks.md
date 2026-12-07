@@ -12,7 +12,7 @@
 
 - **[P]**: can run in parallel (different files, no unfinished dependency)
 - **[US#]**: user story from spec.md
-- Paths are relative to the repository root. `APP` means `app/src/main/java/com/example/chorevo`. `TEST` means `app/src/test/java/com/example/chorevo`. `ATEST` means `app/src/androidTest/java/com/example/chorevo`.
+- Paths are relative to the repository root. `APP` means `app/src/main/java/com/example/physiolens`. `TEST` means `app/src/test/java/com/example/physiolens`. `ATEST` means `app/src/androidTest/java/com/example/physiolens`. (The Kotlin package was renamed from `com.example.chorevo` on 2026-12-07; the Gradle `applicationId` and Firebase registration stay `com.example.chorevo` — see `plan.md` Structure Decision.)
 - Field limits live in `data-model.md`; tasks cite `data-model.md` `Entity.field` instead of repeating limits.
 - Mapping to plan.md phases: Phase 1-2 = plan phase 1; US3, US1 = plan phase 2; US2, US4, US5 = plan phase 3; US8, US9 = plan phase 4; US10, US7, US6 = plan phase 5; Phase 13 = plan phase 6; Phase 14 = plan phase 7.
 
@@ -207,7 +207,7 @@
 - [ ] T087 [US9] Build patient "My therapist" screens: accept invite by code (and ask which categories to share, default none, before activating), sharing toggles per category, alerts toggle, end link, in `APP/therapist/PatientLinkScreen.kt` and `LinkRepository.kt` (FR-100, FR-102, FR-104)
 - [ ] T088 [US9] Build therapist "My Patients" list, invite creation (code and QR using `APP/community/InviteQr.kt`), and patient detail view of the summary in `APP/therapist/MyPatientsScreen.kt` and `PatientDetailScreen.kt` (FR-105)
 - [ ] T089 [US9] Build assign-program flow with per-patient adjustments and note in `APP/therapist/AssignProgramScreen.kt`; show assigning therapist in the patient's plan in `APP/program/TodayPlanScreen.kt` (FR-101, constitution I)
-- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/ChorevoMessagingService.kt` and `functions/links.js`
+- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/PhysioLensMessagingService.kt` and `functions/links.js`
 
 **Checkpoint**: US9 verified independently; P1 scope complete.
 

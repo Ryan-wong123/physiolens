@@ -67,7 +67,7 @@ specs/001-physio-self-guided-rehab/
 ### Source Code (repository root)
 
 ```text
-app/src/main/java/com/example/chorevo/
+app/src/main/java/com/example/physiolens/
 ├── exercise/              # NEW: library, exercise detail, live session screen, RepCounter,
 │                          #      FormRuleEvaluator, RangeOfMotionTracker, reference loader
 ├── program/               # NEW: program browse, enrollment, today's plan, schedule snapshot
@@ -95,7 +95,7 @@ rules-tests/               # new suites: roles, links, summaries, exercises, mod
 scripts/                   # migration script for dance data (admin only)
 ```
 
-**Structure Decision**: Keep the single Android module and existing package conventions from `coding_guidelines.md`. Add feature packages instead of renaming the application id. Retire dance packages after replacements pass their tests, so the app keeps building throughout.
+**Structure Decision**: Keep the single Android module and existing package conventions from `coding_guidelines.md`. The Kotlin source package was renamed `com.example.chorevo` → `com.example.physiolens` (directories, package declarations, and the `Chorevo`/`ChorevoMessagingService`/`ChorevoTheme` classes) on 2026-12-07; the Gradle `applicationId` and the Firebase project's registered `google-services.json` package name stay `com.example.chorevo`, since changing those requires re-registering the app in the Firebase console and would break existing deep links and Google Sign-In. Add feature packages instead of renaming the application id. Retire dance packages after replacements pass their tests, so the app keeps building throughout.
 
 ## Planning decisions for the spec's open items
 
