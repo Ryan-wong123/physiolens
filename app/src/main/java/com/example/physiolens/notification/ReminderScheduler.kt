@@ -9,7 +9,8 @@ import android.provider.Settings
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
-import java.util.Calendar
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,7 +18,7 @@ import javax.inject.Singleton
 class ReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: NotificationPreferencesDataStore
-) {
+) : ReminderPlanSink {
     private val alarmManager =
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -30,12 +31,26 @@ class ReminderScheduler @Inject constructor(
         }
 
         val (hour, minute) = prefs.notificationTimeFlow.first()
-        scheduleNextDaily(hour, minute)
+        scheduleNextDaily(hour, minute, prefs.reminderPlanFlow.first())
     }
 
-    /** Handles schedule next daily. */
-    fun scheduleNextDaily(hour: Int, minute: Int) {
-        val triggerAt = computeNextTrigger(hour, minute)
+    /** The program changed or today's training was finished: remember which days to remind on and re-arm (FR-050). */
+    override suspend fun update(plan: ReminderPlan) {
+        if (prefs.reminderPlanFlow.first() == plan) return
+        prefs.setReminderPlan(plan)
+        if (prefs.pushEnabledFlow.first()) rescheduleFromPreferences()
+    }
+
+    /**
+     * Arms the next reminder at [hour]:[minute] on the next day [plan] says to remind. When no day
+     * is due (the program is paused or finished) any earlier alarm is cancelled instead.
+     */
+    fun scheduleNextDaily(hour: Int, minute: Int, plan: ReminderPlan = ReminderPlan.Daily) {
+        val triggerAt = computeNextTrigger(hour, minute, plan)
+        if (triggerAt == null) {
+            cancelDaily()
+            return
+        }
         val pi = dailyPendingIntent(hour, minute)
 
         Log.d("ReminderScheduler", "canExact=${canUseExactAlarms()}")
@@ -164,21 +179,8 @@ class ReminderScheduler @Inject constructor(
     }
 
     /** Computes next trigger. */
-    private fun computeNextTrigger(hour: Int, minute: Int): Long {
-        val now = Calendar.getInstance()
-        val next = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-
-        if (next.timeInMillis <= now.timeInMillis) {
-            next.add(Calendar.DAY_OF_YEAR, 1)
-        }
-        return next.timeInMillis
-    }
+    private fun computeNextTrigger(hour: Int, minute: Int, plan: ReminderPlan): Long? =
+        plan.nextTrigger(ZonedDateTime.now(ZoneId.systemDefault()), hour, minute)?.toInstant()?.toEpochMilli()
 
     companion object {
         const val EXTRA_HOUR = "hour"

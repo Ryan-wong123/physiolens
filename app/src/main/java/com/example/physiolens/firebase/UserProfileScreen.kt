@@ -77,7 +77,6 @@ import com.example.physiolens.dancelibrarylist.viewmodel.DanceLibraryListViewMod
 import com.example.physiolens.firebase.viewmodel.ProfileViewModel
 import com.example.physiolens.videouploads.VideoUploadsTab
 import com.example.physiolens.videouploads.viewmodel.VideoUploadsViewModel
-import com.example.physiolens.weeklychallenge.WeeklyChallengeSummaryCard
 import com.example.physiolens.weeklychallenge.viewmodel.WeeklyChallengeViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -261,10 +260,9 @@ fun UserProfileScreen(
         }
 
         item {
-            WeeklyChallengeSummaryCard(
-                challenges = weeklyChallengeState.challenges,
-                completedCount = weeklyChallengeState.completedCount,
-                onViewAll = onOpenWeeklyChallenges,
+            // Consistency replaces the dance weekly challenges here (FR-051, FR-052): own streak, no ranking.
+            com.example.physiolens.progress.ConsistencyCardHost(
+                uid = profile.uid,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }

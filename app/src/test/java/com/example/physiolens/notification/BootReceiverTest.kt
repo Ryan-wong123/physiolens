@@ -42,6 +42,7 @@ class BootReceiverTest {
         every { prefs.pushEnabledFlow } returns flowOf(true)
         every { prefs.notificationHourFlow } returns flowOf(7)
         every { prefs.notificationMinuteFlow } returns flowOf(30)
+        every { prefs.reminderPlanFlow } returns flowOf(ReminderPlan.Daily)
 
         receiver = spyk(BootReceiver())
         every { receiver.goAsync() } returns pending

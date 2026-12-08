@@ -250,16 +250,16 @@
 ### Tests
 
 - [x] T100 [P] [US5] node:test tests for `consistencyFromSession` (streak, rest days, clamps, 30 sessions per day, idempotent) in `functions/test/consistency.test.js` (FR-051) **Done 2026-12-09: 17 tests in `functions/test/consistency.test.js` pass.**
-- [ ] T101 [P] [US5] Unit tests for reminder scheduling from enrollment schedule in `TEST/notification/ReminderScheduleTest.kt` (FR-050)
+- [x] T101 [P] [US5] Unit tests for reminder scheduling from enrollment schedule in `TEST/notification/ReminderScheduleTest.kt` (FR-050)
 
 ### Implementation
 
-- [ ] T102 [US5] Implement `consistencyFromSession` and `weeklyGoals` in `functions/consistency.js`, adapting `functions/rewards.js` and `functions/test/support`; cite `data-model.md` `Consistency record.streak` (FR-051, FR-052); callables set `enforceAppCheck: true` **Part done 2026-12-09: `consistencyFromSession` built, deployed and checked live; `weeklyGoals` is still to do, so this stays open.**
+- [x] T102 [US5] Implement `consistencyFromSession` and `weeklyGoals` in `functions/consistency.js`, adapting `functions/rewards.js` and `functions/test/support`; cite `data-model.md` `Consistency record.streak` (FR-051, FR-052); callables set `enforceAppCheck: true` **Done 2026-12-09: `consistencyFromSession` and `weeklyGoals` deployed (`weeklyGoals` with `invoker: "public"`); the app's refresh call ran with App Check and auth VALID.**
 - [x] T103 [US5] Add `users/{uid}/consistency/*` rules (Fn only) in `firestore.rules` with a case in `rules-tests/consistency.test.js` **Done 2026-12-09: `rules-tests/consistency.test.js` 3 pass; rules deployed.**
-- [ ] T104 [US5] Tie `APP/notification/ReminderScheduler.kt` to active enrollment days with neutral notification text and no health detail on the lock screen (FR-050, FR-053)
-- [ ] T105 [US5] Build consistency streak card and milestone messages (no ranking) in `APP/progress/ConsistencyCard.kt` replacing `APP/weeklychallenge/WeeklyChallengeSummaryCard.kt` usage (FR-052)
+- [x] T104 [US5] Tie `APP/notification/ReminderScheduler.kt` to active enrollment days with neutral notification text and no health detail on the lock screen (FR-050, FR-053)
+- [x] T105 [US5] Build consistency streak card and milestone messages (no ranking) in `APP/progress/ConsistencyCard.kt` replacing `APP/weeklychallenge/WeeklyChallengeSummaryCard.kt` usage (FR-052)
 
-**Checkpoint**: US5 verified independently.
+**Checkpoint**: US5 verified independently. **Verified 2026-12-09:** T100–T105 done; streak card, `weeklyGoals`, neutral lock-screen notification and rest-day skip checked on a device (see progress.md).
 
 ---
 

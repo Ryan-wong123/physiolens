@@ -25,6 +25,7 @@ class NotificationPreferencesDataStore @Inject constructor(
         val PUSH_ENABLED = booleanPreferencesKey("push_enabled")
         val NOTIFICATION_HOUR = intPreferencesKey("notification_hour")
         val NOTIFICATION_MINUTE = intPreferencesKey("notification_minute")
+        val REMINDER_PLAN = stringPreferencesKey("reminder_plan")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         // v2: the PhysioLens welcome. A new key so people who saw the old dance welcome see this one once (FR-071).
         val ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen_physiolens")
@@ -73,6 +74,15 @@ class NotificationPreferencesDataStore @Inject constructor(
             val minute = prefs[Keys.NOTIFICATION_MINUTE] ?: 0
             hour to minute
         }
+
+    /** Which days the reminder is for, following the person's program (FR-050). Every day until a program says otherwise. */
+    val reminderPlanFlow: Flow<ReminderPlan> =
+        context.notificationPrefsDataStore.data.map { prefs -> ReminderPlan.decode(prefs[Keys.REMINDER_PLAN]) }
+
+    /** Saves the reminder plan. */
+    suspend fun setReminderPlan(plan: ReminderPlan) {
+        context.notificationPrefsDataStore.edit { prefs -> prefs[Keys.REMINDER_PLAN] = plan.encode() }
+    }
 
     /** Updates push enabled. */
     suspend fun setPushEnabled(enabled: Boolean) {

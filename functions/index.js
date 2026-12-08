@@ -690,6 +690,18 @@ exports.accessOnAssignment = onDocumentWritten(
 
 const createdOrDeleted = (event) => event.data.before.exists !== event.data.after.exists;
 
+/**
+ * Refreshes the signed-in person's consistency record for today: a new week starts with new planned
+ * and completed counts, and a missed day ends the streak, even when no session was saved to trigger
+ * `consistencyFromSession`. The app calls it when Progress opens (replaces `weeklyChallenges`).
+ */
+exports.weeklyGoals = onCall({ region: "us-central1", enforceAppCheck: true, invoker: "public" }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const status = await consistency.recompute(getFirestore(), uid, Date.now());
+  return { status };
+});
+
 /** A session was saved or deleted: recompute the streak and weekly counts (FR-051, FR-052). */
 exports.consistencyFromSession = onDocumentWritten(
   { document: "users/{uid}/exerciseSessions/{sessionId}", region: "us-central1" },

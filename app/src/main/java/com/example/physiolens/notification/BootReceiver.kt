@@ -30,7 +30,8 @@ class BootReceiver : BroadcastReceiver() {
                     if (pushEnabled) {
                         val hour = prefs.notificationHourFlow.firstOrNull() ?: 9
                         val minute = prefs.notificationMinuteFlow.firstOrNull() ?: 0
-                        scheduler.scheduleNextDaily(hour, minute)
+                        val plan = prefs.reminderPlanFlow.firstOrNull() ?: ReminderPlan.Daily
+                        scheduler.scheduleNextDaily(hour, minute, plan)
                     }
                 } finally {
                     pending.finish()

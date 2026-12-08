@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.physiolens.exercise.ExerciseCatalog
 import com.example.physiolens.exercise.ExerciseSessionRepository
+import com.example.physiolens.notification.ReminderPlan
+import com.example.physiolens.notification.ReminderPlanSink
+import com.example.physiolens.notification.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -53,11 +56,13 @@ class EnrollmentViewModel internal constructor(
     private val repo: EnrollmentRepository,
     private val catalog: ExerciseCatalog,
     private val history: ExerciseSessionRepository,
+    private val reminders: ReminderPlanSink = ReminderPlanSink.None,
     private val today: () -> LocalDate
 ) : ViewModel() {
 
-    @Inject constructor(repo: EnrollmentRepository, catalog: ExerciseCatalog, history: ExerciseSessionRepository) :
-        this(repo, catalog, history, LocalDate::now)
+    @Inject constructor(
+        repo: EnrollmentRepository, catalog: ExerciseCatalog, history: ExerciseSessionRepository, reminders: ReminderScheduler
+    ) : this(repo, catalog, history, reminders, LocalDate::now)
 
     private val _state = MutableStateFlow(ProgramHomeState())
     val state: StateFlow<ProgramHomeState> = _state.asStateFlow()
@@ -240,6 +245,11 @@ class EnrollmentViewModel internal constructor(
         val plan = e?.takeIf { it.status == EnrollmentStatus.ACTIVE || it.status == EnrollmentStatus.COMPLETED }
             ?.let { ScheduleResolver.resolve(it.weeks, it.startDate, today(), done) }
         _state.update { it.copy(plan = plan) }
+        // The daily reminder follows the program: it skips rest days and a day that is already done (FR-050).
+        if (!_state.value.loading && !_state.value.loadFailed) {
+            val reminderPlan = ReminderPlan.from(e, plan, today())
+            viewModelScope.launch { runCatching { reminders.update(reminderPlan) } }
+        }
         if (e != null && e.status == EnrollmentStatus.ACTIVE && plan?.kind == PlanKind.FINISHED) complete(e)
     }
 

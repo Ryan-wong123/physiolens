@@ -8,6 +8,8 @@ import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.ReferenceParseResult
 import com.example.physiolens.exercise.SessionMode
 import com.example.physiolens.exercise.Visibility
+import com.example.physiolens.notification.ReminderPlan
+import com.example.physiolens.notification.ReminderPlanSink
 import com.example.physiolens.testing.MainDispatcherRule
 import com.example.physiolens.therapist.FakeContentStore
 import com.example.physiolens.therapist.ProgramMapper
@@ -73,8 +75,10 @@ class EnrollmentViewModelTest {
     fun setUp() {
         val history = mockk<ExerciseSessionRepository>()
         every { history.sessions(uid) } returns sessions
-        vm = EnrollmentViewModel(repo, catalog, history) { today }
+        vm = EnrollmentViewModel(repo, catalog, history, ReminderPlanSink { reminderPlans += it }) { today }
     }
+
+    private val reminderPlans = mutableListOf<ReminderPlan>()
 
     private fun did(date: LocalDate, exerciseId: String, reps: Int) = ExerciseSessionRecord.create(
         ownerUid = uid, exerciseId = exerciseId, exerciseVersion = 1,
@@ -372,5 +376,19 @@ class EnrollmentViewModelTest {
         assertEquals(1, store.docs.size)
         assertFalse(vm.state.value.showBrowse)
         assertNotNull(vm.state.value.plan)
+    }
+
+    @Test
+    fun theReminderFollowsTheProgramAndSkipsADayThatIsDone() = runTest {
+        seed(program())
+        vm.bind(uid)
+        // No program yet: the person's own every-day reminder.
+        assertEquals(ReminderPlan.Daily, reminderPlans.last())
+        vm.startProgram(vm.state.value.programs.single())
+        // Monday, week 1 rests on Sunday (6); nothing done yet.
+        assertEquals(ReminderPlan.Program(setOf(6)), reminderPlans.last())
+        // Finishing day 1 (3x10 of e1 and 2x8 of e2) marks today done.
+        sessions.value = listOf(did(today, "e1", 30), did(today, "e2", 16))
+        assertEquals(ReminderPlan.Program(setOf(6), today), reminderPlans.last())
     }
 }

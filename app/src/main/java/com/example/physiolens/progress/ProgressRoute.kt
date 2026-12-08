@@ -12,11 +12,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** The patient Progress tab: trends, logging pain and the history. System back leaves the history first. */
 @Composable
-fun ProgressRoute(uid: String, vm: ProgressViewModel = hiltViewModel()) {
+fun ProgressRoute(uid: String, vm: ProgressViewModel = hiltViewModel(), consistencyVm: ConsistencyViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val consistency by consistencyVm.record.collectAsStateWithLifecycle()
     var history by rememberSaveable { mutableStateOf(false) }
     var logging by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uid) { vm.bind(uid) }
+    LaunchedEffect(uid) { vm.bind(uid); consistencyVm.bind(uid) }
     BackHandler(enabled = history) { history = false }
 
     if (history) {
@@ -30,6 +31,7 @@ fun ProgressRoute(uid: String, vm: ProgressViewModel = hiltViewModel()) {
     } else {
         ProgressScreen(
             state = state,
+            consistency = consistency,
             onPeriod = vm::setPeriod,
             onLogPain = { logging = true },
             onOpenHistory = { history = true },

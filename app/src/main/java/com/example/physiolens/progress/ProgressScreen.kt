@@ -40,6 +40,7 @@ import kotlin.math.roundToInt
 @Composable
 fun ProgressScreen(
     state: ProgressState,
+    consistency: ConsistencyRecord? = null,
     onPeriod: (TrendPeriod) -> Unit,
     onLogPain: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -96,6 +97,7 @@ fun ProgressScreen(
                 }
             }
 
+            ConsistencyCard(consistency)
             AdherenceCard(state)
             PainCard(state)
             FormCard(state)

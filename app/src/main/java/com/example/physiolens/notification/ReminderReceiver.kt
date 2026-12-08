@@ -37,8 +37,9 @@ class ReminderReceiver : BroadcastReceiver() {
             body = "Repeating test notification every $testMinutes minute(s)."
             notificationId = 1000 + testMinutes
         } else {
-            title = "Practice reminder"
-            body = "Time for your dance practice."
+            // Neutral and supportive: no condition, exercise or pain detail (FR-053).
+            title = "PhysioLens"
+            body = "Your exercises are ready when you are."
             notificationId = 1001
         }
 
@@ -61,6 +62,15 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            // On a locked screen show only a generic line, whatever the text above says.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, NotificationChannels.REMINDER_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle("PhysioLens")
+                    .setContentText("You have a reminder.")
+                    .build()
+            )
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
@@ -85,7 +95,16 @@ class ReminderReceiver : BroadcastReceiver() {
                 val minute = intent?.getIntExtra(ReminderScheduler.EXTRA_MINUTE, ReminderScheduler.DEFAULT_MINUTE)
                     ?: ReminderScheduler.DEFAULT_MINUTE
 
-                scheduler.scheduleNextDaily(hour, minute)
+                // Re-arm for the next day the program says to remind on (rest days are skipped).
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.Default).launch {
+                    try {
+                        val plan = NotificationEntryPoint.from(context).notificationPreferences().reminderPlanFlow.first()
+                        scheduler.scheduleNextDaily(hour, minute, plan)
+                    } finally {
+                        pending.finish()
+                    }
+                }
             }
 
             type == "test" && testMinutes > 0 -> {

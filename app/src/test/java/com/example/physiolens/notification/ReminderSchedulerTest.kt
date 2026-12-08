@@ -72,6 +72,7 @@ class ReminderSchedulerTest {
         every { anyConstructed<Intent>().putExtra(any<String>(), any<String>()) } returns mockk<Intent>()
         every { anyConstructed<Intent>().putExtra(any<String>(), any<Int>()) } returns mockk<Intent>()
 
+        every { prefs.reminderPlanFlow } returns flowOf(ReminderPlan.Daily)
         scheduler = ReminderScheduler(context, prefs)
     }
 

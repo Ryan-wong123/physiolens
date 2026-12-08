@@ -147,3 +147,28 @@ test("one person's session never touches another person's record", async (t) => 
   await event(c, "a", undefined, sess(0));
   assert.equal(c.db.has("users/p2/consistency/current"), false);
 });
+
+// ── weeklyGoals ───────────────────────────────────────────────────────────
+test("weeklyGoals needs a signed-in person and refreshes only their own record", async (t) => {
+  h.freezeTime(t, NOW);
+  await assert.rejects(idx.weeklyGoals({ data: {} }), (e) => e.code === "unauthenticated");
+  const c = world({ "users/p1/exerciseSessions/a": sess(1), "users/p2": {}, "users/p2/exerciseSessions/x": sess(0) });
+  assert.equal((await idx.weeklyGoals({ auth: { uid: "p1" }, data: {} })).status, "written");
+  assert.equal(c.db.data("users/p1/consistency/current").weekCompleted, 1);
+  assert.equal(c.db.has("users/p2/consistency/current"), false);
+});
+
+test("weeklyGoals moves a stale record into the new week and ends a streak that was missed", async (t) => {
+  h.freezeTime(t, NOW);
+  // The record was written last week when the person had a 3-day streak; nothing since.
+  const c = world({
+    "users/p1/exerciseSessions/a": sess(10), "users/p1/exerciseSessions/b": sess(9), "users/p1/exerciseSessions/c": sess(8),
+    "users/p1/consistency/current": { streak: 3, bestStreak: 3, weekPlanned: 5, weekCompleted: 3, milestones: ["streak-3"], updatedAt: 1 },
+  });
+  await idx.weeklyGoals({ auth: { uid: "p1" }, data: {} });
+  const r = c.db.data("users/p1/consistency/current");
+  assert.deepEqual([r.streak, r.bestStreak, r.weekCompleted], [0, 3, 0]);
+  assert.deepEqual(r.milestones, ["streak-3"]);
+  // Asking again changes nothing.
+  assert.equal((await idx.weeklyGoals({ auth: { uid: "p1" }, data: {} })).status, "unchanged");
+});
