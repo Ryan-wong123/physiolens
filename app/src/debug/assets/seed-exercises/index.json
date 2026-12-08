@@ -1,0 +1,96 @@
+{
+  "_comment": "DEBUG BUILDS ONLY. Demo content to test live feedback before therapist-authored exercises exist (US8). Never ship in release.",
+  "exercises": [
+    {
+      "id": "demo-mini-squat",
+      "title": "Mini squat (demo)",
+      "bodyArea": "knee",
+      "goal": "strength",
+      "difficulty": 1,
+      "purpose": "Demo exercise for testing the app. Not reviewed by a physiotherapist.",
+      "instructions": [
+        "Stand side on to the phone, feet hip-width apart.",
+        "Bend your knees a little, as if starting to sit.",
+        "Keep your chest up and come back to standing."
+      ],
+      "commonMistakes": [
+        "Leaning far forward",
+        "Rushing the movement"
+      ],
+      "precautions": [
+        "Stop if you feel sharp pain in the knee.",
+        "Hold a chair or counter if your balance is unsteady."
+      ],
+      "feedbackMode": "live",
+      "referencePath": "asset:seed-exercises/demo-mini-squat.json",
+      "version": 1
+    },
+    {
+      "id": "demo-arm-raise",
+      "title": "Side arm raise (demo)",
+      "bodyArea": "shoulder",
+      "goal": "mobility",
+      "difficulty": 1,
+      "purpose": "Demo exercise for testing the app. Not reviewed by a physiotherapist.",
+      "instructions": [
+        "Face the phone with your upper body in view.",
+        "Raise your left arm out to the side to shoulder height.",
+        "Lower it slowly."
+      ],
+      "commonMistakes": [
+        "Bending the elbow",
+        "Lifting above shoulder height"
+      ],
+      "precautions": [
+        "Stop if the movement causes sharp shoulder pain.",
+        "Do not lift above shoulder height unless your physiotherapist said so."
+      ],
+      "feedbackMode": "live",
+      "referencePath": "asset:seed-exercises/demo-arm-raise.json",
+      "version": 1
+    },
+    {
+      "id": "demo-squat-hold",
+      "title": "Squat hold (demo)",
+      "bodyArea": "knee",
+      "goal": "strength",
+      "difficulty": 2,
+      "purpose": "Demo exercise for testing the app. Not reviewed by a physiotherapist.",
+      "instructions": [
+        "Stand side on to the phone.",
+        "Bend your knees and hold for 3 seconds.",
+        "Stand up slowly."
+      ],
+      "commonMistakes": [
+        "Releasing the hold early"
+      ],
+      "precautions": [
+        "Stop if you feel sharp pain.",
+        "Keep a chair behind you for safety."
+      ],
+      "feedbackMode": "live",
+      "referencePath": "asset:seed-exercises/demo-squat-hold.json",
+      "version": 1
+    },
+    {
+      "id": "demo-ankle-circles",
+      "title": "Ankle circles (demo, timer)",
+      "bodyArea": "ankle",
+      "goal": "mobility",
+      "difficulty": 1,
+      "purpose": "Demo exercise for testing the app. Not reviewed by a physiotherapist.",
+      "instructions": [
+        "Sit with one foot off the floor.",
+        "Draw slow circles with your foot, 10 each way."
+      ],
+      "commonMistakes": [
+        "Moving the whole leg"
+      ],
+      "precautions": [
+        "Stop if it causes pain."
+      ],
+      "feedbackMode": "timer",
+      "version": 1
+    }
+  ]
+}

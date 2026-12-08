@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.physiolens.core.viewmodel.AppViewModel
 import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
+import com.example.physiolens.exercise.ExercisesRoute
 import com.example.physiolens.core.routes.AuthRoute
 import com.example.physiolens.core.routes.CommunityRoute
 import com.example.physiolens.community.viewmodel.GroupsViewModel
@@ -325,10 +326,8 @@ private fun AppRouteContent(
                     )
                 }
 
-                Screen.EXERCISES -> PlaceholderRoute(
-                    title = "Exercises",
-                    message = "The exercise library arrives in a later update."
-                )
+                // Phase 4 (US1): pick an exercise, do it with live feedback or a timer, see the summary.
+                Screen.EXERCISES -> ExercisesRoute(uid = uid)
 
                 Screen.PROGRESS -> PlaceholderRoute(
                     title = "Progress",

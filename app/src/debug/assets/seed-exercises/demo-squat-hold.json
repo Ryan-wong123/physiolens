@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "exerciseId": "demo-squat-hold",
+  "exerciseVersion": 1,
+  "repModel": {
+    "primaryAngle": {
+      "joints": [
+        "LEFT_HIP",
+        "LEFT_KNEE",
+        "LEFT_ANKLE"
+      ]
+    },
+    "startAngleDeg": 170,
+    "peakAngleDeg": 115,
+    "toleranceDeg": 12,
+    "minRepDurationMs": 0,
+    "holdMs": 3000,
+    "smoothingWindow": 3,
+    "side": "either"
+  },
+  "formRules": [],
+  "framing": {
+    "requiredJoints": [
+      "LEFT_HIP",
+      "LEFT_KNEE",
+      "LEFT_ANKLE"
+    ],
+    "cameraHint": "Side on"
+  }
+}

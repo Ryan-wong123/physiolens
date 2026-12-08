@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "exerciseId": "demo-mini-squat",
+  "exerciseVersion": 1,
+  "repModel": {
+    "primaryAngle": {
+      "joints": [
+        "LEFT_HIP",
+        "LEFT_KNEE",
+        "LEFT_ANKLE"
+      ]
+    },
+    "startAngleDeg": 170,
+    "peakAngleDeg": 100,
+    "toleranceDeg": 12,
+    "minRepDurationMs": 1200,
+    "holdMs": 0,
+    "smoothingWindow": 3,
+    "side": "left"
+  },
+  "formRules": [
+    {
+      "id": "chest-up",
+      "joints": [
+        "LEFT_SHOULDER",
+        "LEFT_HIP",
+        "LEFT_KNEE"
+      ],
+      "minDeg": 75,
+      "maxDeg": 200,
+      "appliesTo": "duringRep",
+      "cue": "Keep your chest up",
+      "severity": "warn"
+    }
+  ],
+  "framing": {
+    "requiredJoints": [
+      "LEFT_SHOULDER",
+      "LEFT_HIP",
+      "LEFT_KNEE",
+      "LEFT_ANKLE"
+    ],
+    "cameraHint": "Side on, phone at hip height, about two metres away"
+  }
+}

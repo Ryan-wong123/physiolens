@@ -96,25 +96,25 @@
 ### Tests
 
 - [ ] T031 [P] [US1] Record landmark fixtures for three rep styles (squat-like, raise-like, hold) with expected counts in `app/src/test/resources/pose-fixtures/` and a README of how they were produced
-- [ ] T032 [P] [US1] Unit tests for `RepCounter` against fixtures (within 10 percent, SC-002) in `TEST/exercise/RepCounterTest.kt`
-- [ ] T033 [P] [US1] Unit tests for `FormRuleEvaluator` (cue within 2 seconds of deviation, severity handling, SC-003) in `TEST/exercise/FormRuleEvaluatorTest.kt`
-- [ ] T034 [P] [US1] Unit tests for `RangeOfMotionTracker` and framing check in `TEST/exercise/RangeOfMotionTest.kt` (FR-020, FR-028)
+- [x] T032 [P] [US1] Unit tests for `RepCounter` against fixtures (within 10 percent, SC-002) in `TEST/exercise/RepCounterTest.kt`
+- [x] T033 [P] [US1] Unit tests for `FormRuleEvaluator` (cue within 2 seconds of deviation, severity handling, SC-003) in `TEST/exercise/FormRuleEvaluatorTest.kt`
+- [x] T034 [P] [US1] Unit tests for `RangeOfMotionTracker` and framing check in `TEST/exercise/RangeOfMotionTest.kt` (FR-020, FR-028)
 - [ ] T035 [P] [US1] Rules tests for session create (scores, reps, readable exercise, consent) in `rules-tests/exercise-sessions.test.js`; cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`
 - [ ] T036 [P] [US1] UI test for tracking-lost pause and resume in `ATEST/exercise/LiveSessionTest.kt`
 
 ### Implementation
 
-- [ ] T037 [US1] Implement reference file parser and models per `contracts/exercise-reference-format.md` in `APP/exercise/ExerciseReference.kt`, ignoring unknown fields and embedding the existing `PoseTemplateJson` track
-- [ ] T038 [P] [US1] Implement `RepCounter` in `APP/exercise/RepCounter.kt` (smoothed angle, thresholds, min rep time, hold) (FR-021)
-- [ ] T039 [P] [US1] Implement `FormRuleEvaluator` in `APP/exercise/FormRuleEvaluator.kt` with cues of at most 60 characters (FR-022, FR-023)
-- [ ] T040 [P] [US1] Implement `RangeOfMotionTracker` in `APP/exercise/RangeOfMotionTracker.kt` (FR-028)
-- [ ] T041 [US1] Implement framing check using `framing.requiredJoints` and single-person selection (closest to centre) in `APP/exercise/FramingChecker.kt` and `APP/posedetection/` (FR-020, edge case: several people)
+- [x] T037 [US1] Implement reference file parser and models per `contracts/exercise-reference-format.md` in `APP/exercise/ExerciseReference.kt`, ignoring unknown fields and embedding the existing `PoseTemplateJson` track
+- [x] T038 [P] [US1] Implement `RepCounter` in `APP/exercise/RepCounter.kt` (smoothed angle, thresholds, min rep time, hold) (FR-021)
+- [x] T039 [P] [US1] Implement `FormRuleEvaluator` in `APP/exercise/FormRuleEvaluator.kt` with cues of at most 60 characters (FR-022, FR-023)
+- [x] T040 [P] [US1] Implement `RangeOfMotionTracker` in `APP/exercise/RangeOfMotionTracker.kt` (FR-028)
+- [x] T041 [US1] Implement framing check using `framing.requiredJoints` and single-person selection (closest to centre) in `APP/exercise/FramingChecker.kt` and `APP/posedetection/` (FR-020, edge case: several people)
 - [ ] T042 [US1] Build the live exercise screen with camera, overlay, rep counter, cues and pain control in `APP/exercise/ExerciseSessionScreen.kt` and `ExerciseSessionViewModel.kt`, reusing `APP/core/CameraBinder.kt` and `APP/posedetection/PoseLandmarkerHelper.kt` with lifecycle cleanup
 - [ ] T043 [US1] Add audio cues (spoken or tone) with a settings toggle in `APP/exercise/AudioCues.kt` (FR-024, FR-081)
 - [ ] T044 [US1] Implement timer-only and manual-log modes and the camera-permission-denied path in `APP/exercise/TimerSessionScreen.kt` (FR-026, FR-014)
-- [ ] T045 [US1] Implement degrade-gracefully behavior (reduce inference rate, tell the user) using `APP/posedetection/GpuSupport.kt` in `APP/exercise/PerformanceGovernor.kt` (edge case: low-end phone)
+- [x] T045 [US1] Implement degrade-gracefully behavior (reduce inference rate, tell the user) using `APP/posedetection/GpuSupport.kt` in `APP/exercise/PerformanceGovernor.kt` (edge case: low-end phone)
 - [ ] T046 [US1] Implement interruption handling (call or app switch pauses, resume or discard) in `ExerciseSessionViewModel.kt`
-- [ ] T047 [US1] Implement `ExerciseSessionRepository` saving to Room first and syncing to `users/{uid}/exerciseSessions`, adapting `APP/firebase/AutoRetryUploaderService.kt`, with no duplicates after reconnect in `APP/exercise/ExerciseSessionRepository.kt`; cite `data-model.md` `Exercise session.painEvents` (FR-027, SC-007)
+- [x] T047 [US1] Implement `ExerciseSessionRepository` saving to Room first and syncing to `users/{uid}/exerciseSessions`, adapting `APP/firebase/AutoRetryUploaderService.kt`, with no duplicates after reconnect in `APP/exercise/ExerciseSessionRepository.kt`; cite `data-model.md` `Exercise session.painEvents` (FR-027, SC-007)
 - [ ] T048 [US1] Add session summary screen (reps, good-form reps, duration, range of motion) in `APP/exercise/SessionSummaryScreen.kt` (FR-023)
 - [ ] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); **Partly done early (2026-12-08): consent gate, field limits, create-once and owner delete are in `firestore.rules` and tested in `rules-tests/consent-gate.test.js`; still open: the "exercise must be readable by the user" check, which needs the exercise rules (T052), marked `TODO(T052)` in the rules.** cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
 - [ ] T050 [US1] Verify no camera frame is stored or transmitted: add a unit or instrumented check and manual network trace note in `TEST/exercise/NoFrameLeakTest.kt` (FR-025, SC-010)

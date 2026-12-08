@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "exerciseId": "demo-arm-raise",
+  "exerciseVersion": 1,
+  "repModel": {
+    "primaryAngle": {
+      "joints": [
+        "LEFT_HIP",
+        "LEFT_SHOULDER",
+        "LEFT_ELBOW"
+      ]
+    },
+    "startAngleDeg": 15,
+    "peakAngleDeg": 90,
+    "toleranceDeg": 12,
+    "minRepDurationMs": 1500,
+    "holdMs": 0,
+    "smoothingWindow": 3,
+    "side": "left"
+  },
+  "formRules": [
+    {
+      "id": "elbow-straight",
+      "joints": [
+        "LEFT_SHOULDER",
+        "LEFT_ELBOW",
+        "LEFT_WRIST"
+      ],
+      "minDeg": 150,
+      "maxDeg": 200,
+      "appliesTo": "throughout",
+      "cue": "Keep your elbow straight",
+      "severity": "warn"
+    },
+    {
+      "id": "not-too-high",
+      "joints": [
+        "LEFT_HIP",
+        "LEFT_SHOULDER",
+        "LEFT_ELBOW"
+      ],
+      "minDeg": 0,
+      "maxDeg": 115,
+      "appliesTo": "atPeak",
+      "cue": "Stop at shoulder height",
+      "severity": "info"
+    }
+  ],
+  "framing": {
+    "requiredJoints": [
+      "LEFT_HIP",
+      "LEFT_SHOULDER",
+      "LEFT_ELBOW",
+      "LEFT_WRIST"
+    ],
+    "cameraHint": "Face the phone, upper body in view"
+  }
+}

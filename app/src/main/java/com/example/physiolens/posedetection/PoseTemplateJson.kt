@@ -31,9 +31,20 @@ object PoseTemplateJson {
     }
 
     fun fromJson(json: String): PoseTemplate {
-        val root = JsonParser(json).parseValue() as? Map<*, *>
+        val root = parseJsonValue(json) as? Map<*, *>
             ?: error("Pose template JSON must be an object")
+        return fromMap(root)
+    }
 
+    /**
+     * Parses any JSON text into maps, lists, strings, doubles, booleans and nulls.
+     * Shared with the exercise reference parser (exercise/ExerciseReference.kt), which embeds
+     * a pose template under `poseTrack`.
+     */
+    internal fun parseJsonValue(json: String): Any? = JsonParser(json).parseValue()
+
+    /** Builds a template from an already parsed JSON object; unknown keys are ignored. */
+    internal fun fromMap(root: Map<*, *>): PoseTemplate {
         return PoseTemplate(
             fps = root.intValue("fps", 2),
             frames = root.listValue("frames").mapNotNull { it.toPoseFrame() },

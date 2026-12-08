@@ -51,3 +51,14 @@ Stored at `exerciseRefs/{exerciseId}/v{version}.json`. Produced by the template-
 - Range of motion for a rep is the difference between the extreme angles measured on the primary joint.
 - An exercise with `feedbackMode: "timer"` has no reference file.
 - Minimum fixtures for tests: one reference per rep style (squat-like, raise-like, hold) with recorded landmark sequences and expected rep counts.
+
+## Field values understood by the app (added 2026-12-08, T037)
+
+- `repModel.side`: `left` (default), `right` (the listed joints are read on the right side), or `either` (the session uses the listed joints or their mirror image, whichever is better visible when counting starts, and keeps that side for the session).
+- `formRules[].appliesTo`: `throughout` (default), `duringRep` (only while a repetition is under way, not while resting at the start), `atPeak` (only at or holding the peak).
+- `formRules[].severity`: `info`, `warn` (default when missing) or `stop`.
+- `framing.requiredJoints` defaults to the primary angle joints when missing.
+- `stopRules[]`: only `maxAsymmetryDeg` is understood (primary angle compared with the same angle on the other side); other stop rules are ignored with a warning.
+- Defaults when missing: `exerciseVersion` 1, `toleranceDeg` 10, `smoothingWindow` 5, `minRepDurationMs` 0, `holdMs` 0.
+- A file that breaks these rules (unknown joint, unknown severity or phase, cue over 60 characters, start and peak angles not more than twice the tolerance apart, newer `schemaVersion`) is refused as a whole, and the exercise falls back to timer mode rather than giving weaker guidance than approved. Unknown *fields* are still ignored.
+- Joint names follow the person's own left and right: the live screen analyses the camera image unmirrored (the preview is mirrored for display only).

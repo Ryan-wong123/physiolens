@@ -166,3 +166,70 @@ At the user's request, T020 was closed now instead of waiting for T049 and T099.
 Checked: T020 and T099 (the pain-log rules match the matrix and are covered by the tests above). T092 (dedicated `rules-tests/pain-logs.test.js`) stays open.
 **Not done: T049 stays open.** The matrix also requires that the exercise is readable by the user. That needs the exercise rules (T052), so it is a `TODO(T052)` comment in the rules and the session test file T035 still has to add that case. Until then a signed-in owner with the consent can create a session that names any exercise id.
 Nothing is deployed. The app has no code yet that uploads sessions or pain logs to Firestore, so these rules are tested in the emulator only.
+
+## 2026-12-08 - Phase 4 (US1): live exercise with form guidance, T031-T050 (cloud session, not yet built with Gradle)
+
+**Environment.** This work was done in a cloud session that can read and write the project folder but cannot run commands on the development PC. Its network blocks Google Maven, Maven Central, the Gradle distribution and the Firebase emulator download, so `./gradlew`, the rules emulator and the phone could not be used. What could be run: the Kotlin 2.0.21 compiler bundled with Gradle 8.14.3, JUnit 4.13.2 and Node 22. **No Phase 4 checkbox is ticked**: each task's required verification includes the project build (`./gradlew :app:testDebugUnitTest`), the rules suite or a device run, none of which ran here (AGENTS.md 5.1, section 8).
+
+### What was built
+
+| Task | Change |
+|---|---|
+| T037 | `APP/exercise/ExerciseReference.kt` (models + `ExerciseReferenceParser`), `PoseLandmarks.kt` (33 MediaPipe names, `PoseSample`, `JointAngles`). Unknown fields ignored; a malformed rep model or rule fails the whole file so the exercise falls back to timer mode. `PoseTemplateJson` gained `internal parseJsonValue` and `fromMap` (no behaviour change; `fromJson` calls them) so the embedded `poseTrack` uses the existing parser. Contract updated with the understood values (`side: either`, `appliesTo: duringRep/atPeak`, defaults) |
+| T038 | `RepCounter.kt`: moving-average smoothing, start/peak tolerance zones in either direction, minimum rep time, hold time, gap reset, abort on lost tracking; events for counted, too fast, not far enough, hold too short, hold complete |
+| T039 | `FormRuleEvaluator.kt`: 300 ms debounce, 4 s per-rule cooldown, phase scoping, `warn`/`stop` spoil the rep and `info` only cues, asymmetry stop rule, mirrored side, cue text limited to 60 characters |
+| T040 | `RangeOfMotionTracker.kt`: per-rep range from the resting start angle to the peak; session `romDegrees` = largest counted range, 1 decimal |
+| T041 | `FramingChecker.kt` (required joints visible and inside the image, plain guidance per body part, side choice for `either`) and `posedetection/CentralPersonSelector.kt` (person nearest the centre, larger on a tie) |
+| T042 | `LiveSessionEngine.kt` (framing gate 1 s, lost tracking after 0.7 s, resume after 0.5 s back in view, pauses, summary), `ExerciseSessionController.kt` (engine + governor + pain flow + interruptions, no Android), `ExercisePoseDetector.kt` (pose model, up to 2 people), `ExerciseSessionViewModel.kt`, `ExerciseSessionScreen.kt` (camera, rep count with live region, good-form count, cue banner, framing advice, hold timer, pause/resume, finish, "I'm in pain" with the US3 `PainStopHost`, spoken-cues toggle, back asks finish/discard/keep going), `ExercisesRoute.kt` (Exercises tab: list, detail with `PrecautionsPanel`, live or timer, summary) wired into `AppRouter` in place of the Exercises placeholder |
+| T043 | `AudioCues.kt` (text-to-speech, tone fallback when no voice), `AudioCuePlanner` in the controller (counts, cues, framing, hold done; nudges at most every 8 s), `ExerciseAudioPreferences` (on by default). Manifest: `TTS_SERVICE` query so Android 11+ can bind to the speech engine. **Deviation:** the toggle is on the Exercises tab header and the session screen, not in Settings (adding it to `SettingsScreen` needs `AppViewModel` wiring; left for the Settings owner) |
+| T044 | `TimerSession.kt` (active time without pauses, +/- reps, pain events, manual log) and `TimerSessionScreen.kt` (timer tab and "log afterwards" tab, pain button). Offered for timer-only exercises, when the camera is refused, when the reference cannot load, and when the governor says live feedback is too slow. Timer and manual records store `repsGood` 0 and `formScore` 0 (form was not checked); **later progress views must use `mode == live` for form trends** |
+| T045 | `PerformanceGovernor.kt`: average detection time; steps FULL -> REDUCED (150 ms) -> LOW (300 ms) after 3 s slow, back up after 3 s fast; starts at REDUCED without a GPU (`GpuSupport`); one "slowed" notice; timer-mode suggestion after 3 s above 600 ms at LOW. The measured phone (80 ms, T003) stays at FULL |
+| T046 | Controller and screen: `ON_STOP` pauses with "Resume / Discard"; resume needs the user back in view; paused time is not counted; leaving the Exercises tab mid-session saves the reps done (nothing is saved for 0 reps) |
+| T047 | `ExerciseSessionRecord.kt` (record, clamping to the rule limits, `ExerciseSessionMapper` for Room and Firestore), `ExerciseSessionRepository.kt` (Room first; sync with the session id as document id; on a refused write, asks the server whether the document exists and marks it synced, so a lost reply never sticks or duplicates), `FirestoreSessionStore.kt` (10 s timeout). `AutoRetryUploaderService` now also syncs exercise sessions when the app opens |
+| T048 | `SessionSummaryScreen.kt` + `SessionSummaryRows.kt`: reps, good form (live only), time, range of motion, saved-on-phone or saved-to-account, pain advice without diagnosis |
+| T050 | `TEST/exercise/NoFrameLeakTest.kt`: scans the frame path (exercise package, `ImageProxyUtils`, pose helper, camera helpers) for file, media store, capture, upload and network APIs; checks the only compression is the in-memory JPEG; checks a saved session holds only numbers and short codes. A planted `FileOutputStream` made it fail (then removed). Design note: the exercise screen converts frames **unmirrored** (`toUprightBitmap`), so MediaPipe LEFT/RIGHT match the user's own sides |
+| T031 | Three **synthetic** fixtures (`squat_like.json`, `raise_like.json`, `hold.json`) from `generate_synthetic.py` (stick figure, seeded noise, dropouts, a background person, a 1.5 s absence), each marked `"synthetic": true`. Recorded fixtures with a human count are still needed (fixture README, "Still to do") |
+| T035 | `rules-tests/exercise-sessions.test.js`: 18 cases plus 1 `todo` on the app's exact document shape (accepted modes and edge values, offline start times, score/reps/rom/mode/pain/duration limits, required fields, no image/landmark/note fields, null `enrollmentId` refused, no edits or re-creates, owner-only read and delete, therapist claim, other user's path); the readable-exercise case is `todo` until T052 |
+| T036 | `ATEST/exercise/LiveSessionTest.kt`: tracking lost shows the pause message and keeps the count, back in view resumes without counting the abandoned rep; interruption dialog; controls present. Drives `ExerciseSessionContent` with a real controller and synthetic landmarks |
+| Seed content | `app/src/debug/assets/seed-exercises/` (debug builds only): 3 live demo exercises using the fixture references and 1 timer exercise, each titled "(demo)" and described as not reviewed by a physiotherapist. A release build has no seed assets, so its Exercises list is empty (constitution I). Real content arrives with US8 |
+
+### Checks actually run (cloud session)
+
+| Check | Result |
+|---|---|
+| Kotlin 2.0.21 compile of all pure Phase 4 sources + tests (Room, `javax.inject`, `runTest` replaced by local stubs) | 0 errors |
+| JUnit 4.13.2 on the new tests: `ExerciseReferenceTest` 16, `RepCounterTest` 15, `FormRuleEvaluatorTest` 13, `RangeOfMotionTest` 13, `LiveSessionEngineTest` 14, `ExerciseSessionControllerTest` 9, `ExerciseSessionRepositoryTest` 8, `PerformanceGovernorTest` 8, `TimerSessionTest` 9, `NoFrameLeakTest` 4 | **109 pass, 0 fail** |
+| Fixture results | squat 10/10 reps, 8 good (bad reps 4 and 8 flagged); raise 10/10, 9 good, one tracking-lost pause and resume; hold 5/5 with one hold-too-short. Cue for a sustained deviation within 2 s (SC-003 logic); count updates within 1 s of reaching the start (FR-021 logic) |
+| Existing tests touched by the `PoseTemplateJson` change: `PoseTemplateJsonTest`, `ExerciseModelsTest` | 18 pass |
+| Type check of the Android-side, non-Compose files (`ExerciseSessionViewModel`, `ExerciseViewModels`, `ExerciseCatalog`, `AudioCues`, `ExercisePoseDetector`, `FirestoreSessionStore`) against hand-written API stubs | 0 errors (stubs are assumptions about the real APIs, so this is not a substitute for the build) |
+| Seed index and the three seed references parsed | 4 exercises, 3 references valid |
+| `node --check rules-tests/exercise-sessions.test.js` | syntax OK; **not run** (emulator download blocked: storage.googleapis.com 403) |
+
+### Not verified (why every Phase 4 task stays unchecked)
+
+1. **Compose screens were not compiled**: `ExerciseSessionScreen.kt`, `TimerSessionScreen.kt`, `SessionSummaryScreen.kt`, `ExercisesRoute.kt` and the `AppRouter` change. Hilt wiring was not processed. Run first: `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`.
+2. Rules: `cd rules-tests && npm test` (JDK 21) for `exercise-sessions.test.js`.
+3. Device: `LiveSessionTest` (instrumented) and a real session on the phone with the demo exercises: framing message, counting, a cue, pain button, leaving the app (resume/discard), finish, summary, airplane-mode save then sync (SC-007), spoken cues, TalkBack on the rep count.
+4. Manual network trace during a live session for T050 (SC-010).
+5. T031 recorded fixtures with a human count (SC-002); T049 readable-exercise rule (T052).
+
+Suggested order to close: build and unit tests -> T037, T038, T039, T040, T041, T032, T033, T034, T045, T047 (unit-verified); rules suite -> T035; device run -> T036, T042, T043, T044, T046, T048, T050; recordings -> T031.
+
+Nothing is committed, deployed or pushed.
+
+## 2026-12-08 - Phase 4: project build and unit suite on the development PC
+
+Run by the user on the development PC after creating `local.properties` (it was missing, so the first attempt stopped at "SDK location not found" before compiling): `.\gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest` - BUILD SUCCESSFUL. Results read from `app/build/test-results/testDebugUnitTest` (run at 2026-12-08 10:58 SGT): **88 test classes, 938 tests, 0 failures, 0 errors, 0 skipped** (829 before Phase 4 plus the 109 new ones). Every new exercise test class ran: ExerciseReferenceTest 16, RepCounterTest 15, FormRuleEvaluatorTest 13, RangeOfMotionTest 13, LiveSessionEngineTest 14, ExerciseSessionControllerTest 9, ExerciseSessionRepositoryTest 8, PerformanceGovernorTest 8, TimerSessionTest 9, NoFrameLeakTest 4. The Compose screens, Hilt wiring and the `AppRouter` change compiled.
+
+Checked: T032, T033, T034, T037, T038, T039, T040, T041, T045, T047.
+- T032 runs against the **synthetic** fixtures; recorded fixtures (T031) are added to the same tests when they exist, and SC-002 is only met then.
+- T041, T045: logic unit-verified; the framing message and the "feedback slowed" notice on the phone are checked in the T042 device run.
+- T047: Room and Firestore are fakes in the tests (same standard as T024); the real offline-then-sync run (SC-007) is part of the device checks.
+
+Still open: T031 (recorded fixtures), T035 (rules suite not yet run), T036, T042, T043, T044, T046, T048, T050 (device run), T049 (needs T052).
+
+## 2026-12-08 - Phase 4: rules suite on the development PC (T035, T049)
+
+Run by the user: `cd rules-tests; npm install; npm test` (JAVA_HOME set to the Android Studio JBR for that window). Result: **153 tests, 152 pass, 0 fail, 1 todo** (134 before plus the 19 in `exercise-sessions.test.js`: 18 pass and the readable-exercise case is the `todo`). Script exited with code 0.
+
+**T035 stays open**, as T020 did while it had `todo` controls: its description includes the "readable exercise" case, which needs the exercise rules (T052). Every other case it lists (scores, reps, consent) passes. **T049 stays open** for the same reason (`TODO(T052)` in `firestore.rules`). Both can be checked when T052 adds the rule and the `todo` becomes a real test.
