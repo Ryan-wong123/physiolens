@@ -41,6 +41,7 @@ import com.example.physiolens.core.viewmodel.AppViewModel
 import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
 import com.example.physiolens.exercise.ExercisesRoute
+import com.example.physiolens.therapist.TherapistContentRoute
 import com.example.physiolens.core.routes.AuthRoute
 import com.example.physiolens.core.routes.CommunityRoute
 import com.example.physiolens.community.viewmodel.GroupsViewModel
@@ -334,10 +335,8 @@ private fun AppRouteContent(
                     message = "Your pain and progress charts arrive in a later update."
                 )
 
-                Screen.MY_CONTENT -> PlaceholderRoute(
-                    title = "My Content",
-                    message = "Create and publish exercises and programs in a later update."
-                )
+                // Phase 5 (US8): verification, exercise authoring, reference review, programs.
+                Screen.MY_CONTENT -> TherapistContentRoute(uid = uid, username = profile.username ?: profile.displayName ?: "")
 
                 Screen.MY_PATIENTS -> PlaceholderRoute(
                     title = "My Patients",

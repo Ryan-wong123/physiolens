@@ -684,6 +684,183 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ── Therapist content (spec US8; access matrix; data-model.md "Content") ──
+    // Publishing (public or published) needs the verified-therapist claim, never a
+    // profile field (research R1, R2). Private content is readable by its author and by
+    // patients holding an access record written by Cloud Functions (research R4).
+    // Counters, `hidden` and `hiddenReason` are server-only (functions/exercises.js,
+    // functions/therapist.js). A published item's content changes only with a higher
+    // version, so patients are shown what changed (FR-095).
+
+    function bodyAreas() {
+      return ['KNEE', 'HIP', 'ANKLE_FOOT', 'SHOULDER', 'ELBOW_WRIST', 'BACK', 'NECK', 'OTHER'];
+    }
+
+    function serverManagedContentFields() {
+      return ['likeCount', 'commentCount', 'hidden', 'hiddenReason', 'createdAt', 'authorUid'];
+    }
+
+    function needsTherapistClaim(d) {
+      return d.visibility == 'public' || d.status == 'published';
+    }
+
+    function hasAccessRecord(kind, id) {
+      return exists(/databases/$(database)/documents/$(kind)/$(id + '_' + request.auth.uid));
+    }
+
+    // A missing document may be looked up by any signed-in user (the app checks a new id
+    // before creating it); ids are random, so this reveals nothing. Existing ones follow
+    // canReadContent.
+    function canReadContent(d, kind, id) {
+      return signedIn()
+        && (d.authorUid == request.auth.uid
+          || (d.visibility == 'public' && d.status == 'published' && d.hidden == false)
+          || hasAccessRecord(kind, id));
+    }
+
+    // New content starts at version 1 with server fields at their defaults.
+    function validNewContent(d) {
+      return d.version == 1
+        && d.hidden == false
+        && d.likeCount == 0
+        && d.commentCount == 0
+        && !('hiddenReason' in d)
+        && isRecent(d.createdAt, hourMs())
+        && d.updatedAt == d.createdAt;
+    }
+
+    // Author fixed; server fields untouched; version never goes down and must go up when
+    // the content of a published item changes.
+    function validContentUpdate(contentFields) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.authorUid == request.auth.uid
+        && !changed.hasAny(serverManagedContentFields())
+        && request.resource.data.version >= resource.data.version
+        && (resource.data.status != 'published'
+          || !changed.hasAny(contentFields)
+          || request.resource.data.version > resource.data.version)
+        && isRecent(request.resource.data.updatedAt, hourMs());
+    }
+
+    function exerciseContentFields() {
+      return ['title', 'bodyArea', 'goal', 'difficulty', 'purpose', 'instructions', 'commonMistakes',
+        'precautions', 'demoVideoPath', 'thumbPath', 'feedbackMode', 'referencePath'];
+    }
+
+    function isOptionalMediaPath(v, authorUid, exerciseId, extensions) {
+      return v == null
+        || (v is string && v.size() <= 300
+          && v.matches('exerciseMedia/' + authorUid + '/' + exerciseId + '/[A-Za-z0-9_-]{1,128}[.](' + extensions + ')'));
+    }
+
+    // data-model.md Exercise.title, .difficulty, .instructions, .commonMistakes,
+    // .precautions, .feedbackMode, .visibility, .status, .version.
+    function validExercise(d, exerciseId) {
+      return d.keys().hasOnly(['authorUid', 'authorUsername', 'title', 'bodyArea', 'goal', 'difficulty',
+          'purpose', 'instructions', 'commonMistakes', 'precautions', 'demoVideoPath', 'thumbPath',
+          'feedbackMode', 'referencePath', 'version', 'visibility', 'status', 'likeCount', 'commentCount',
+          'hidden', 'hiddenReason', 'changeNote', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['authorUid', 'authorUsername', 'title', 'bodyArea', 'goal', 'difficulty', 'purpose',
+          'instructions', 'commonMistakes', 'precautions', 'feedbackMode', 'version', 'visibility', 'status',
+          'likeCount', 'commentCount', 'hidden', 'createdAt', 'updatedAt'])
+        && isShortText(d.authorUsername, 60)
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.bodyArea in bodyAreas()
+        && isShortText(d.goal, 60)
+        && d.difficulty is int && d.difficulty >= 1 && d.difficulty <= 3
+        && isShortText(d.purpose, 500)
+        && d.instructions is list && d.instructions.size() <= 12
+        && d.commonMistakes is list && d.commonMistakes.size() <= 8
+        && d.precautions is list && d.precautions.size() <= 10
+        && isOptionalMediaPath(d.get('demoVideoPath', null), d.authorUid, exerciseId, 'mp4')
+        && isOptionalMediaPath(d.get('thumbPath', null), d.authorUid, exerciseId, 'jpg|jpeg|png|webp')
+        && d.feedbackMode in ['live', 'timer']
+        && (d.get('referencePath', null) == null
+          || (d.referencePath is string && d.referencePath.matches('exerciseRefs/' + exerciseId + '/v[0-9]{1,4}[.]json')))
+        && d.version is int && d.version >= 1
+        && d.visibility in ['public', 'private']
+        && d.status in ['draft', 'published']
+        && (d.get('changeNote', null) == null || isShortText(d.changeNote, 200))
+        && d.updatedAt is int
+        // A published exercise has a precaution, a demo and, for live feedback, its reference.
+        && (d.status != 'published'
+          || (d.precautions.size() >= 1
+            && d.get('demoVideoPath', null) is string
+            && (d.feedbackMode == 'timer' || d.get('referencePath', null) is string)));
+    }
+
+    match /exercises/{exerciseId} {
+      allow read: if (signedIn() && resource == null) || canReadContent(resource.data, 'exerciseAccess', exerciseId);
+      allow create: if signedIn()
+        && request.resource.data.authorUid == request.auth.uid
+        && validExercise(request.resource.data, exerciseId)
+        && validNewContent(request.resource.data)
+        && (!needsTherapistClaim(request.resource.data) || isVerifiedTherapist());
+      allow update: if signedIn()
+        && validContentUpdate(exerciseContentFields())
+        && validExercise(request.resource.data, exerciseId)
+        && (!needsTherapistClaim(request.resource.data) || isVerifiedTherapist());
+      // The author may always delete (also after a suspension, to clean up).
+      allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+    }
+
+    function programContentFields() {
+      return ['title', 'targetAudience', 'bodyArea', 'durationWeeks', 'weeks', 'progressionNote'];
+    }
+
+    // data-model.md Program.durationWeeks, .weeks, .targetAudience, .visibility, .status.
+    // Rules cannot loop over weeks[].days[].items[]; item limits (sets 1-10, reps 1-50,
+    // hold 0-120 s, at most 200 items) and referenced exercises existing are checked by
+    // programDerivedFields, which hides an invalid program until it is fixed.
+    function validProgram(d) {
+      return d.keys().hasOnly(['authorUid', 'authorUsername', 'title', 'targetAudience', 'bodyArea',
+          'durationWeeks', 'weeks', 'progressionNote', 'visibility', 'status', 'version', 'likeCount',
+          'commentCount', 'hidden', 'hiddenReason', 'changeNote', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['authorUid', 'authorUsername', 'title', 'targetAudience', 'bodyArea', 'durationWeeks',
+          'weeks', 'progressionNote', 'visibility', 'status', 'version', 'likeCount', 'commentCount', 'hidden',
+          'createdAt', 'updatedAt'])
+        && isShortText(d.authorUsername, 60)
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && isShortText(d.targetAudience, 200)
+        && d.bodyArea in bodyAreas()
+        && d.durationWeeks is int && d.durationWeeks >= 1 && d.durationWeeks <= 26
+        && d.weeks is list && d.weeks.size() <= d.durationWeeks
+        && isShortText(d.progressionNote, 500)
+        && d.visibility in ['public', 'private']
+        && d.status in ['draft', 'published']
+        && d.version is int && d.version >= 1
+        && (d.get('changeNote', null) == null || isShortText(d.changeNote, 200))
+        && d.updatedAt is int
+        && (d.status != 'published' || d.weeks.size() >= 1);
+    }
+
+    // Programs are written only by verified therapists (FR-030); patients cannot create them.
+    match /programs/{programId} {
+      allow read: if (signedIn() && resource == null) || canReadContent(resource.data, 'programAccess', programId);
+      allow create: if isVerifiedTherapist()
+        && request.resource.data.authorUid == request.auth.uid
+        && validProgram(request.resource.data)
+        && validNewContent(request.resource.data);
+      allow update: if isVerifiedTherapist()
+        && validContentUpdate(programContentFields())
+        && validProgram(request.resource.data);
+      allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Access records for private content (research R4): written only by Cloud Functions
+    // when a therapist assigns a program (US9), readable by the patient and therapist named.
+    match /exerciseAccess/{accessId} {
+      allow read: if signedIn()
+        && (resource.data.patientUid == request.auth.uid || resource.data.therapistUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /programAccess/{accessId} {
+      allow read: if signedIn()
+        && (resource.data.patientUid == request.auth.uid || resource.data.therapistUid == request.auth.uid);
+      allow write: if false;
+    }
+
     // Invite code -> group, so a code can open a private group the user can't
     // read yet. Only single lookups by code are allowed (no listing).
     match /groupInvites/{code} {

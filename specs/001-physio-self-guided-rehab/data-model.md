@@ -9,7 +9,7 @@ Cloud: Firestore (F) and Storage (S). Device: Room (R) and DataStore (D). "Fn" m
 | User profile | F `users/{uid}` (kept) | uid, displayName, photoUrl, username, role (`PATIENT` or `THERAPIST`, preference only), lastSeen, leaderboardOptIn | owner |
 | Recovery context | F `users/{uid}/recovery/context` | bodyAreas[] (values `KNEE`, `HIP`, `ANKLE_FOOT`, `SHOULDER`, `ELBOW_WRIST`, `BACK`, `NECK`, `OTHER`; at most 8), conditionLabel (free text, 100 chars, optional), clinicianCleared (bool), updatedAt (within 1 hour of server time) | owner; editable and deletable; no therapist or admin read |
 | Safety consent | F `users/{uid}/consents/safety` | version, acknowledgedAt (server time) | owner; created once, replaced only by a higher version |
-| Therapist verification | F `therapistVerification/{uid}` | status (`pending`, `verified`, `rejected`, `suspended`), body (1-100), licenceRef (1-60), submittedAt, documentPath (optional, `verification/{uid}/{file}`), reviewedAt, reviewerUid | owner creates `pending` submission; status changes Fn |
+| Therapist verification | F `therapistVerification/{uid}` | status (`pending`, `verified`, `rejected`, `suspended`), body (1-100), licenceRef (1-60), submittedAt, documentPath (optional, `verification/{uid}/{file}`; removed after a decision), reviewedAt, reviewerUid, reviewNote (optional, <= 300, shown to the therapist) | owner creates `pending` submission; status changes Fn; rejected records deleted 30 days after the decision |
 | Verification document | S `verification/{uid}/{file}` | image or PDF, size capped | owner write; readable by owner and admin Fn only |
 | Custom claims | Firebase Auth token | therapist (bool), admin (bool) | Fn |
 
@@ -19,13 +19,13 @@ State: `pending` -> `verified` | `rejected`; `verified` -> `suspended` -> `verif
 
 | Entity | Where | Key fields |
 |---|---|---|
-| Exercise | F `exercises/{exerciseId}` | authorUid, authorUsername, title (<=80), bodyArea, goal, difficulty (1-3), purpose, instructions[] (<=12), commonMistakes[] (<=8), precautions[] (>=1 required), demoVideoPath, thumbPath, feedbackMode (`live` or `timer`), referencePath, version (int), visibility (`public` or `private`), status (`draft` or `published`), likeCount, commentCount, hidden, createdAt, updatedAt |
+| Exercise | F `exercises/{exerciseId}` | authorUid, authorUsername (<=60), title (<=80), bodyArea (same values as Recovery context.bodyAreas), goal (<=60), difficulty (1-3), purpose (<=500), instructions[] (<=12), commonMistakes[] (<=8), precautions[] (>=1 when published, <=10), demoVideoPath, thumbPath, feedbackMode (`live` or `timer`), referencePath, version (int), visibility (`public` or `private`), status (`draft` or `published`), changeNote (optional, <=200: what changed in the latest published version, FR-095), likeCount, commentCount, hidden, hiddenReason (Fn: `suspension`, `unverified`, `invalid`, `report`), createdAt, updatedAt |
 | Exercise reference | S `exerciseRefs/{exerciseId}/v{n}.json` | see `contracts/exercise-reference-format.md` |
 | Exercise media | S `exerciseMedia/{authorUid}/{exerciseId}/...` | demo video, thumbnail |
-| Program | F `programs/{programId}` | authorUid, authorUsername, title, targetAudience (<=200), bodyArea, durationWeeks (1-26), weeks[] (each: days[] with items[] of exerciseId, exerciseVersion, sets, reps, holdSeconds, restSeconds; restDays[]), progressionNote, visibility, status, version, likeCount, commentCount, hidden, createdAt, updatedAt |
+| Program | F `programs/{programId}` | authorUid, authorUsername, title (<=80), targetAudience (<=200), bodyArea, durationWeeks (1-26), weeks[] (<= durationWeeks; each: days[] (<=7) with items[] of exerciseId, exerciseVersion, sets, reps, holdSeconds, restSeconds; restDays[] (0-6)), progressionNote (<=500), visibility, status, version, changeNote (optional, <=200), likeCount, commentCount, hidden, hiddenReason, createdAt, updatedAt |
 | Access record | F `exerciseAccess/{exerciseId}_{patientUid}`, `programAccess/{programId}_{patientUid}` | exerciseId or programId, patientUid, therapistUid, createdAt; Fn only |
 
-Rules: publishing a `public` item needs the verified therapist claim. Sets 1-10, reps 1-50, hold 0-120 s. A published exercise must have at least one precaution and a demo. `likeCount` and `commentCount` are Fn only.
+Rules: publishing a `public` item needs the verified therapist claim. Sets 1-10, reps 1-50, hold 0-120 s, at most 200 items per program (checked by `programDerivedFields`, since rules cannot loop over nested lists). A published exercise must have at least one precaution and a demo, and a published live-feedback exercise its reference file. `likeCount`, `commentCount`, `hidden` and `hiddenReason` are Fn only. Editing the content of a published item raises its `version` and sets `changeNote`.
 
 ## Therapist-patient link
 

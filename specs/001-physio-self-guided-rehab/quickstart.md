@@ -26,6 +26,24 @@ Expect: every row in `contracts/firestore-access-matrix.md` has an allow or deny
 
 ## 3. End-to-end scenarios on the emulator
 
+Setup used on 2026-12-08 (US8 run, see progress.md):
+
+```powershell
+# 1. Build first (Gradle and the Android emulator together exhausted memory on the dev PC)
+./gradlew :app:assembleDebug -Pphysiolens.useEmulators=true   # debug-only switch, default off
+# 2. Firebase emulators (JDK 21 as JAVA_HOME); the project id must match the app's
+rules-tests/node_modules/.bin/firebase emulators:start --config firebase.emulators.json --project chorevo-dea05 --only auth,firestore,storage,functions
+# 3. Android emulator: install for ARM so MediaPipe loads (it has no x86_64 library)
+adb install -r --abi arm64-v8a app/build/outputs/apk/debug/app-debug.apk
+# 4. Admin claim and decisions against the emulators
+$env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="chorevo-dea05"
+node functions/scripts/bootstrap-admin.js <adminUid>
+node scripts/admin/listPendingTherapists.js
+node scripts/admin/reviewTherapist.js <uid> verify --reviewer <adminUid>
+```
+
+The emulator build points Auth, Firestore, Storage and Functions at 10.0.2.2 and uses a local unsigned App Check token (the Functions emulator does not verify signatures). Scheduled functions do not run (no Pub/Sub emulator).
+
 | # | Scenario | Spec reference | Expected |
 |---|---|---|---|
 | 1 | New patient signs up, sees the safety notice, cannot start an exercise before acknowledging | Story 3, SC-004 | blocked until acknowledged; consent doc exists |

@@ -10,25 +10,60 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ExerciseListState(val loading: Boolean = true, val exercises: List<Exercise> = emptyList())
+data class ExerciseListState(
+    val loading: Boolean = true,
+    val exercises: List<Exercise> = emptyList(),
+    /** The library could not be read (offline or server error); the list may be empty for that reason. */
+    val loadFailed: Boolean = false
+)
 
-/** The exercises the user can start (debug demo exercises until the US8 library exists). */
+/** The exercises the user can start: published physiotherapist exercises (plus debug demos). */
 @HiltViewModel
 class ExerciseListViewModel @Inject constructor(
     private val catalog: ExerciseCatalog,
     private val repository: ExerciseSessionRepository,
-    private val audioPrefs: ExerciseAudioPreferences
+    private val audioPrefs: ExerciseAudioPreferences,
+    private val versionsSeen: ExerciseVersionsSeen
 ) : ViewModel() {
     private val _state = MutableStateFlow(ExerciseListState())
     val state: StateFlow<ExerciseListState> = _state.asStateFlow()
     val audioOn = audioPrefs.enabled
 
+    private val _changeNotice = MutableStateFlow<String?>(null)
+
+    /** What changed since this user last did the open exercise (FR-095), or null. */
+    val changeNotice: StateFlow<String?> = _changeNotice.asStateFlow()
+
     private var syncedFor: String? = null
 
     init {
+        load()
+    }
+
+    /** Loads (or reloads after an error) the exercise list. */
+    fun load() {
+        _state.update { it.copy(loading = true, loadFailed = false) }
         viewModelScope.launch {
-            _state.value = ExerciseListState(loading = false, exercises = runCatching { catalog.exercises() }.getOrDefault(emptyList()))
+            val result = runCatching { catalog.exercises() }
+            _state.value = ExerciseListState(
+                loading = false,
+                exercises = result.getOrDefault(emptyList()),
+                loadFailed = result.isFailure
+            )
         }
+    }
+
+    /** Looks up the change notice for [exercise] when its detail opens. */
+    fun opened(uid: String, exercise: Exercise) {
+        _changeNotice.value = null
+        viewModelScope.launch {
+            _changeNotice.value = ExerciseChangeNotice.noteFor(exercise, versionsSeen.lastSeen(uid, exercise.id))
+        }
+    }
+
+    /** Records the version the user is starting, so later edits can be explained. */
+    fun started(uid: String, exercise: Exercise) {
+        viewModelScope.launch { versionsSeen.markSeen(uid, exercise.id, exercise.version) }
     }
 
     /** Sends sessions saved while offline (FR-027). */

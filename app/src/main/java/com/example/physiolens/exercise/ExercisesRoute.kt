@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,14 +67,26 @@ fun ExercisesRoute(
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var timerReason by rememberSaveable { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf<SavedSession?>(null) }
-    val exercise = list.exercises.firstOrNull { it.id == selectedId }
+    val changeNotice by listVm.changeNotice.collectAsStateWithLifecycle()
+    // The exercise a session started with. A newer version arriving in the list does not
+    // change a session in progress (FR-095); it is used the next time the exercise is opened.
+    var pinned by remember { mutableStateOf<Exercise?>(null) }
+    val listed = list.exercises.firstOrNull { it.id == selectedId }
+    val exercise = if (pane == ExercisePane.LIVE || pane == ExercisePane.TIMER || pane == ExercisePane.SUMMARY) pinned ?: listed else listed
 
     fun backToList() {
         sessionVm.close()
         timerVm.reset()
         saved = null
         timerReason = null
+        pinned = null
         pane = ExercisePane.LIST
+    }
+
+    fun start(ex: Exercise, next: ExercisePane) {
+        pinned = ex
+        listVm.started(uid, ex)
+        pane = next
     }
 
     // Leaving the tab mid-session keeps the reps done so far (FR-027) and frees the camera.
@@ -96,14 +109,16 @@ fun ExercisesRoute(
             state = list,
             audioOn = audioOn,
             onAudio = listVm::setAudio,
-            onOpen = { selectedId = it.id; pane = ExercisePane.DETAIL }
+            onRetry = listVm::load,
+            onOpen = { selectedId = it.id; listVm.opened(uid, it); pane = ExercisePane.DETAIL }
         )
 
         ExercisePane.DETAIL -> exercise?.let { ex ->
             ExerciseDetail(
                 exercise = ex,
-                onLive = { pane = ExercisePane.LIVE },
-                onTimer = { timerReason = null; pane = ExercisePane.TIMER },
+                changeNotice = changeNotice,
+                onLive = { start(ex, ExercisePane.LIVE) },
+                onTimer = { timerReason = null; start(ex, ExercisePane.TIMER) },
                 onBack = ::backToList
             )
         }
@@ -156,6 +171,7 @@ private fun ExerciseList(
     state: ExerciseListState,
     audioOn: Boolean,
     onAudio: (Boolean) -> Unit,
+    onRetry: () -> Unit,
     onOpen: (Exercise) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().testTag("exerciseList")) {
@@ -173,11 +189,20 @@ private fun ExerciseList(
         }
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            state.loadFailed && state.exercises.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp).testTag("exerciseLoadError"),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Exercises could not be loaded. Check your connection and try again.",
+                    style = MaterialTheme.typography.bodyLarge)
+                OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp)) { Text("Try again") }
+            }
             state.exercises.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 AnimatedEmptyState(
                     icon = Icons.Outlined.FitnessCenter,
                     title = "No exercises yet",
-                    message = "Exercises from physiotherapists arrive in a later update."
+                    message = "No physiotherapist has published exercises yet. Check back later."
                 )
             }
             else -> LazyColumn(
@@ -206,12 +231,31 @@ private fun ExerciseList(
 }
 
 @Composable
-private fun ExerciseDetail(exercise: Exercise, onLive: () -> Unit, onTimer: () -> Unit, onBack: () -> Unit) {
+internal fun ExerciseDetail(
+    exercise: Exercise,
+    changeNotice: String?,
+    onLive: () -> Unit,
+    onTimer: () -> Unit,
+    onBack: () -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("exerciseDetail"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(exercise.title, style = MaterialTheme.typography.headlineSmall)
+        // Constitution I: content carries its author.
+        if (exercise.authorUsername.isNotBlank()) {
+            Text("By ${exercise.authorUsername}, physiotherapist", style = MaterialTheme.typography.bodyMedium)
+        }
+        // FR-095: what changed since this user last did it.
+        if (changeNotice != null) {
+            Card(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("exerciseChangeNotice")) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Updated since you last did it", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(changeNotice, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         if (exercise.purpose.isNotBlank()) Text(exercise.purpose, style = MaterialTheme.typography.bodyMedium)
         if (exercise.instructions.isNotEmpty()) {
             Text("How to do it", style = MaterialTheme.typography.titleMedium)

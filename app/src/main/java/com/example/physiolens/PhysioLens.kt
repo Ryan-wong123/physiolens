@@ -34,6 +34,8 @@ class PhysioLens : Application(), Configuration.Provider {
         super.onCreate()
 
         FirebaseApp.initializeApp(this)
+        // Debug builds made with -Pphysiolens.useEmulators=true talk to local emulators (no-op otherwise).
+        FirebaseEmulators.connectIfRequested()
         // Crash reports only from release builds; debug crashes show in Logcat.
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)
         // Uncaught crashes reach Crashlytics without their message text (health data privacy).
@@ -41,8 +43,9 @@ class PhysioLens : Application(), Configuration.Provider {
         // Push notifications arrive on these channels even before any reminder is scheduled.
         NotificationChannels.create(this)
 
-        // Play Integrity in release, the debug provider in debug builds.
-        AppCheckInstaller.install()
+        // Play Integrity in release, the debug provider in debug builds. With the local emulators
+        // FirebaseEmulators installs its own local provider instead (no live token exchange).
+        if (!FirebaseEmulators.active) AppCheckInstaller.install()
     }
 
     override fun onTerminate() {

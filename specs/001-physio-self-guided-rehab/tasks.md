@@ -131,27 +131,29 @@
 
 ### Tests
 
-- [ ] T051 [P] [US8] node:test tests for `submitTherapistVerification` and `reviewTherapist` in `functions/test/therapistVerification.test.js`
-- [ ] T052 [P] [US8] Rules tests for exercises and programs (public needs claim, private access, precautions required, immutable author, version only increases) in `rules-tests/exercises-programs.test.js`; cite `data-model.md` `Exercise.precautions`, `Exercise.version`, `Program.weeks`; include the case moved from T009: a user whose profile says `role: "THERAPIST"` without the claim cannot create a public or published exercise, and a user with the `therapist` claim can
-- [ ] T053 [P] [US8] node:test tests for `exerciseDerivedFields` and like and comment counters in `functions/test/exercises.test.js`
-- [ ] T054 [P] [US8] Unit tests for reference proposal (primary joint, thresholds from an angle signal) in `TEST/therapist/ReferenceProposalTest.kt`
+- [x] T051 [P] [US8] node:test tests for `submitTherapistVerification` and `reviewTherapist` in `functions/test/therapistVerification.test.js`
+- [x] T052 [P] [US8] Rules tests for exercises and programs (public needs claim, private access, precautions required, immutable author, version only increases) in `rules-tests/exercises-programs.test.js`; cite `data-model.md` `Exercise.precautions`, `Exercise.version`, `Program.weeks`; include the case moved from T009: a user whose profile says `role: "THERAPIST"` without the claim cannot create a public or published exercise, and a user with the `therapist` claim can
+- [x] T053 [P] [US8] node:test tests for `exerciseDerivedFields` and like and comment counters in `functions/test/exercises.test.js`
+- [x] T054 [P] [US8] Unit tests for reference proposal (primary joint, thresholds from an angle signal) in `TEST/therapist/ReferenceProposalTest.kt`
 
 ### Implementation
 
-- [ ] T055 [US8] Implement `submitTherapistVerification` and `reviewTherapist` callables in `functions/therapist.js` and export them in `functions/index.js` (FR-090); cite `data-model.md` `Therapist verification.body` and `Therapist verification.licenceRef`; callables set `enforceAppCheck: true` and the node:test test checks it
-- [ ] T056 [US8] Implement therapist verification submission screen and status view in `APP/therapist/VerificationScreen.kt` with private document upload to `verification/{uid}/` (FR-090)
-- [ ] T057 [US8] Add admin review script or callable usage notes in `scripts/admin/review-therapist.md` and `scripts/admin/reviewTherapist.js` (planning decision R1)
-- [ ] T149 [US8] Add `scripts/admin/listPendingTherapists.js` to list pending verifications, and document how an administrator receives the `admin` claim in `scripts/admin/review-therapist.md` (FR-090)
-- [ ] T151 [US8] Implement retention for verification data: delete the uploaded document after a decision, purge rejected records after 30 days, in `functions/therapist.js` with a node:test test in `functions/test/therapistRetention.test.js` (constitution II)
-- [ ] T058 [US8] Add `exercises` and `programs` rules plus `exerciseAccess`, `programAccess` rules in `firestore.rules` per matrix; cite `data-model.md` `Exercise.precautions`, `Exercise.title`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.difficulty`, `Exercise.feedbackMode`, `Exercise.visibility`, `Exercise.status`, `Program.weeks`, `Program.targetAudience`, `Program.visibility`, `Program.status` (FR-030)
-- [ ] T059 [US8] Implement `exerciseDerivedFields`, `exerciseLikeCount`, `exerciseCommentCount` in `functions/exercises.js`, replacing the dance equivalents in `functions/index.js` registration (the dance versions stay until Phase 13)
-- [ ] T060 [US8] Adapt `APP/videouploads/VideoUploadActivityScreen.kt` and `UploadWizard.kt` into an exercise authoring wizard (demo upload, instructions, purpose, mistakes, precautions, difficulty, visibility) in `APP/therapist/ExerciseAuthoringWizard.kt` (FR-091, FR-092, FR-011); client validation mirrors `data-model.md` `Exercise.title`, `Exercise.difficulty`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.precautions`, `Exercise.visibility`
-- [ ] T061 [US8] Adapt `VideoTemplateGenerationWorker.kt` to produce the pose track and propose `repModel` and `formRules` (`APP/therapist/ReferenceProposal.kt`) (FR-093)
-- [ ] T062 [US8] Build the reference review screen (angle chart, draggable thresholds, rep preview, mark live or timer only) in `APP/therapist/ReferenceReviewScreen.kt` (FR-093, FR-014); approval requires a rep preview that counts at least 10 recorded reps within 10% of a human count (SC-002); cite `data-model.md` `Exercise.feedbackMode`
-- [ ] T063 [US8] Implement publish, unpublish and delete with the verified-claim check and version bump in `APP/therapist/ExerciseRepository.kt` (FR-091, FR-095); cite `data-model.md` `Exercise.version`
-- [ ] T064 [US8] Build program builder (weeks, days, sets, reps, hold, rest days, progression note) in `APP/therapist/ProgramBuilderScreen.kt` and `ProgramRepository.kt`; cite `data-model.md` `Program.durationWeeks` (FR-094, FR-033); cite `data-model.md` `Program.targetAudience`, `Program.weeks`, `Program.visibility`
-- [ ] T065 [US8] Build "My Content" screen listing the therapist's exercises and programs with status in `APP/therapist/MyContentScreen.kt`
-- [ ] T066 [US8] Show change notes when a published exercise or program is edited, and keep in-progress sessions on their started version, in `APP/therapist/ExerciseRepository.kt` and `APP/exercise/ExerciseSessionViewModel.kt` (FR-095)
+- [x] T055 [US8] Implement `submitTherapistVerification` and `reviewTherapist` callables in `functions/therapist.js` and export them in `functions/index.js` (FR-090); cite `data-model.md` `Therapist verification.body` and `Therapist verification.licenceRef`; callables set `enforceAppCheck: true` and the node:test test checks it
+- [x] T056 [US8] Implement therapist verification submission screen and status view in `APP/therapist/VerificationScreen.kt` with private document upload to `verification/{uid}/` (FR-090)
+- [x] T057 [US8] Add admin review script or callable usage notes in `scripts/admin/review-therapist.md` and `scripts/admin/reviewTherapist.js` (planning decision R1)
+- [x] T149 [US8] Add `scripts/admin/listPendingTherapists.js` to list pending verifications, and document how an administrator receives the `admin` claim in `scripts/admin/review-therapist.md` (FR-090)
+- [x] T151 [US8] Implement retention for verification data: delete the uploaded document after a decision, purge rejected records after 30 days, in `functions/therapist.js` with a node:test test in `functions/test/therapistRetention.test.js` (constitution II)
+- [x] T058 [US8] Add `exercises` and `programs` rules plus `exerciseAccess`, `programAccess` rules in `firestore.rules` per matrix; cite `data-model.md` `Exercise.precautions`, `Exercise.title`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.difficulty`, `Exercise.feedbackMode`, `Exercise.visibility`, `Exercise.status`, `Program.weeks`, `Program.targetAudience`, `Program.visibility`, `Program.status` (FR-030)
+- [x] T059 [US8] Implement `exerciseDerivedFields`, `exerciseLikeCount`, `exerciseCommentCount` in `functions/exercises.js`, replacing the dance equivalents in `functions/index.js` registration (the dance versions stay until Phase 13)
+- [x] T060 [US8] Adapt `APP/videouploads/VideoUploadActivityScreen.kt` and `UploadWizard.kt` into an exercise authoring wizard (demo upload, instructions, purpose, mistakes, precautions, difficulty, visibility) in `APP/therapist/ExerciseAuthoringWizard.kt` (FR-091, FR-092, FR-011); client validation mirrors `data-model.md` `Exercise.title`, `Exercise.difficulty`, `Exercise.instructions`, `Exercise.commonMistakes`, `Exercise.precautions`, `Exercise.visibility`
+- [x] T061 [US8] Adapt `VideoTemplateGenerationWorker.kt` to produce the pose track and propose `repModel` and `formRules` (`APP/therapist/ReferenceProposal.kt`) (FR-093)
+- [x] T062 [US8] Build the reference review screen (angle chart, draggable thresholds, rep preview, mark live or timer only) in `APP/therapist/ReferenceReviewScreen.kt` (FR-093, FR-014); approval requires a rep preview that counts at least 10 recorded reps within 10% of a human count (SC-002); cite `data-model.md` `Exercise.feedbackMode`
+- [x] T063 [US8] Implement publish, unpublish and delete with the verified-claim check and version bump in `APP/therapist/ExerciseRepository.kt` (FR-091, FR-095); cite `data-model.md` `Exercise.version`
+- [x] T064 [US8] Build program builder (weeks, days, sets, reps, hold, rest days, progression note) in `APP/therapist/ProgramBuilderScreen.kt` and `ProgramRepository.kt`; cite `data-model.md` `Program.durationWeeks` (FR-094, FR-033); cite `data-model.md` `Program.targetAudience`, `Program.weeks`, `Program.visibility`
+- [x] T065 [US8] Build "My Content" screen listing the therapist's exercises and programs with status in `APP/therapist/MyContentScreen.kt`
+- [x] T066 [US8] Show change notes when a published exercise or program is edited, and keep in-progress sessions on their started version, in `APP/therapist/ExerciseRepository.kt` and `APP/exercise/ExerciseSessionViewModel.kt` (FR-095)
+- [x] T154 [US8] Let the therapist choose the primary joint (from the proposal's candidate joints, with each one's angle chart and rep preview) on the reference review screen, and edit or remove proposed form rules before approval, in `APP/therapist/ReferenceReviewScreen.kt` and `ReferenceProposal.kt` (FR-093, research R7). Found in the 2026-12-08 emulator end-to-end run: for a lying knee-to-chest demo the proposer chose the left elbow (the arms pull the knee), and the therapist had no way to switch to the hip
+- [x] T155 [US8] Make proposed form-rule cues describe the joint chain they measure (for example shoulder-hip-knee on the resting leg is not "Keep your back straight"), and only propose a steadiness rule on the moving side or the trunk, in `APP/therapist/ReferenceProposal.kt` with `TEST/therapist/ReferenceProposalTest.kt` (constitution I: cues are guidance on form, worded accurately). Found in the same run
 
 **Checkpoint**: US8 verified independently.
 
@@ -389,5 +391,5 @@
 ## Notes
 
 - Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
-- Preserve task IDs; append new tasks with unused IDs (next is T154).
+- Preserve task IDs; append new tasks with unused IDs (next is T156).
 - Do not commit, push or deploy without explicit authorization.

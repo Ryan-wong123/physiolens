@@ -260,6 +260,24 @@ class FakeMessaging {
   }
 }
 
+// ── Fake Auth (custom claims) ────────────────────────────────────────────────
+class FakeAuth {
+  constructor(users = {}) {
+    this.users = new Map(Object.entries(users).map(([uid, u]) => [uid, { uid, customClaims: {}, ...structuredClone(u) }]));
+    this.claimWrites = []; // { uid, claims }
+  }
+  async getUser(uid) {
+    if (!this.users.has(uid)) throw Object.assign(new Error("There is no user record."), { code: "auth/user-not-found" });
+    return structuredClone(this.users.get(uid));
+  }
+  async setCustomUserClaims(uid, claims) {
+    if (!this.users.has(uid)) throw Object.assign(new Error("There is no user record."), { code: "auth/user-not-found" });
+    this.claimWrites.push({ uid, claims: structuredClone(claims) });
+    this.users.get(uid).customClaims = structuredClone(claims);
+  }
+  claimsOf(uid) { return this.users.has(uid) ? structuredClone(this.users.get(uid).customClaims) : undefined; }
+}
+
 // ── Logger ───────────────────────────────────────────────────────────────────
 function makeLogger() {
   const entries = { info: [], warn: [], error: [] };
@@ -272,10 +290,15 @@ function makeLogger() {
 }
 
 // Mutable context the stubbed SDK getters read from; tests replace its fields.
-const ctx = { db: null, bucket: null, messaging: null, logger: makeLogger() };
+const ctx = { db: null, bucket: null, messaging: null, auth: null, logger: makeLogger() };
 
 const identity = (...args) => args[args.length - 1];
-const trigger = (opts, handler) => handler;
+// Returns the raw handler and keeps the options on it, so tests can check
+// settings such as `enforceAppCheck` on callables.
+const trigger = (opts, handler) => {
+  if (typeof handler === "function" && opts && typeof opts === "object") handler.options = opts;
+  return handler;
+};
 
 const stubs = {
   "firebase-functions/v2": { setGlobalOptions: () => {} },
@@ -295,6 +318,7 @@ const stubs = {
     AggregateField: { count: () => ({ type: "count" }), sum: (field) => ({ type: "sum", field }) },
   },
   "firebase-admin/storage": { getStorage: () => ({ bucket: () => ctx.bucket }) },
+  "firebase-admin/auth": { getAuth: () => ctx.auth },
   "firebase-admin/messaging": { getMessaging: () => ctx.messaging },
 };
 
@@ -316,9 +340,10 @@ function loadIndex() {
 }
 
 /** Fresh fakes for a test; returns them (also stored in ctx). */
-function reset({ docs = {}, files = {} } = {}) {
+function reset({ docs = {}, files = {}, users = {} } = {}) {
   ctx.db = new FakeFirestore(docs);
   ctx.bucket = new FakeBucket(files);
+  ctx.auth = new FakeAuth(users);
   ctx.messaging = new FakeMessaging();
   for (const k of Object.keys(ctx.logger.entries)) ctx.logger.entries[k].length = 0;
   return ctx;
@@ -356,5 +381,5 @@ function fakeRes() {
 
 module.exports = {
   ctx, install, loadIndex, reset, freezeTime, change, docEvent, fakeRes,
-  FakeFirestore, FakeBucket, FakeMessaging, HttpsError, DELETE, SERVER_TIMESTAMP, increment,
+  FakeFirestore, FakeBucket, FakeMessaging, FakeAuth, HttpsError, DELETE, SERVER_TIMESTAMP, increment,
 };

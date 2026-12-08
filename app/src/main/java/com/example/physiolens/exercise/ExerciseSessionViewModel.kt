@@ -94,9 +94,13 @@ class ExerciseSessionViewModel @Inject constructor(
     /** The pain flow of the running session (shown by the screen's pain dialog). */
     val painFlow: PainStopFlow? get() = controller?.painFlow
 
-    /** Opens [exercise] for [ownerUid]. Calling it again for the same exercise does nothing. */
+    /**
+     * Opens [exercise] for [ownerUid]. Calling it again for the same exercise does nothing, even
+     * with a newer version: a session keeps the version (and reference file) it started with
+     * (FR-095, research R5). The saved record names that version.
+     */
     fun bind(ownerUid: String, exercise: Exercise) {
-        if (_state.value.exercise?.id == exercise.id && uid == ownerUid) return
+        if (keepsCurrentSession(_state.value.exercise, uid, exercise, ownerUid)) return
         release()
         uid = ownerUid
         _state.value = ExerciseSessionScreenState(exercise = exercise, audioOn = _state.value.audioOn)
@@ -301,6 +305,14 @@ class ExerciseSessionViewModel @Inject constructor(
     companion object {
         const val MSG_NO_REFERENCE = "Live feedback is not available for this exercise right now."
         const val MSG_NO_MODEL = "The camera feedback could not start on this phone."
+
+        /**
+         * True when [incoming] is the exercise already open for the same user, so the running
+         * session stays as it is. A newer published version of that exercise does not replace a
+         * session in progress (FR-095); it is picked up the next time the exercise is opened.
+         */
+        fun keepsCurrentSession(current: Exercise?, currentUid: String?, incoming: Exercise, incomingUid: String): Boolean =
+            current != null && current.id == incoming.id && currentUid == incomingUid
     }
 }
 

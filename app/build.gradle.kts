@@ -38,6 +38,12 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Debug-only opt-in for local end-to-end runs against the Firebase emulators:
+        // ./gradlew :app:assembleDebug -Pphysiolens.useEmulators=true (default false; release ignores it).
+        buildConfigField(
+            "boolean", "USE_FIREBASE_EMULATORS",
+            (project.findProperty("physiolens.useEmulators")?.toString() == "true").toString()
+        )
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }

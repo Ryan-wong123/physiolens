@@ -2,6 +2,8 @@ package com.example.physiolens.exercise
 
 import android.content.Context
 import com.example.physiolens.core.database.di.IoDispatcher
+import com.example.physiolens.therapist.ExerciseMapper
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
 import dagger.Binds
 import dagger.Module
@@ -17,7 +19,11 @@ import kotlinx.coroutines.withTimeout
 
 /** Where the live exercise screen gets exercises and their reference files. */
 interface ExerciseCatalog {
-    /** Exercises the user can start now. */
+    /**
+     * Exercises the user can start now: physiotherapists' public published exercises, plus the
+     * debug demo exercises in debug builds. Throws when the library cannot be read and there is
+     * nothing else to show, so the screen can say so.
+     */
     suspend fun exercises(): List<Exercise>
 
     /** The approved reference for a live exercise, or null when it cannot be loaded or read. */
@@ -25,10 +31,11 @@ interface ExerciseCatalog {
 }
 
 /**
- * Phase 4 catalog. The real library (therapist-authored exercises in Firestore) arrives with
- * US8; until then this reads the demo exercises bundled in **debug builds only**
- * (`app/src/debug/assets/seed-exercises/`). A release build has no such assets, so its list is
- * empty rather than showing unreviewed content (constitution I).
+ * The exercise list. Since US8 it reads the public, published, not hidden exercises from
+ * Firestore (`exercises`, firestore.rules); private exercises assigned by a therapist arrive with
+ * US9 access records. Debug builds also show the demo exercises bundled in
+ * `app/src/debug/assets/seed-exercises/`; a release build has no such assets, so it shows only
+ * physiotherapist content (constitution I). The full library screen (search, body areas) is T107.
  *
  * Reference paths starting with `asset:` are read from the app assets; any other path is read
  * from Cloud Storage (`exerciseRefs/{exerciseId}/v{version}.json`, contracts/exercise-reference-format.md).
@@ -37,12 +44,28 @@ interface ExerciseCatalog {
 class SeedAndStorageExerciseCatalog @Inject constructor(
     @ApplicationContext private val context: Context,
     private val storage: FirebaseStorage,
+    private val firestore: FirebaseFirestore,
     @IoDispatcher private val io: CoroutineDispatcher
 ) : ExerciseCatalog {
 
     override suspend fun exercises(): List<Exercise> = withContext(io) {
-        val text = readAsset("$SEED_DIR/index.json") ?: return@withContext emptyList()
-        SeedExerciseIndex.parse(text)
+        val seeds = readAsset("$SEED_DIR/index.json")?.let { SeedExerciseIndex.parse(it) }.orEmpty()
+        val library = runCatching {
+            withTimeout(NETWORK_MS) {
+                firestore.collection("exercises")
+                    .whereEqualTo("visibility", "public")
+                    .whereEqualTo("status", "published")
+                    .whereEqualTo("hidden", false)
+                    .limit(LIBRARY_LIMIT)
+                    .get().await()
+            }.documents.mapNotNull { doc -> doc.data?.let { ExerciseMapper.fromMap(doc.id, it) } }
+                // Only content that meets the published rules is offered to patients.
+                .filter { it.publishProblems().isEmpty() }
+                .sortedBy { it.title.lowercase() }
+        }
+        val found = library.getOrNull()
+        if (found == null && seeds.isEmpty()) throw library.exceptionOrNull() ?: IllegalStateException("library unavailable")
+        found.orEmpty() + seeds
     }
 
     override suspend fun reference(exercise: Exercise): ReferenceParseResult? = withContext(io) {
@@ -65,6 +88,7 @@ class SeedAndStorageExerciseCatalog @Inject constructor(
         const val ASSET_PREFIX = "asset:"
         private const val NETWORK_MS = 15_000L
         private const val MAX_REFERENCE_BYTES = 2L * 1024 * 1024
+        private const val LIBRARY_LIMIT = 200L
 
     }
 }

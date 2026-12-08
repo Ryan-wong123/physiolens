@@ -55,6 +55,10 @@ data class Exercise(
     val likeCount: Int = 0,
     val commentCount: Int = 0,
     val hidden: Boolean = false,
+    /** Why a server function hid it (`suspension`, `unverified`, `report`); author-facing only. */
+    val hiddenReason: String? = null,
+    /** What changed in the latest published version, shown to patients (FR-095); <= 200 characters. */
+    val changeNote: String? = null,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
 ) {
@@ -65,6 +69,9 @@ data class Exercise(
         if (instructions.size > MAX_INSTRUCTIONS) add("at most $MAX_INSTRUCTIONS instructions")
         if (commonMistakes.size > MAX_MISTAKES) add("at most $MAX_MISTAKES common mistakes")
         if (version < 1) add("version must be at least 1")
+        if (purpose.length > MAX_PURPOSE) add("purpose must be <= $MAX_PURPOSE characters")
+        if (precautions.size > MAX_PRECAUTIONS) add("at most $MAX_PRECAUTIONS precautions")
+        if ((changeNote?.length ?: 0) > MAX_CHANGE_NOTE) add("change note must be <= $MAX_CHANGE_NOTE characters")
     }
 
     /** Problems that block publishing: the draft rules plus a precaution and a demo video. */
@@ -80,5 +87,10 @@ data class Exercise(
         const val MAX_TITLE = 80
         const val MAX_INSTRUCTIONS = 12
         const val MAX_MISTAKES = 8
+        const val MAX_PRECAUTIONS = 10
+        const val MAX_PURPOSE = 500
+        const val MAX_GOAL = 60
+        const val MAX_STEP = 300
+        const val MAX_CHANGE_NOTE = 200
     }
 }

@@ -522,3 +522,114 @@ exports.deleteUserData = functionsV1
     }
     logger.info("Deleted user data", { uid, ...counts });
   });
+
+// ── Physiotherapist verification and content (spec US8; T055, T059, T151) ───
+// The dance functions above stay registered until Phase 13 (research R15).
+const { getAuth } = require("firebase-admin/auth");
+const { requireSignedIn, requireAdmin } = require("./roles");
+const therapist = require("./therapist");
+const content = require("./exercises");
+
+/** A therapist submits registration body, licence reference and an optional private document. */
+exports.submitTherapistVerification = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireSignedIn(request);
+  const out = await therapist.submitVerification(getFirestore(), uid, request.data, Date.now());
+  logger.info("Verification submitted", { uid });
+  return out;
+});
+
+/** An administrator verifies, rejects, suspends or restores a therapist (research R1). */
+exports.reviewTherapist = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const reviewerUid = requireAdmin(request);
+  const out = await therapist.reviewVerification(
+    { db: getFirestore(), auth: getAuth() }, reviewerUid, request.data, Date.now()
+  );
+  logger.info("Verification reviewed", { uid: request.data.uid, reviewerUid, status: out.status, contentChanged: out.contentChanged });
+  return { status: out.status };
+});
+
+/** Deletes the uploaded verification document once a decision is made (constitution II). */
+exports.purgeVerificationDocs = onDocumentUpdated(
+  { document: "therapistVerification/{uid}", region: "us-central1", retry: true },
+  async (event) => {
+    const before = event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    const purged = await therapist.purgeDecidedDocuments(getStorage().bucket(), event.data.after.ref, event.params.uid, before, after);
+    if (purged) logger.info("Verification document removed after decision", { uid: event.params.uid });
+  }
+);
+
+/** Deletes rejected verification records 30 days after the decision. */
+exports.purgeRejectedVerifications = onSchedule(
+  { schedule: "every 24 hours", region: "us-central1", timeoutSeconds: 300 },
+  async () => {
+    const out = await therapist.purgeRejected(getFirestore(), getStorage().bucket(), Date.now(), { logger });
+    logger.info("Rejected verification purge", out);
+    return out;
+  }
+);
+
+/**
+ * Keeps an exercise's server fields right: hidden and counter defaults, fixed author and
+ * creation time, a version that never goes down and goes up on a published edit, and
+ * hides public content of an author who is not verified. Cleans up after a delete.
+ * Writes only fields that change, so its own update does not loop.
+ */
+exports.exerciseDerivedFields = onDocumentWritten(
+  { document: "exercises/{exerciseId}", region: "us-central1" },
+  async (event) => {
+    const db = getFirestore();
+    const before = event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    if (!after) {
+      if (before) await content.cleanUpDeletedExercise(db, getStorage().bucket(), event.params.exerciseId, before);
+      return;
+    }
+    const author = before && before.authorUid ? before.authorUid : after.authorUid;
+    const updates = content.derivedFieldUpdates(before, after, await content.authorVerificationStatus(db, author));
+    if (Object.keys(updates).length) {
+      await event.data.after.ref.update(updates);
+      if (updates.hiddenReason) logger.warn("Exercise hidden", { exerciseId: event.params.exerciseId, reason: updates.hiddenReason });
+    }
+  }
+);
+
+/** Same as exerciseDerivedFields for programs, plus the schedule check rules cannot do. */
+exports.programDerivedFields = onDocumentWritten(
+  { document: "programs/{programId}", region: "us-central1" },
+  async (event) => {
+    const db = getFirestore();
+    const before = event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    if (!after) {
+      if (before) await content.cleanUpDeletedProgram(db, event.params.programId);
+      return;
+    }
+    const author = before && before.authorUid ? before.authorUid : after.authorUid;
+    const { updates, problems } = await content.programUpdates(db, before, after, await content.authorVerificationStatus(db, author));
+    if (Object.keys(updates).length) {
+      await event.data.after.ref.update(updates);
+      if (problems.length) logger.warn("Program hidden until fixed", { programId: event.params.programId, problems: problems.length });
+    }
+  }
+);
+
+exports.exerciseLikeCount = onDocumentWritten(
+  { document: "exercises/{exerciseId}/likes/{likerUid}", region: "us-central1" },
+  (event) => content.refreshLikeCount(getFirestore(), `exercises/${event.params.exerciseId}`, event)
+);
+
+exports.exerciseCommentCount = onDocumentWritten(
+  { document: "exercises/{exerciseId}/comments/{commentId}", region: "us-central1" },
+  (event) => content.refreshCommentCount(getFirestore(), `exercises/${event.params.exerciseId}`)
+);
+
+exports.programLikeCount = onDocumentWritten(
+  { document: "programs/{programId}/likes/{likerUid}", region: "us-central1" },
+  (event) => content.refreshLikeCount(getFirestore(), `programs/${event.params.programId}`, event)
+);
+
+exports.programCommentCount = onDocumentWritten(
+  { document: "programs/{programId}/comments/{commentId}", region: "us-central1" },
+  (event) => content.refreshCommentCount(getFirestore(), `programs/${event.params.programId}`)
+);
