@@ -99,7 +99,7 @@
 - [x] T032 [P] [US1] Unit tests for `RepCounter` against fixtures (within 10 percent, SC-002) in `TEST/exercise/RepCounterTest.kt`
 - [x] T033 [P] [US1] Unit tests for `FormRuleEvaluator` (cue within 2 seconds of deviation, severity handling, SC-003) in `TEST/exercise/FormRuleEvaluatorTest.kt`
 - [x] T034 [P] [US1] Unit tests for `RangeOfMotionTracker` and framing check in `TEST/exercise/RangeOfMotionTest.kt` (FR-020, FR-028)
-- [ ] T035 [P] [US1] Rules tests for session create (scores, reps, readable exercise, consent) in `rules-tests/exercise-sessions.test.js`; cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`
+- [x] T035 [P] [US1] Rules tests for session create (scores, reps, readable exercise, consent) in `rules-tests/exercise-sessions.test.js`; cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore` **Done 2026-12-09: `rules-tests/exercise-sessions.test.js` covers scores, reps, readable exercise (private, access record, draft, hidden, missing) and consent; rules suite 225 pass, 0 fail.**
 - [x] T036 [P] [US1] UI test for tracking-lost pause and resume in `ATEST/exercise/LiveSessionTest.kt`
 
 ### Implementation
@@ -223,18 +223,18 @@
 
 ### Tests
 
-- [ ] T091 [P] [US4] Unit tests for trend computation and the pain-upward rule (average rise of 2 or more over 3 sessions) in `TEST/progress/TrendsTest.kt` (FR-043)
-- [ ] T092 [P] [US4] Rules tests for pain logs (consent, owner only, delete) in `rules-tests/pain-logs.test.js`; cite `data-model.md` `Pain log.level`
-- [ ] T093 [P] [US4] UI test for logging pain in under 15 seconds and empty state in `ATEST/progress/PainLogTest.kt`
+- [x] T091 [P] [US4] Unit tests for trend computation and the pain-upward rule (average rise of 2 or more over 3 sessions) in `TEST/progress/TrendsTest.kt` (FR-043)
+- [x] T092 [P] [US4] Rules tests for pain logs (consent, owner only, delete) in `rules-tests/pain-logs.test.js`; cite `data-model.md` `Pain log.level`
+- [x] T093 [P] [US4] UI test for logging pain in under 15 seconds and empty state in `ATEST/progress/PainLogTest.kt` **Done 2026-12-09: `PainLogTest` 7 of 7 passed on the phone (SM-A576B).**
 
 ### Implementation
 
-- [ ] T094 [US4] Implement `PainLogRepository` with Room-first sync in `APP/progress/PainLogRepository.kt` (FR-040); cite `data-model.md` `Pain log.level`
-- [ ] T095 [US4] Add post-session pain prompt (skippable) and manual log entry in `APP/progress/PainLogSheet.kt` (FR-040); cite `data-model.md` `Pain log.note`
-- [ ] T096 [US4] Implement trend calculations in `APP/progress/Trends.kt` and charts moving the chart composables from `APP/analytics/` into `APP/progress/` in `APP/progress/ProgressScreen.kt` for week, month, all time (FR-041)
-- [ ] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
-- [ ] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a node:test test in `functions/test/deletionRecompute.test.js` (FR-042)
-- [ ] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
+- [x] T094 [US4] Implement `PainLogRepository` with Room-first sync in `APP/progress/PainLogRepository.kt` (FR-040); cite `data-model.md` `Pain log.level`
+- [x] T095 [US4] Add post-session pain prompt (skippable) and manual log entry in `APP/progress/PainLogSheet.kt` (FR-040); cite `data-model.md` `Pain log.note`
+- [x] T096 [US4] Implement trend calculations in `APP/progress/Trends.kt` and charts moving the chart composables from `APP/analytics/` into `APP/progress/` in `APP/progress/ProgressScreen.kt` for week, month, all time (FR-041)
+- [x] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
+- [x] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a node:test test in `functions/test/deletionRecompute.test.js` (FR-042) **Done 2026-12-09: owner delete rules (T092), delete from History (device), summary rebuild (`deletionRecompute.test.js`) and the consistency record rebuild on delete (`consistencyFromSession`, `consistency.test.js`, checked live) all verified.**
+- [x] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
 - [x] T099 [US4] Add pain logs rules to `firestore.rules` per matrix; cite `data-model.md` `Pain log.level` and `data-model.md` `Pain log.note`
 
 **Checkpoint**: US4 verified independently.
@@ -249,13 +249,13 @@
 
 ### Tests
 
-- [ ] T100 [P] [US5] node:test tests for `consistencyFromSession` (streak, rest days, clamps, 30 sessions per day, idempotent) in `functions/test/consistency.test.js` (FR-051)
+- [x] T100 [P] [US5] node:test tests for `consistencyFromSession` (streak, rest days, clamps, 30 sessions per day, idempotent) in `functions/test/consistency.test.js` (FR-051) **Done 2026-12-09: 17 tests in `functions/test/consistency.test.js` pass.**
 - [ ] T101 [P] [US5] Unit tests for reminder scheduling from enrollment schedule in `TEST/notification/ReminderScheduleTest.kt` (FR-050)
 
 ### Implementation
 
-- [ ] T102 [US5] Implement `consistencyFromSession` and `weeklyGoals` in `functions/consistency.js`, adapting `functions/rewards.js` and `functions/test/support`; cite `data-model.md` `Consistency record.streak` (FR-051, FR-052); callables set `enforceAppCheck: true`
-- [ ] T103 [US5] Add `users/{uid}/consistency/*` rules (Fn only) in `firestore.rules` with a case in `rules-tests/consistency.test.js`
+- [ ] T102 [US5] Implement `consistencyFromSession` and `weeklyGoals` in `functions/consistency.js`, adapting `functions/rewards.js` and `functions/test/support`; cite `data-model.md` `Consistency record.streak` (FR-051, FR-052); callables set `enforceAppCheck: true` **Part done 2026-12-09: `consistencyFromSession` built, deployed and checked live; `weeklyGoals` is still to do, so this stays open.**
+- [x] T103 [US5] Add `users/{uid}/consistency/*` rules (Fn only) in `firestore.rules` with a case in `rules-tests/consistency.test.js` **Done 2026-12-09: `rules-tests/consistency.test.js` 3 pass; rules deployed.**
 - [ ] T104 [US5] Tie `APP/notification/ReminderScheduler.kt` to active enrollment days with neutral notification text and no health detail on the lock screen (FR-050, FR-053)
 - [ ] T105 [US5] Build consistency streak card and milestone messages (no ranking) in `APP/progress/ConsistencyCard.kt` replacing `APP/weeklychallenge/WeeklyChallengeSummaryCard.kt` usage (FR-052)
 

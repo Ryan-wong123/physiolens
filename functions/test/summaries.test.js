@@ -90,6 +90,16 @@ test("form quality is the good-rep rate per day, rounded to 2 places, between 0 
   ]);
 });
 
+test("form quality leaves out timer and logged sessions, whose reps are typed in", async (t) => {
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("formQuality") }),
+    "users/p1/exerciseSessions/live": session(1, { repsGood: 8, repsTotal: 10 }),
+    "users/p1/exerciseSessions/timer": session(0, { repsGood: 0, repsTotal: 4, mode: "timer" }),
+    "users/p1/exerciseSessions/manual": session(0, { repsGood: 0, repsTotal: 4, mode: "manual" }),
+  });
+  assert.deepEqual(c.db.data("patientSummaries/t1_p1").formQuality, [{ date: "2026-12-07", goodRepRate: 0.8 }]);
+});
+
 test("the pain trend lists date and level only, oldest first, from the last 30 days", async (t) => {
   const c = await run(t, { ...rich(), "therapistLinks/t1_p1": link({ sharedCategories: share("painTrend") }), "users/p1/painLogs/old": pain(60, 9) });
   assert.deepEqual(c.db.data("patientSummaries/t1_p1").painTrend, [{ date: "2026-12-06", level: 6 }, { date: "2026-12-08", level: 4 }]);

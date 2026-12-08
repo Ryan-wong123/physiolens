@@ -18,7 +18,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.example.physiolens.progress.PainLogSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,8 +35,16 @@ import androidx.compose.ui.unit.dp
 
 /** The end-of-session summary (US1 scenario 5, FR-023, T048): reps, good-form reps, time, range of motion. */
 @Composable
-fun SessionSummaryScreen(saved: SavedSession, exerciseTitle: String, onDone: () -> Unit) {
+fun SessionSummaryScreen(
+    saved: SavedSession,
+    exerciseTitle: String,
+    onDone: () -> Unit,
+    /** Saves a pain entry for this session (FR-040). Null hides the prompt. */
+    onLogPain: ((level: Int, note: String?) -> Unit)? = null
+) {
     val summary = SummaryRows.from(saved)
+    var askingPain by rememberSaveable { mutableStateOf(false) }
+    var painLogged by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize().testTag("sessionSummary")) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -63,9 +77,34 @@ fun SessionSummaryScreen(saved: SavedSession, exerciseTitle: String, onDone: () 
                 Icon(if (saved.synced) Icons.Outlined.CloudDone else Icons.Outlined.PhoneAndroid, contentDescription = null)
                 Text(summary.savedNote, style = MaterialTheme.typography.bodyMedium)
             }
+            if (onLogPain != null) {
+                // A card, not a blocking dialog: ignoring it is the same as skipping it.
+                Card(modifier = Modifier.fillMaxWidth().testTag("summaryPainPrompt")) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (painLogged) {
+                            Text("Pain logged. You can see it under Progress.", modifier = Modifier.testTag("summaryPainLogged"))
+                        } else {
+                            Text("How does it feel now?", style = MaterialTheme.typography.titleMedium)
+                            Text("Logging your pain is optional.", style = MaterialTheme.typography.bodyMedium)
+                            OutlinedButton(
+                                onClick = { askingPain = true },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("summaryLogPain")
+                            ) { Text("Log pain") }
+                        }
+                    }
+                }
+            }
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("summaryDone")) {
                 Text("Done")
             }
         }
+    }
+
+    if (askingPain && onLogPain != null) {
+        PainLogSheet(
+            sessionNote = "For the session you just did.",
+            onSave = { level, note -> onLogPain(level, note); painLogged = true; askingPain = false },
+            onSkip = { askingPain = false }
+        )
     }
 }

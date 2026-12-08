@@ -31,6 +31,9 @@ class ExerciseSessionRepositoryTest {
         override suspend fun deleteForOwner(uid: String) {
             rows.value = rows.value.filterValues { it.ownerUid != uid }
         }
+        override suspend fun deleteById(uid: String, id: String) {
+            rows.value = rows.value.filterValues { !(it.ownerUid == uid && it.sessionId == id) }
+        }
     }
 
     /** Behaves like Firestore with the create-only rule: a second write to the same id is refused. */
@@ -51,6 +54,14 @@ class ExerciseSessionRepositoryTest {
         override suspend fun existsOnServer(uid: String, sessionId: String): Boolean {
             check(online) { "offline" }
             return docs.containsKey("$uid/$sessionId")
+        }
+        override suspend fun delete(uid: String, sessionId: String) {
+            check(online) { "offline" }
+            docs.remove("$uid/$sessionId")
+        }
+        override suspend fun fetchAll(uid: String, limit: Int): List<CloudDoc> {
+            check(online) { "offline" }
+            return docs.filterKeys { it.startsWith("$uid/") }.map { (k, v) -> CloudDoc(k.substringAfter("/"), v) }
         }
     }
 
@@ -171,5 +182,75 @@ class ExerciseSessionRepositoryTest {
         assertTrue(r.painEvents.all { it.level == 10 })
         assertEquals(null, r.enrollmentId)
         assertTrue(r.sessionId.isNotBlank())
+    }
+
+    @Test
+    fun `deleting a session removes the cloud copy and the phone copy`() = runTest {
+        val dao = FakeDao(); val remote = FakeRemote()
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("s1")); repo.syncPending("u1")
+        assertTrue(repo.delete("u1", "s1"))
+        assertTrue(remote.docs.isEmpty())
+        assertTrue(repo.sessions("u1").first().isEmpty())
+    }
+
+    @Test
+    fun `a synced session is kept when the cloud copy cannot be removed`() = runTest {
+        val dao = FakeDao(); val remote = FakeRemote()
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("s1")); repo.syncPending("u1")
+        remote.online = false
+        assertFalse(repo.delete("u1", "s1"))
+        assertEquals(1, repo.sessions("u1").first().size)
+    }
+
+    @Test
+    fun `a session that never uploaded can be deleted offline`() = runTest {
+        val dao = FakeDao(); val remote = FakeRemote().apply { online = false }
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("s1"))
+        assertTrue(repo.delete("u1", "s1"))
+        assertTrue(repo.sessions("u1").first().isEmpty())
+    }
+
+    @Test
+    fun `a reinstalled phone gets its sessions back from the cloud, already synced`() = runTest {
+        val remote = FakeRemote()
+        val first = ExerciseSessionRepository(FakeDao(), remote, Dispatchers.Unconfined)
+        first.saveLocally(record("a", startedAt = 5_000)); first.saveLocally(record("b", startedAt = 6_000))
+        first.syncPending("u1")
+
+        val fresh = ExerciseSessionRepository(FakeDao(), remote, Dispatchers.Unconfined)
+        assertEquals(2, fresh.restoreFromCloud("u1"))
+        val back = fresh.sessions("u1").first()
+        assertEquals(listOf("b", "a"), back.map { it.sessionId })
+        assertTrue(back.all { it.synced })
+        assertEquals(74.5, back.first().romDegrees!!, 0.0)
+        assertEquals(listOf(PainEvent(6, 3)), back.first().painEvents)
+        assertEquals(0, fresh.syncPending("u1")) // nothing to upload: restored rows are synced
+        assertEquals(2, remote.docs.size)
+    }
+
+    @Test
+    fun `restore never overwrites or duplicates what the phone already has, and offline it does nothing`() = runTest {
+        val remote = FakeRemote(); val dao = FakeDao()
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("a")); repo.syncPending("u1")
+        assertEquals(0, repo.restoreFromCloud("u1"))
+        assertEquals(1, repo.sessions("u1").first().size)
+        remote.online = false
+        assertEquals(0, ExerciseSessionRepository(FakeDao(), remote, Dispatchers.Unconfined).restoreFromCloud("u1"))
+    }
+
+    @Test
+    fun `a malformed cloud document is skipped and another person's sessions are not restored`() = runTest {
+        val remote = FakeRemote()
+        remote.docs["u1/bad"] = mapOf("exerciseId" to "", "startedAt" to 1L, "mode" to "live")
+        remote.docs["u1/worse"] = mapOf("exerciseId" to "e", "startedAt" to 1L, "mode" to "flying")
+        remote.docs["u2/theirs"] = ExerciseSessionMapper.toFirestore(ExerciseSessionMapper.toEntity(record("theirs", uid = "u2")))
+        remote.docs["u1/ok"] = ExerciseSessionMapper.toFirestore(ExerciseSessionMapper.toEntity(record("ok")))
+        val repo = ExerciseSessionRepository(FakeDao(), remote, Dispatchers.Unconfined)
+        assertEquals(1, repo.restoreFromCloud("u1"))
+        assertEquals(listOf("ok"), repo.sessions("u1").first().map { it.sessionId })
     }
 }

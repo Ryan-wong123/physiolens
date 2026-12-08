@@ -98,7 +98,8 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
   if (shared.formQuality === true) {
     const byDay = new Map();
     for (const s of recent) {
-      if (!(s.repsTotal > 0)) continue;
+      // Only camera sessions: in a timer or logged session the reps are typed in, nothing judged them.
+      if (s.mode !== "live" || !(s.repsTotal > 0)) continue;
       const row = byDay.get(s.date) || { good: 0, total: 0 };
       row.good += s.repsGood || 0;
       row.total += s.repsTotal;
@@ -148,4 +149,4 @@ async function rebuildForPatient(db, patientUid, now) {
   return results;
 }
 
-module.exports = { WINDOW_DAYS, MAX_RECENT, localDate, buildSummary, rebuildSummary, rebuildForPatient };
+module.exports = { WINDOW_DAYS, MAX_RECENT, localDate, dayNumber, dateOfDay, weekday, plannedOn, buildSummary, rebuildSummary, rebuildForPatient };

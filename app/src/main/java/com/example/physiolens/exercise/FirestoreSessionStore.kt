@@ -1,6 +1,7 @@
 package com.example.physiolens.exercise
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import dagger.Binds
 import dagger.Module
@@ -24,6 +25,16 @@ class FirestoreSessionStore @Inject constructor(
         // The timeout matters offline: Firestore would otherwise wait for the network indefinitely,
         // and the Room row stays unsynced for the next attempt.
         withTimeout(NETWORK_MS) { doc(uid, sessionId).set(data).await() }
+    }
+
+    override suspend fun delete(uid: String, sessionId: String) {
+        withTimeout(NETWORK_MS) { doc(uid, sessionId).delete().await() }
+    }
+
+    override suspend fun fetchAll(uid: String, limit: Int): List<CloudDoc> = withTimeout(NETWORK_MS) {
+        db.collection("users").document(uid).collection("exerciseSessions")
+            .orderBy("startedAt", Query.Direction.DESCENDING).limit(limit.toLong()).get(Source.SERVER).await()
+            .documents.map { CloudDoc(it.id, it.data ?: emptyMap()) }
     }
 
     override suspend fun existsOnServer(uid: String, sessionId: String): Boolean =

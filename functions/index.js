@@ -638,6 +638,7 @@ exports.programCommentCount = onDocumentWritten(
 const { requireTherapist } = require("./roles");
 const links = require("./links");
 const summaries = require("./summaries");
+const consistency = require("./consistency");
 const painAlerts = require("./painAlert");
 
 /** A verified therapist creates a 7-day invitation code. */
@@ -688,6 +689,16 @@ exports.accessOnAssignment = onDocumentWritten(
 );
 
 const createdOrDeleted = (event) => event.data.before.exists !== event.data.after.exists;
+
+/** A session was saved or deleted: recompute the streak and weekly counts (FR-051, FR-052). */
+exports.consistencyFromSession = onDocumentWritten(
+  { document: "users/{uid}/exerciseSessions/{sessionId}", region: "us-central1" },
+  async (event) => {
+    if (!createdOrDeleted(event)) return;
+    const out = await consistency.recompute(getFirestore(), event.params.uid, Date.now());
+    logger.info("Consistency recomputed", { patientUid: event.params.uid, out });
+  }
+);
 
 /** A session was saved or deleted: refresh what linked therapists may see. */
 exports.summaryFromSession = onDocumentWritten(

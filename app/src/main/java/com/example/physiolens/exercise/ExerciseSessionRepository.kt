@@ -4,12 +4,16 @@ import com.example.physiolens.core.database.di.IoDispatcher
 import com.example.physiolens.progress.ExerciseSessionDao
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** One document read back from the cloud: its id and its fields. */
+data class CloudDoc(val id: String, val data: Map<String, Any?>)
 
 /** The cloud side of session sync; Firestore in the app, a fake in tests. */
 interface RemoteSessionStore {
@@ -18,6 +22,12 @@ interface RemoteSessionStore {
 
     /** True when the server already has the document (checked on the server, not the cache). */
     suspend fun existsOnServer(uid: String, sessionId: String): Boolean
+
+    /** Deletes the document (the owner may delete sessions, FR-042). Throws when it could not reach the server. */
+    suspend fun delete(uid: String, sessionId: String)
+
+    /** Every session document of [uid] (newest first, at most [limit]). Throws when the server cannot be reached. */
+    suspend fun fetchAll(uid: String, limit: Int): List<CloudDoc> = emptyList()
 }
 
 /**
@@ -71,6 +81,43 @@ class ExerciseSessionRepository @Inject constructor(
                 }
             }
             confirmed
+        }
+    }
+
+    /**
+     * Deletes a session from the cloud and then the phone (FR-042). Returns false, and keeps the row,
+     * when the cloud copy could not be removed (offline). A session that never uploaded needs no
+     * cloud delete, so that case works offline; the cloud delete is still tried in case an upload
+     * went through just before the app was closed.
+     */
+    suspend fun delete(uid: String, sessionId: String): Boolean = withContext(io) {
+        syncLock.withLock {
+            val neverUploaded = dao.unsyncedFor(uid).any { it.sessionId == sessionId }
+            val removed = runCatching { remote.delete(uid, sessionId) }.isSuccess
+            if (!removed && !neverUploaded) return@withLock false
+            dao.deleteById(uid, sessionId)
+            true
+        }
+    }
+
+    /**
+     * Brings back sessions the cloud has but the phone does not, as after a reinstall or a new phone.
+     * They arrive already synced. Nothing is overwritten, and a document that does not look like a
+     * valid session is skipped. A session deleted on this phone is removed from the cloud first, so
+     * it cannot come back. Returns how many were restored; 0 when offline.
+     */
+    suspend fun restoreFromCloud(uid: String): Int = withContext(io) {
+        syncLock.withLock {
+            val docs = runCatching { remote.fetchAll(uid, 500) }.getOrNull() ?: return@withLock 0
+            val have = dao.forOwnerFlow(uid).first().map { it.sessionId }.toSet()
+            var restored = 0
+            for (doc in docs) {
+                if (doc.id in have) continue
+                val record = ExerciseSessionMapper.fromFirestore(uid, doc.id, doc.data) ?: continue
+                dao.insert(ExerciseSessionMapper.toEntity(record.copy(synced = true)))
+                restored++
+            }
+            restored
         }
     }
 }

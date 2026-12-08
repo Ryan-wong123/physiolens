@@ -23,6 +23,9 @@ interface ExerciseSessionDao {
 
     @Query("DELETE FROM exercise_sessions WHERE ownerUid = :uid")
     suspend fun deleteForOwner(uid: String)
+
+    @Query("DELETE FROM exercise_sessions WHERE ownerUid = :uid AND sessionId = :id")
+    suspend fun deleteById(uid: String, id: String)
 }
 
 @Dao
@@ -42,4 +45,7 @@ interface PainLogDao {
 
     @Query("DELETE FROM pain_logs WHERE ownerUid = :uid")
     suspend fun deleteForOwner(uid: String)
+
+    @Query("DELETE FROM pain_logs WHERE ownerUid = :uid AND painId = :id")
+    suspend fun deleteById(uid: String, id: String)
 }

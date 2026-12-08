@@ -70,7 +70,11 @@ class ExerciseListViewModel @Inject constructor(
     fun syncPending(uid: String) {
         if (syncedFor == uid) return
         syncedFor = uid
-        viewModelScope.launch { runCatching { repository.syncPending(uid) } }
+        viewModelScope.launch {
+            runCatching { repository.syncPending(uid) }
+            // After a reinstall the history is in the cloud only; today's plan follows what was done.
+            runCatching { repository.restoreFromCloud(uid) }
+        }
     }
 
     fun setAudio(on: Boolean) {

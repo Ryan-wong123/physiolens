@@ -58,6 +58,7 @@ fun ExercisesRoute(
     listVm: ExerciseListViewModel = hiltViewModel(),
     sessionVm: ExerciseSessionViewModel = hiltViewModel(),
     timerVm: TimerSessionViewModel = hiltViewModel(),
+    painVm: com.example.physiolens.progress.PainLogViewModel = hiltViewModel(),
     /**
      * Opens this exercise straight away, as when it is started from today's plan (US2). Leaving the
      * exercise then calls [onExit] instead of showing the list.
@@ -181,7 +182,12 @@ fun ExercisesRoute(
             if (current == null) {
                 LaunchedEffect(Unit) { backToList() }
             } else {
-                SessionSummaryScreen(saved = current, exerciseTitle = exercise?.title.orEmpty(), onDone = ::backToList)
+                SessionSummaryScreen(
+                    saved = current,
+                    exerciseTitle = exercise?.title.orEmpty(),
+                    onDone = ::backToList,
+                    onLogPain = { level, note -> painVm.log(uid, level, note, current.record.sessionId) }
+                )
             }
         }
     }

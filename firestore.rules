@@ -370,6 +370,13 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Consistency record (streak, week, milestones), rebuilt by the consistencyFromSession
+      // Cloud Function. The owner can read it; nobody can write it.
+      match /consistency/{docId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       // Weekly streak, kept by Cloud Functions from synced sessions.
       match /streaks/{docId} {
         allow read: if isOwner(uid);

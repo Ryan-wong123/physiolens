@@ -159,6 +159,36 @@ object ExerciseSessionMapper {
         })
     }
 
+    /**
+     * Reads a session back from a Firestore document (restore after a reinstall). Null when it is
+     * missing something the app relies on. Values are clamped the way [ExerciseSessionRecord.create] does.
+     */
+    fun fromFirestore(uid: String, id: String, data: Map<String, Any?>): ExerciseSessionRecord? {
+        if (id.isBlank() || id.length > ExerciseSessionRecord.MAX_ID_LENGTH) return null
+        fun num(key: String) = data[key] as? Number
+        val exerciseId = (data["exerciseId"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+        val startedAt = num("startedAt")?.toLong() ?: return null
+        val mode = SessionMode.fromWire(data["mode"] as? String) ?: return null
+        val total = (num("repsTotal")?.toInt() ?: 0).coerceIn(0, ExerciseSessionRecord.MAX_REPS)
+        val events = (data["painEvents"] as? List<*>).orEmpty().mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val atRep = (m["atRep"] as? Number)?.toInt() ?: return@mapNotNull null
+            val level = (m["level"] as? Number)?.toInt() ?: return@mapNotNull null
+            PainEvent(atRep, level.coerceIn(0, 10))
+        }.take(ExerciseSessionRecord.MAX_PAIN_EVENTS)
+        return ExerciseSessionRecord(
+            sessionId = id, ownerUid = uid, exerciseId = exerciseId,
+            exerciseVersion = num("exerciseVersion")?.toInt() ?: 1,
+            enrollmentId = (data["enrollmentId"] as? String)?.takeIf { it.isNotBlank() },
+            startedAt = startedAt, tzOffsetMinutes = num("tzOffsetMinutes")?.toInt() ?: 0,
+            durationMs = (num("durationMs")?.toLong() ?: 0L).coerceIn(0L, ExerciseSessionRecord.MAX_DURATION_MS),
+            mode = mode, repsTotal = total,
+            repsGood = (num("repsGood")?.toInt() ?: 0).coerceIn(0, total),
+            formScore = (num("formScore")?.toDouble() ?: 0.0).coerceIn(0.0, 1.0),
+            romDegrees = num("romDegrees")?.toDouble(), painEvents = events, synced = true
+        )
+    }
+
     fun painEventsToJson(events: List<PainEvent>): String =
         events.joinToString(separator = ",", prefix = "[", postfix = "]") {
             "{\"atRep\":${it.atRep},\"level\":${it.level}}"

@@ -455,3 +455,30 @@ The deployed Firebase project refused the public programs and exercises reads (`
 **Also closed 2026-12-09:** `LinkAssignTest` ran on the phone (SM-A576B), 4 of 4 passed. `firestore.rules` with the readable-exercise check was deployed to `chorevo-dea05`; as patient1 on the phone, a Timer session on "exercise1" from Today showed "Saved to your account", the `exerciseSessions` doc exists in Firestore (mode `timer`), and `summaryFromSession` updated the patient summary (`completedDays` 1). The seven functions that were missing (`purgeVerificationDocs` with `--force`, and the exercise and program derived-field, like-count and comment-count triggers) were deployed; none was exercised live.
 
 **Not done:** nothing committed. Test data left in the live project: accounts physio1, physio3, patient1, the invite, link, enrollment, exercise "exercise1", program "TEST Knee basics" and the App Check debug token "my phone".
+
+## Phase 8 (US4, pain and progress) - done except T152 consistency part, 2026-12-09
+
+Done and verified:
+
+| Task | Evidence |
+|---|---|
+| T091 | `app/src/test/.../progress/TrendsTest.kt`, 20 tests pass: the rule (rise of 2 or more across the latest 3 sessions that have a pain figure; fewer than 3, flat, falling, skipped sessions, order, only the latest run), per-day pain, form and adherence for week, month and all time, period edges, local-day near midnight, pain-log clamping and the Firestore field set. |
+| T092 | `rules-tests/pain-logs.test.js`, 11 tests; whole rules suite 236 pass, 0 fail, 0 todo. Covers consent, owner only, level 0 to 10 integer, note 500, required fields, no extra fields, future time, no edits, owner delete. |
+
+Checked on the phone (SM-A576B, patient1) 2026-12-09:
+
+- `PainLogTest` 7 of 7 passed. Skippable post-session prompt, pain log from Progress, trends for week/month/all, History list, delete of a pain log (cloud `painLogs` 0 afterwards) and delete of a session (cloud `exerciseSessions` 2 to 1) all worked.
+- Found and fixed on device: Form quality showed 0% for a timer session (typed-in reps), so `formSeries` now counts live camera sessions only (test added); pain chips had no outline on the dark dialog, so a border was added and confirmed visually.
+- T094 to T098 are ticked. T152 stays open: the consistency-record recompute needs `consistencyFromSession` (T102, Phase 9); summary recompute and delete rules are done.
+
+Unit suites for progress and exercise re-run after the fixes: pass. Earlier full runs: app 1145, functions 322, rules 236, all pass.
+
+Known gaps: `functions/summaries.js` still counts non-live sessions in formQuality (changing it needs a deploy, not authorised); no cloud-to-local download after a reinstall; the dance `analytics/` composables were not moved (left for cleanup). Nothing committed.
+
+### Phase 8 follow-ups closed, 2026-12-09
+
+- **T152 closed.** `functions/consistency.js` adds `consistencyFromSession` (part of T102): rebuilds `users/{uid}/consistency/current` (streak, bestStreak, weekPlanned, weekCompleted, milestones) from the person's sessions and enrollments on every session create or delete; rest days skip, a day counts once however many sessions it holds, bad clock data is ignored, unchanged records are not rewritten, a deleted account is left alone. `consistency.test.js` 17 pass; `deletionRecompute.test.js` still passes. T100 and T103 ticked (`rules-tests/consistency.test.js`, owner read, no client write). **T102 stays open: `weeklyGoals` is not built.**
+- **Form quality fix:** `functions/summaries.js` now counts only `mode: live` sessions in the therapist's form quality (test added). Functions suite 340 pass; rules suite 239 pass; app unit tests 1151 pass.
+- **Deployed to `chorevo-dea05` (authorised by "do it"):** `firestore.rules`, new `consistencyFromSession`, updated `summaryFromSession` and `summaryFromPainLog`. Live check as patient1: a session written with the Admin SDK produced `consistency/current` with streak 1, weekPlanned 5, weekCompleted 1.
+- **Restore after reinstall:** `restoreFromCloud` on `ExerciseSessionRepository` and `PainLogRepository` (called from Progress and the Exercises list) brings back sessions and pain logs the cloud has and the phone lacks, as synced rows; 5 new unit tests pass. On-device check: see the next entry.
+- **Restore checked on the phone (SM-A576B, patient1):** with the app's local database deleted, opening Progress brought the cloud session and pain log back (form quality 90%, pain 2.5, active 1 of 7 days). My test session and pain log were then deleted from the cloud with the Admin SDK, and the consistency record stayed at streak 1 (the earlier timer session is on the same day, so the figures are correct and the record was left unwritten); the temporary check script was removed.
