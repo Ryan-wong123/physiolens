@@ -41,7 +41,7 @@ State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side
 
 | Entity | Where | Key fields |
 |---|---|---|
-| Enrollment | F `users/{uid}/enrollments/{id}` | programId, programVersion, schedule snapshot, source (`self` or `therapist`), assignedBy (therapist uid), adjustments, therapistNote, startDate, status (`active`, `paused`, `completed`, `ended`) |
+| Enrollment | F `users/{uid}/enrollments/{id}` | programId, programVersion, programTitle (1-80), durationWeeks (1-26), schedule snapshot `weeks` (as `Program.weeks`, at most `durationWeeks`), exerciseTitles (map id to title, <= 200 entries, so today's plan reads offline), source (`self` or `therapist`), assignedBy (therapist uid), adjustments, therapistNote, startDate (local calendar date `yyyy-MM-dd`), status (`active`, `paused`, `completed`, `ended`), createdAt, updatedAt |
 | Exercise session | F `users/{uid}/exerciseSessions/{sessionId}`; R `ExerciseSessionEntity` | exerciseId, exerciseVersion, enrollmentId, startedAt, tzOffsetMinutes, durationMs, mode (`live`, `timer`, `manual`), repsTotal, repsGood, formScore 0-1, romDegrees (nullable), painEvents[] {atRep, level}, syncState (R only) |
 | Pain log | F `users/{uid}/painLogs/{id}`; R `PainLogEntity` | level 0-10, note (<=500, optional), sessionId (optional), createdAt, syncState (R only) |
 | Consistency record | F `users/{uid}/consistency/current` | streak, bestStreak, weekPlanned, weekCompleted, milestones[]; Fn only |
@@ -71,3 +71,4 @@ Sessions are immutable once uploaded; the owner may delete them. A session may o
 - Therapist *..* Patient through Link; Link 1..1 Patient Summary.
 - Patient 1..* Enrollment, Enrollment 1..* Session; Session 0..* Pain events; Pain log 0..1 Session.
 - Enrollment (source `therapist`) creates Program and Exercise access records for private content.
+- A person has at most one open (`active` or `paused`) enrollment. Starting another program, restarting, or moving to a newer program version creates a new enrollment and ends the old one (history stays). Today's plan follows what was done, not the calendar: the next unfinished training day of the snapshot, with rest weekdays (0 = Monday) taken from the current week (`ScheduleResolver`).

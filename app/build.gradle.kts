@@ -44,6 +44,12 @@ android {
             "boolean", "USE_FIREBASE_EMULATORS",
             (project.findProperty("physiolens.useEmulators")?.toString() == "true").toString()
         )
+        // Host the emulators are reached at: 10.0.2.2 for the Android emulator; "localhost" with
+        // `adb reverse` ports for a physical phone (-Pphysiolens.emulatorHost=localhost).
+        buildConfigField(
+            "String", "EMULATOR_HOST",
+            "\"" + (project.findProperty("physiolens.emulatorHost")?.toString() ?: "10.0.2.2") + "\""
+        )
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
         }

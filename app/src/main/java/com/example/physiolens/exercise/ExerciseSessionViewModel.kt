@@ -77,6 +77,9 @@ class ExerciseSessionViewModel @Inject constructor(
     @Volatile private var detector: ExercisePoseDetector? = null
     private var audio: AudioCues? = null
     private var uid: String? = null
+
+    /** The program enrollment this session counts towards, set by [bind] (null for a single exercise). */
+    private var enrollmentId: String? = null
     private var reference: ExerciseReference? = null
     private var wallStartMs = 0L
     private var controllerJob: Job? = null
@@ -99,10 +102,11 @@ class ExerciseSessionViewModel @Inject constructor(
      * with a newer version: a session keeps the version (and reference file) it started with
      * (FR-095, research R5). The saved record names that version.
      */
-    fun bind(ownerUid: String, exercise: Exercise) {
+    fun bind(ownerUid: String, exercise: Exercise, enrollmentId: String? = null) {
         if (keepsCurrentSession(_state.value.exercise, uid, exercise, ownerUid)) return
         release()
         uid = ownerUid
+        this.enrollmentId = enrollmentId
         _state.value = ExerciseSessionScreenState(exercise = exercise, audioOn = _state.value.audioOn)
         viewModelScope.launch {
             val parsed = catalog.reference(exercise)
@@ -240,7 +244,8 @@ class ExerciseSessionViewModel @Inject constructor(
             repsGood = s.repsGood,
             formScore = s.formScore,
             romDegrees = s.romDegrees,
-            painEvents = result.painEvents
+            painEvents = result.painEvents,
+            enrollmentId = enrollmentId
         )
         _state.update { it.copy(saved = SavedSession(record, synced = false, endedByPain = result.endedByPain)) }
         // The camera and the model are no longer needed.

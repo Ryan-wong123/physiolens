@@ -43,11 +43,14 @@ class FakeContentStore : ContentStore {
         .filterValues { it["authorUid"] == authorUid }
         .map { (k, v) -> k.substringAfter('/') to v.toMap() }
 
-    override suspend fun publicPublished(collection: String, limit: Long) = docs
-        .filterKeys { it.startsWith("$collection/") }
-        .filterValues { it["visibility"] == "public" && it["status"] == "published" && it["hidden"] == false }
-        .map { (k, v) -> k.substringAfter('/') to v.toMap() }
-        .take(limit.toInt())
+    override suspend fun publicPublished(collection: String, limit: Long): List<Pair<String, Map<String, Any?>>> {
+        maybeFail()
+        return docs
+            .filterKeys { it.startsWith("$collection/") }
+            .filterValues { it["visibility"] == "public" && it["status"] == "published" && it["hidden"] == false }
+            .map { (k, v) -> k.substringAfter('/') to v.toMap() }
+            .take(limit.toInt())
+    }
 }
 
 class FakeMediaUploader : MediaUploader {

@@ -40,7 +40,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.physiolens.core.viewmodel.AppViewModel
 import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
+import com.example.physiolens.core.LocalFloatingBarInset
 import com.example.physiolens.exercise.ExercisesRoute
+import com.example.physiolens.program.ProgramHomeRoute
 import com.example.physiolens.therapist.TherapistContentRoute
 import com.example.physiolens.core.routes.AuthRoute
 import com.example.physiolens.core.routes.CommunityRoute
@@ -284,14 +286,21 @@ private fun AppRouteContent(
                 }
 
                 Screen.HOME -> {
-                    HomeRoute(
-                        uid = uid,
-                        username = profile.displayName ?: "User",
-                        onPickDance = onPickDance,
-                        onBack = {},
-                        vm = danceLibraryViewModel,
-                        sharedDance = sharedDance
-                    )
+                    if (sharedDance != null) {
+                        // A dance link opened from outside (kept until the dance code is removed, Phase 13).
+                        HomeRoute(
+                            uid = uid,
+                            username = profile.displayName ?: "User",
+                            onPickDance = onPickDance,
+                            onBack = {},
+                            vm = danceLibraryViewModel,
+                            sharedDance = sharedDance
+                        )
+                    } else {
+                        // Phase 6 (US2): choose a program, then today's plan (FR-031, FR-032).
+                        // Home is drawn full-bleed, so keep clear of the floating navigation bar.
+                        ProgramHomeRoute(uid = uid, modifier = Modifier.padding(bottom = LocalFloatingBarInset.current))
+                    }
                 }
 
                 Screen.DANCE_PRACTICE -> {

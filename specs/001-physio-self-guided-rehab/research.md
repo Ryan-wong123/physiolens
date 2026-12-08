@@ -30,6 +30,7 @@ Resolves every open technical question for `spec.md`. Each entry: Decision, Rati
 
 - **Decision**: Enrollments store a snapshot of the program schedule and the exercise versions it references. A therapist's change creates a new program `version`; patients are told and the assignment moves to the new version at the next day boundary. A session already started keeps the exercise version it began with.
 - **Rationale**: Prevents silent changes mid-session (spec FR-095) and keeps history reproducible.
+- **As built (Phase 6, self-started programs)**: the app finds a newer published version whose targets differ, shows what changed (`ChangeNoticeDialog`) and moves only when the person accepts, never mid-session; "Later" keeps the current plan and the banner. Moving creates a new enrollment from the new version with the *original* start date and ends the old one, so the person keeps their place and the rules need no schedule edits (self enrollments allow status-only updates). Therapist assignments (Phase 7) are moved by a function at the day boundary as decided above.
 - **Alternatives**: Live references to the latest exercise (simpler, but changes the plan unexpectedly).
 
 ## R6. Live rep counting and form feedback

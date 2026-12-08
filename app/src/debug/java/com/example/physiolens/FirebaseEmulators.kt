@@ -19,7 +19,7 @@ import com.google.firebase.storage.FirebaseStorage
  * as seen from the Android emulator. Off by default, so ordinary debug builds use the project.
  */
 object FirebaseEmulators {
-    private const val HOST = "10.0.2.2"
+    private val HOST: String get() = BuildConfig.EMULATOR_HOST
 
     val active: Boolean get() = BuildConfig.USE_FIREBASE_EMULATORS
 

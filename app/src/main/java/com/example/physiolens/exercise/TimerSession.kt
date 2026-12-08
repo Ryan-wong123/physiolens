@@ -48,7 +48,7 @@ class TimerSession {
     }
 
     /** The record of a finished timer session. Every rep counts as "good form": nobody checked it. */
-    fun toRecord(ownerUid: String, exercise: Exercise, wallStartMs: Long, tMs: Long): ExerciseSessionRecord {
+    fun toRecord(ownerUid: String, exercise: Exercise, wallStartMs: Long, tMs: Long, enrollmentId: String? = null): ExerciseSessionRecord {
         pause(tMs)
         return ExerciseSessionRecord.create(
             ownerUid = ownerUid,
@@ -61,7 +61,8 @@ class TimerSession {
             repsGood = 0,
             formScore = 0.0,
             romDegrees = null,
-            painEvents = pain
+            painEvents = pain,
+            enrollmentId = enrollmentId
         )
     }
 
@@ -76,7 +77,8 @@ class TimerSession {
             reps: Int,
             minutes: Int,
             doneAtMs: Long,
-            painLevel: Int? = null
+            painLevel: Int? = null,
+            enrollmentId: String? = null
         ): ExerciseSessionRecord {
             val durationMs = minutes.coerceIn(0, 360) * 60_000L
             return ExerciseSessionRecord.create(
@@ -90,7 +92,8 @@ class TimerSession {
                 repsGood = 0,
                 formScore = 0.0,
                 romDegrees = null,
-                painEvents = painLevel?.let { listOf(PainEvent(atRep = reps, level = it)) }.orEmpty()
+                painEvents = painLevel?.let { listOf(PainEvent(atRep = reps, level = it)) }.orEmpty(),
+                enrollmentId = enrollmentId
             )
         }
 

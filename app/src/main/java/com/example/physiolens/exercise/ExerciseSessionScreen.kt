@@ -71,13 +71,15 @@ fun ExerciseSessionScreen(
     exercise: Exercise,
     onUseTimer: () -> Unit,
     onSaved: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** The program enrollment this session belongs to, when it was started from today's plan. */
+    enrollmentId: String? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by vm.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uid, exercise.id) { vm.bind(uid, exercise) }
+    LaunchedEffect(uid, exercise.id) { vm.bind(uid, exercise, enrollmentId) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.onCameraPermissionResult(granted)

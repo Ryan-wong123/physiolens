@@ -67,7 +67,9 @@ fun TimerSessionScreen(
     /** Why the timer is shown instead of the camera, if it is not a timer-only exercise. */
     reason: String?,
     onSaved: (SavedSession) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** The program enrollment this session belongs to, when it was started from today's plan. */
+    enrollmentId: String? = null
 ) {
     val saved by vm.saved.collectAsStateWithLifecycle()
     LaunchedEffect(saved) { saved?.let(onSaved) }
@@ -151,7 +153,7 @@ fun TimerSessionScreen(
                     Button(
                         onClick = {
                             running = false
-                            vm.save(session.toRecord(uid, exercise, wallStart, SystemClock.elapsedRealtime()))
+                            vm.save(session.toRecord(uid, exercise, wallStart, SystemClock.elapsedRealtime(), enrollmentId))
                         },
                         enabled = session.started,
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("timerFinish")
@@ -166,7 +168,7 @@ fun TimerSessionScreen(
                 )
             } else {
                 ManualLogForm(onSave = { r, minutes, pain ->
-                    vm.save(TimerSession.manualRecord(uid, exercise, r, minutes, System.currentTimeMillis(), pain))
+                    vm.save(TimerSession.manualRecord(uid, exercise, r, minutes, System.currentTimeMillis(), pain, enrollmentId))
                 })
             }
             TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
@@ -178,7 +180,7 @@ fun TimerSessionScreen(
         painFlow.clear()
         when (finished.outcome) {
             PainOutcome.STOP -> vm.save(
-                session.toRecord(uid, exercise, wallStart, SystemClock.elapsedRealtime()),
+                session.toRecord(uid, exercise, wallStart, SystemClock.elapsedRealtime(), enrollmentId),
                 endedByPain = true
             )
             PainOutcome.CONTINUE -> { session.start(SystemClock.elapsedRealtime()); running = true }

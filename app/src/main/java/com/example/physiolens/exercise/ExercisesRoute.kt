@@ -57,14 +57,22 @@ fun ExercisesRoute(
     uid: String,
     listVm: ExerciseListViewModel = hiltViewModel(),
     sessionVm: ExerciseSessionViewModel = hiltViewModel(),
-    timerVm: TimerSessionViewModel = hiltViewModel()
+    timerVm: TimerSessionViewModel = hiltViewModel(),
+    /**
+     * Opens this exercise straight away, as when it is started from today's plan (US2). Leaving the
+     * exercise then calls [onExit] instead of showing the list.
+     */
+    startExerciseId: String? = null,
+    /** The program enrollment the sessions count towards. */
+    enrollmentId: String? = null,
+    onExit: ((unavailable: Boolean) -> Unit)? = null
 ) {
     val list by listVm.state.collectAsStateWithLifecycle()
     val audioOn by listVm.audioOn.collectAsStateWithLifecycle(initialValue = true)
     LaunchedEffect(uid) { listVm.syncPending(uid) }
 
-    var pane by rememberSaveable { mutableStateOf(ExercisePane.LIST) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pane by rememberSaveable { mutableStateOf(if (startExerciseId != null) ExercisePane.DETAIL else ExercisePane.LIST) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(startExerciseId) }
     var timerReason by rememberSaveable { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf<SavedSession?>(null) }
     val changeNotice by listVm.changeNotice.collectAsStateWithLifecycle()
@@ -74,13 +82,23 @@ fun ExercisesRoute(
     val listed = list.exercises.firstOrNull { it.id == selectedId }
     val exercise = if (pane == ExercisePane.LIVE || pane == ExercisePane.TIMER || pane == ExercisePane.SUMMARY) pinned ?: listed else listed
 
-    fun backToList() {
+    fun leave(unavailable: Boolean) {
         sessionVm.close()
         timerVm.reset()
         saved = null
         timerReason = null
         pinned = null
         pane = ExercisePane.LIST
+        onExit?.invoke(unavailable)
+    }
+
+    fun backToList() = leave(unavailable = false)
+
+    // Started from the plan: the exercise is opened without a tap, so look up its change notice here.
+    LaunchedEffect(startExerciseId, list.loading) {
+        if (startExerciseId != null && !list.loading) {
+            list.exercises.firstOrNull { it.id == startExerciseId }?.let { listVm.opened(uid, it) }
+        }
     }
 
     fun start(ex: Exercise, next: ExercisePane) {
@@ -100,7 +118,8 @@ fun ExercisesRoute(
     BackHandler(enabled = pane == ExercisePane.DETAIL || pane == ExercisePane.SUMMARY) { backToList() }
 
     if (pane != ExercisePane.LIST && exercise == null && !list.loading) {
-        LaunchedEffect(Unit) { backToList() }
+        // The exercise is not in the list (hidden, withdrawn or the library could not be read).
+        LaunchedEffect(Unit) { leave(unavailable = true) }
         return
     }
 
@@ -137,7 +156,8 @@ fun ExercisesRoute(
                     saved = sessionVm.state.value.saved
                     pane = ExercisePane.SUMMARY
                 },
-                onClose = ::backToList
+                onClose = ::backToList,
+                enrollmentId = enrollmentId
             )
         }
 
@@ -148,7 +168,8 @@ fun ExercisesRoute(
                 exercise = ex,
                 reason = timerReason,
                 onSaved = { s -> saved = s; pane = ExercisePane.SUMMARY },
-                onClose = ::backToList
+                onClose = ::backToList,
+                enrollmentId = enrollmentId
             )
         }
 

@@ -167,19 +167,19 @@
 
 ### Tests
 
-- [ ] T067 [P] [US2] Unit tests for schedule resolution (today's plan, rest days, week progression, missed days resume) in `TEST/program/ScheduleResolverTest.kt` (FR-032, FR-033, FR-035)
-- [ ] T068 [P] [US2] Rules tests for enrollments (self enrollment, status-only updates, program readable) in `rules-tests/enrollments.test.js`
-- [ ] T069 [P] [US2] UI test for first-time choose-program then today's plan in `ATEST/program/TodayPlanTest.kt`
+- [x] T067 [P] [US2] Unit tests for schedule resolution (today's plan, rest days, week progression, missed days resume) in `TEST/program/ScheduleResolverTest.kt` (FR-032, FR-033, FR-035)
+- [x] T068 [P] [US2] Rules tests for enrollments (self enrollment, status-only updates, program readable) in `rules-tests/enrollments.test.js`
+- [x] T069 [P] [US2] UI test for first-time choose-program then today's plan in `ATEST/program/TodayPlanTest.kt`
 
 ### Implementation
 
-- [ ] T070 [US2] Implement program browse and detail screens with audience description in `APP/program/ProgramBrowseScreen.kt` and `ProgramDetailScreen.kt` (FR-031)
-- [ ] T071 [US2] Implement enrollment with schedule and exercise-version snapshot in `APP/program/EnrollmentRepository.kt`; cite `data-model.md` `Enrollment.status` (FR-031, R5); cite `data-model.md` `Enrollment.source`
-- [ ] T072 [US2] Implement `ScheduleResolver` in `APP/program/ScheduleResolver.kt` (local date, time zone changes, rest days, no-penalty resume)
-- [ ] T073 [US2] Build Home "today's plan" with set and rep targets and completion state in `APP/program/TodayPlanScreen.kt` (FR-032, SC-006)
-- [ ] T074 [US2] Add pause, restart, switch program and day-complete handling in `APP/program/EnrollmentViewModel.kt` (FR-031, FR-035)
-- [ ] T075 [US2] Show "what changed" before a session when targets change in `APP/program/ChangeNoticeDialog.kt` (FR-034)
-- [ ] T076 [US2] Add enrollments rules in `firestore.rules` per matrix
+- [x] T070 [US2] Implement program browse and detail screens with audience description in `APP/program/ProgramBrowseScreen.kt` and `ProgramDetailScreen.kt` (FR-031)
+- [x] T071 [US2] Implement enrollment with schedule and exercise-version snapshot in `APP/program/EnrollmentRepository.kt`; cite `data-model.md` `Enrollment.status` (FR-031, R5); cite `data-model.md` `Enrollment.source`
+- [x] T072 [US2] Implement `ScheduleResolver` in `APP/program/ScheduleResolver.kt` (local date, time zone changes, rest days, no-penalty resume)
+- [x] T073 [US2] Build Home "today's plan" with set and rep targets and completion state in `APP/program/TodayPlanScreen.kt` (FR-032, SC-006)
+- [x] T074 [US2] Add pause, restart, switch program and day-complete handling in `APP/program/EnrollmentViewModel.kt` (FR-031, FR-035)
+- [x] T075 [US2] Show "what changed" before a session when targets change in `APP/program/ChangeNoticeDialog.kt` (FR-034)
+- [x] T076 [US2] Add enrollments rules in `firestore.rules` per matrix
 
 **Checkpoint**: US2 verified independently.
 

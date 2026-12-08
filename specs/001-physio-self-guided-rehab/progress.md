@@ -357,3 +357,45 @@ Same setup as the first run (Firebase emulators with `firebase.emulators.json`, 
 **Checkpoint "US8 verified independently": met** for what US8 delivers, as in the first run, now with the hip as the counted joint and the preview matching the human count (12 of 12). Starting a program from the app needs the US2 screens (T070-T073).
 
 **Checks after the run:** Android unit suite 1007 tests, 0 failures (994 + 10 T154/T155 + 3 regressions); `TherapistContentUiTest` 10 of 10 on the AVD (before the session-key fix, which it does not cover; checked on the device by hand); rules 181 tests, 180 pass, 0 fail, 1 todo (T035 case); functions 254 pass; `compileReleaseKotlin` clean. No Gradle build ran while the AVD was up. Nothing committed, pushed or deployed.
+
+## 2026-12-08 - Phase 6 (US2): choose a program and follow today's plan
+
+**Built:** program browse and detail, enrollment (snapshot of the program, restart and "move to new version" each create a new enrollment and end the old one), completion-driven `ScheduleResolver` (next unfinished training day; rest weekdays; no penalty after a break), Home "today's plan", pause / resume / stop / restart / choose another, "what changed" dialog, `enrollments` rules. Starting an exercise from the plan opens the same guided flow and saves with the enrollment id. Docs updated: `data-model.md` (Enrollment), `contracts/firestore-access-matrix.md`, `research.md` R5 ("As built").
+
+**Ticked:** T067, T068, T069, T071, T072, T074, T076.
+**Ticked after on-screen check (same day):** T070, T073, T075 (see below).
+
+**Evidence**
+| Check | Result |
+|---|---|
+| Android unit suite (`:app:testDebugUnitTest`) | 1086 tests, 0 failures (new in `program/`: ScheduleResolver 23, ProgramChange 9, EnrollmentRepository 24, EnrollmentViewModel 23) |
+| Rules suite (emulators, JDK 21) | 196 tests: 195 pass, 0 fail, 1 todo (T035, Phase 4); `enrollments.test.js` 15 of 15 |
+| Rules mutation check | removing `startableProgram` and the status-only `affectedKeys` restriction made 3 enrollment tests fail; rules restored from backup (diff = the 49-line enrollments block) |
+| `TodayPlanTest` on a physical phone (R5GL43QPYMB) | 11 of 11 after fixing two test assertions that needed `substring = true` (test bug, not app) |
+| `compileDebugKotlin`, `compileDebugAndroidTestKotlin` | clean |
+
+Earlier full-suite attempts failed for environment reasons (Kotlin incremental cache corruption; emulator ports in use), not test failures; re-run after clearing the cache passed.
+
+**Known limitations**
+- Plan progress is derived from sessions saved on this phone (Room). There is no restore from the cloud, so a new device or reinstall restarts at day 1. Candidate follow-up task (next unused ID is T156).
+- FR-035 "repeat": provided as per-exercise "Do it again" plus "Start this program again", not "repeat a day".
+- Moving to a new program version happens when the person accepts, not at a day boundary.
+- Starting an exercise offline still needs the catalog (Phase 4 limitation).
+- `FirestoreEnrollmentStore` has not been exercised against the emulator or a device with real writes.
+- Not run: release compile; nothing committed or deployed.
+
+### On-screen check of T070, T073, T075 (physical phone R5GL43QPYMB, 1080x2340, dark theme)
+
+The deployed Firebase project refused the public programs and exercises reads (`PERMISSION_DENIED` in logcat: the rules deployed there do not match this repo's), so the screens showed their error state against the live backend. Nothing was deployed. The check was done against the local Firebase emulators instead: debug build with `-Pphysiolens.useEmulators=true -Pphysiolens.emulatorHost=localhost` (new debug-only Gradle property, default `10.0.2.2`), `adb reverse` for ports 9099, 8080, 9199, 5001, one published program and two exercises seeded with the admin SDK. The normal build (emulators off) was reinstalled afterwards.
+
+| Task | What was seen |
+|---|---|
+| T070 | Browse card: title, audience, "Knee · 2 weeks · 2 exercises", "By physio_amy, physiotherapist". Detail: who it is for, how it progresses, every week and day with targets ("Heel slide: 2 x 8, hold 5 s"), rest day, not-medical-advice line, large Start button and Back, all reachable above the floating nav bar after scrolling. Error state ("Programs could not be loaded", Try again) also seen. |
+| T073 | "Today", program title, "Week 1 of 2 · Day 1", pain safety line, one card per exercise with the target in words, "Not started: 30 reps to do", Start; options below (Pause, Start again, Choose a different program). |
+| T075 | After publishing version 2 (author note + lower week 1 reps) the dialog appeared on opening the app: author's note, "Week 1, day 1: Sit to stand 3 x 10 -> 2 x 8" per changed day, "You keep your place", Later and Use the new plan. The plan stayed unchanged behind it with an update banner. Use the new plan switched the plan to 2 x 8 / 16 reps. |
+
+**Observations (not Phase 6 defects):**
+- The progress bar track on the plan cards is a dim maroon on the dark background (low contrast); the "Not started / Done" text carries the state. Worth a theme check in the Phase 11 accessibility pass.
+- The existing "Choose a username" prompt opens over Home for a new account. Not tested further.
+- Not checked on screen: a finished day, rest day, paused and welcome-back states (covered by `TodayPlanTest`, 11 of 11 on this phone).
+- Left running by me: the Firebase emulator processes (stopping them was not permitted from here).

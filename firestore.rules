@@ -282,6 +282,55 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      // Program enrollments (spec FR-031; access matrix; T076). A person starts a public program
+      // themselves (`source == "self"`) and afterwards may only change its status; the schedule is
+      // a snapshot (research R5), so item values are the owner's own plan and are not re-checked
+      // here (they are bounded when the therapist publishes: programDerivedFields). Therapist
+      // assignments are written by Cloud Functions (US9) and cannot be changed from the app.
+      // Created or changed offline, so times are only checked not to be in the future.
+      match /enrollments/{enrollmentId} {
+        function startableProgram(programId) {
+          return exists(/databases/$(database)/documents/programs/$(programId))
+            && ((get(/databases/$(database)/documents/programs/$(programId)).data.visibility == 'public'
+                && get(/databases/$(database)/documents/programs/$(programId)).data.status == 'published'
+                && get(/databases/$(database)/documents/programs/$(programId)).data.hidden == false)
+              || hasAccessRecord('programAccess', programId));
+        }
+        function notInFuture(t) {
+          return t is int && t > 0 && t < request.time.toMillis() + hourMs();
+        }
+        function validSelfEnrollment(d) {
+          return d.keys().hasOnly(['programId', 'programVersion', 'programTitle', 'source', 'durationWeeks',
+              'weeks', 'exerciseTitles', 'startDate', 'status', 'createdAt', 'updatedAt'])
+            && d.keys().hasAll(['programId', 'programVersion', 'programTitle', 'source', 'durationWeeks',
+              'weeks', 'startDate', 'status', 'createdAt', 'updatedAt'])
+            && d.programId is string && d.programId.matches('[A-Za-z0-9_-]{1,128}')
+            && d.programVersion is int && d.programVersion >= 1
+            && d.programTitle is string && d.programTitle.size() >= 1 && d.programTitle.size() <= 80
+            && d.source == 'self'
+            && d.durationWeeks is int && d.durationWeeks >= 1 && d.durationWeeks <= 26
+            && d.weeks is list && d.weeks.size() >= 1 && d.weeks.size() <= d.durationWeeks
+            && (!('exerciseTitles' in d) || (d.exerciseTitles is map && d.exerciseTitles.size() <= 200))
+            && d.startDate is string && d.startDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+            && d.status == 'active'
+            && notInFuture(d.createdAt) && notInFuture(d.updatedAt);
+        }
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && validSelfEnrollment(request.resource.data)
+          && startableProgram(request.resource.data.programId);
+        // Only an open (active or paused) self enrollment, and only its status (and when).
+        allow update: if isOwner(uid)
+          && resource.data.source == 'self'
+          && resource.data.status in ['active', 'paused']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['active', 'paused', 'completed', 'ended']
+          && request.resource.data.status != resource.data.status
+          && notInFuture(request.resource.data.updatedAt);
+        // Finished runs stay as history; account deletion removes them (functions).
+        allow delete: if false;
+      }
+
       // Rewards are computed by Cloud Functions from synced practice
       // sessions (functions/rewards.js); the app can only read them.
       match /points/{docId} {

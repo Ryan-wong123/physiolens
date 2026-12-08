@@ -83,6 +83,46 @@ object ExerciseMapper {
 
 object ProgramMapper {
 
+    /** The schedule as Firestore maps; shared with enrollments, which snapshot it (research R5). */
+    fun weeksToMaps(weeks: List<ProgramWeek>): List<Map<String, Any?>> = weeks.map { w ->
+        mapOf(
+            "days" to w.days.map { d ->
+                mapOf("items" to d.items.map { i ->
+                    mapOf(
+                        "exerciseId" to i.exerciseId,
+                        "exerciseVersion" to i.exerciseVersion.toLong(),
+                        "sets" to i.sets.toLong(),
+                        "reps" to i.reps.toLong(),
+                        "holdSeconds" to i.holdSeconds.toLong(),
+                        "restSeconds" to i.restSeconds.toLong()
+                    )
+                })
+            },
+            "restDays" to w.restDays.map { it.toLong() }
+        )
+    }
+
+    fun weeksFromMaps(raw: Any?): List<ProgramWeek> = (raw as? List<*>).orEmpty().mapNotNull { rawWeek ->
+        val w = rawWeek as? Map<*, *> ?: return@mapNotNull null
+        ProgramWeek(
+            days = (w["days"] as? List<*>).orEmpty().mapNotNull { rawDay ->
+                val d = rawDay as? Map<*, *> ?: return@mapNotNull null
+                ProgramDay(items = (d["items"] as? List<*>).orEmpty().mapNotNull { rawItem ->
+                    val i = rawItem as? Map<*, *> ?: return@mapNotNull null
+                    ProgramItem(
+                        exerciseId = i["exerciseId"] as? String ?: return@mapNotNull null,
+                        exerciseVersion = (i["exerciseVersion"] as? Number)?.toInt() ?: 1,
+                        sets = (i["sets"] as? Number)?.toInt() ?: 1,
+                        reps = (i["reps"] as? Number)?.toInt() ?: 1,
+                        holdSeconds = (i["holdSeconds"] as? Number)?.toInt() ?: 0,
+                        restSeconds = (i["restSeconds"] as? Number)?.toInt() ?: 0
+                    )
+                })
+            },
+            restDays = (w["restDays"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }
+        )
+    }
+
     fun toMap(p: Program, forCreate: Boolean): Map<String, Any?> = buildMap {
         put("authorUid", p.authorUid)
         put("authorUsername", p.authorUsername)
@@ -90,23 +130,7 @@ object ProgramMapper {
         put("targetAudience", p.targetAudience)
         put("bodyArea", p.bodyArea)
         put("durationWeeks", p.durationWeeks.toLong())
-        put("weeks", p.weeks.map { w ->
-            mapOf(
-                "days" to w.days.map { d ->
-                    mapOf("items" to d.items.map { i ->
-                        mapOf(
-                            "exerciseId" to i.exerciseId,
-                            "exerciseVersion" to i.exerciseVersion.toLong(),
-                            "sets" to i.sets.toLong(),
-                            "reps" to i.reps.toLong(),
-                            "holdSeconds" to i.holdSeconds.toLong(),
-                            "restSeconds" to i.restSeconds.toLong()
-                        )
-                    })
-                },
-                "restDays" to w.restDays.map { it.toLong() }
-            )
-        })
+        put("weeks", weeksToMaps(p.weeks))
         put("progressionNote", p.progressionNote)
         put("visibility", p.visibility.wire)
         put("status", p.status.wire)
@@ -124,26 +148,7 @@ object ProgramMapper {
     fun fromMap(id: String, m: Map<String, Any?>): Program? {
         val authorUid = m["authorUid"] as? String ?: return null
         val title = m["title"] as? String ?: return null
-        val weeks = (m["weeks"] as? List<*>).orEmpty().mapNotNull { rawWeek ->
-            val w = rawWeek as? Map<*, *> ?: return@mapNotNull null
-            ProgramWeek(
-                days = (w["days"] as? List<*>).orEmpty().mapNotNull { rawDay ->
-                    val d = rawDay as? Map<*, *> ?: return@mapNotNull null
-                    ProgramDay(items = (d["items"] as? List<*>).orEmpty().mapNotNull { rawItem ->
-                        val i = rawItem as? Map<*, *> ?: return@mapNotNull null
-                        ProgramItem(
-                            exerciseId = i["exerciseId"] as? String ?: return@mapNotNull null,
-                            exerciseVersion = (i["exerciseVersion"] as? Number)?.toInt() ?: 1,
-                            sets = (i["sets"] as? Number)?.toInt() ?: 1,
-                            reps = (i["reps"] as? Number)?.toInt() ?: 1,
-                            holdSeconds = (i["holdSeconds"] as? Number)?.toInt() ?: 0,
-                            restSeconds = (i["restSeconds"] as? Number)?.toInt() ?: 0
-                        )
-                    })
-                },
-                restDays = (w["restDays"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }
-            )
-        }
+        val weeks = weeksFromMaps(m["weeks"])
         return Program(
             id = id,
             authorUid = authorUid,
