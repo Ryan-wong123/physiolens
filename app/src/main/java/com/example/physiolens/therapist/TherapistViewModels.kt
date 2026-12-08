@@ -1,0 +1,562 @@
+package com.example.physiolens.therapist
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.example.physiolens.core.database.di.DefaultDispatcher
+import com.example.physiolens.exercise.Exercise
+import com.example.physiolens.exercise.FeedbackMode
+import com.example.physiolens.exercise.ExerciseReferenceParser
+import com.example.physiolens.exercise.FormRule
+import com.example.physiolens.exercise.PublishStatus
+import com.example.physiolens.exercise.RepModel
+import com.example.physiolens.exercise.Visibility
+import com.example.physiolens.posedetection.PoseTemplateJson
+import com.example.physiolens.program.Program
+import com.example.physiolens.program.ProgramDay
+import com.example.physiolens.program.ProgramItem
+import com.example.physiolens.program.ProgramWeek
+import com.example.physiolens.videouploads.VideoCompressor
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Plain-language message for a content result that is not Ok. */
+fun ContentResult<*>.message(): String? = when (this) {
+    is ContentResult.Ok -> null
+    is ContentResult.Invalid -> "Please fix: " + problems.joinToString("; ")
+    ContentResult.NeedsVerification -> "Your account needs to be verified first. Open Verification to send your details."
+    ContentResult.NeedsChangeNote -> "This is published. Describe what changed so patients can see it."
+    ContentResult.NotFound -> "This item no longer exists."
+    ContentResult.NotAuthor -> "Only the author can change this."
+    is ContentResult.Failed -> message
+}
+
+// ---------------------------------------------------------------- My Content (T065)
+
+data class MyContentState(
+    val loading: Boolean = true,
+    val exercises: List<Exercise> = emptyList(),
+    val programs: List<Program> = emptyList(),
+    val verification: VerificationStatus = VerificationStatus.NONE,
+    val verifiedClaim: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+    val busy: Boolean = false
+)
+
+@HiltViewModel
+class MyContentViewModel @Inject constructor(
+    private val exercises: ExerciseRepository,
+    private val programs: ProgramRepository,
+    private val verification: VerificationBackend,
+    private val claims: TherapistClaims
+) : ViewModel() {
+    private val _state = MutableStateFlow(MyContentState())
+    val state: StateFlow<MyContentState> = _state.asStateFlow()
+    private var uid: String? = null
+
+    fun bind(ownerUid: String) {
+        if (uid == ownerUid) return
+        uid = ownerUid
+        reload()
+    }
+
+    fun reload() {
+        val owner = uid ?: return
+        _state.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            val ex = exercises.myExercises(owner)
+            val pr = programs.myPrograms(owner)
+            val status = runCatching { verification.read(owner).status }.getOrNull()
+            val claim = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
+            _state.update {
+                it.copy(
+                    loading = false,
+                    exercises = (ex as? ContentResult.Ok)?.value ?: it.exercises,
+                    programs = (pr as? ContentResult.Ok)?.value ?: it.programs,
+                    verification = status ?: it.verification,
+                    verifiedClaim = claim,
+                    error = (ex.message() ?: pr.message())?.let { "Your content could not be loaded. Check your connection." }
+                )
+            }
+        }
+    }
+
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    fun publishExercise(id: String, publish: Boolean) = act { owner ->
+        if (publish) exercises.publish(id, owner) else exercises.unpublish(id, owner)
+    }
+    fun deleteExercise(id: String) = act { owner -> exercises.delete(id, owner) }
+    fun publishProgram(id: String, publish: Boolean) = act { owner ->
+        if (publish) programs.publish(id, owner) else programs.unpublish(id, owner)
+    }
+    fun deleteProgram(id: String) = act { owner -> programs.delete(id, owner) }
+
+    private fun act(block: suspend (String) -> ContentResult<*>) {
+        val owner = uid ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, message = null) }
+        viewModelScope.launch {
+            val r = block(owner)
+            _state.update { it.copy(busy = false, message = r.message()) }
+            if (r is ContentResult.Ok) reload()
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Exercise wizard (T060)
+
+enum class AuthoringStep(val title: String) {
+    BASICS("Basics"), STEPS("How to do it"), SAFETY("Mistakes and precautions"), DEMO("Demo video"), REVIEW("Review")
+}
+
+data class ExerciseEditorState(
+    val exercise: Exercise? = null,
+    val isNew: Boolean = true,
+    val step: AuthoringStep = AuthoringStep.BASICS,
+    val wasPublished: Boolean = false,
+    /** The demo video chosen in this session, compressed into the app cache. */
+    val localDemo: File? = null,
+    /** The local demo already uploaded in this session, so saving again does not re-upload it. */
+    val uploadedDemo: File? = null,
+    val preparingVideo: Boolean = false,
+    val saving: Boolean = false,
+    val askChangeNote: Boolean = false,
+    val changeNote: String = "",
+    val message: String? = null,
+    val saved: Boolean = false,
+    val analysisStarted: Boolean = false
+)
+
+@HiltViewModel
+class ExerciseEditorViewModel @Inject constructor(
+    private val repository: ExerciseRepository,
+    private val compressor: VideoCompressor,
+    private val workManager: WorkManager
+) : ViewModel() {
+    private val _state = MutableStateFlow(ExerciseEditorState())
+    val state: StateFlow<ExerciseEditorState> = _state.asStateFlow()
+    private var bound: Triple<String, String?, String?>? = null
+
+    /**
+     * Opens an existing exercise ([exerciseId]) or a new one. [newSession] identifies one tap on
+     * "New exercise": the same value (a recomposition) keeps the draft, a new value starts blank.
+     */
+    fun bind(uid: String, username: String, exerciseId: String?, newSession: String? = null) {
+        val key = Triple(uid, exerciseId, if (exerciseId == null) newSession else null)
+        if (bound == key) return
+        bound = key
+        if (exerciseId == null) {
+            _state.value = ExerciseEditorState(
+                exercise = Exercise(id = repository.newId(), authorUid = uid, authorUsername = username, title = "", bodyArea = BODY_AREAS.first()),
+                isNew = true
+            )
+            return
+        }
+        _state.value = ExerciseEditorState()
+        viewModelScope.launch {
+            when (val r = repository.get(exerciseId)) {
+                is ContentResult.Ok -> _state.value = ExerciseEditorState(
+                    exercise = r.value, isNew = false, wasPublished = r.value.status == PublishStatus.PUBLISHED
+                )
+                else -> _state.update { it.copy(message = r.message()) }
+            }
+        }
+    }
+
+    fun edit(change: Exercise.() -> Exercise) = _state.update { s -> s.copy(exercise = s.exercise?.change(), message = null, saved = false) }
+    fun goTo(step: AuthoringStep) = _state.update { it.copy(step = step, message = null) }
+    fun setChangeNote(v: String) = _state.update { it.copy(changeNote = v.take(Exercise.MAX_CHANGE_NOTE + 20)) }
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    /** Copies (and shrinks) the chosen video into the cache; it is uploaded on save. */
+    fun pickVideo(uri: Uri) {
+        _state.update { it.copy(preparingVideo = true, message = null) }
+        viewModelScope.launch {
+            val file = runCatching { compressor.compressVideo(uri) }.getOrNull()
+            _state.update {
+                it.copy(
+                    preparingVideo = false, localDemo = file ?: it.localDemo,
+                    message = if (file == null) "This video could not be read. Try another file." else null
+                )
+            }
+        }
+    }
+
+    /** Saves (uploading a newly chosen demo first). */
+    fun save() {
+        val s = _state.value
+        val ex = s.exercise ?: return
+        if (s.saving) return
+        _state.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            var current = ex
+            val demo = s.localDemo
+            if (demo != null && demo != s.uploadedDemo) {
+                val up = repository.uploadDemo(current.id, current.authorUid, Uri.fromFile(demo))
+                if (up !is ContentResult.Ok) {
+                    _state.update { it.copy(saving = false, message = up.message()) }
+                    return@launch
+                }
+                current = current.copy(demoVideoPath = up.value)
+                _state.update { it.copy(uploadedDemo = demo) }
+            }
+            val r = repository.save(current, s.changeNote.takeIf { it.isNotBlank() })
+            _state.update {
+                when (r) {
+                    is ContentResult.Ok -> it.copy(
+                        saving = false, exercise = r.value, isNew = false, saved = true, askChangeNote = false,
+                        changeNote = "", wasPublished = r.value.status == PublishStatus.PUBLISHED,
+                        message = "Saved."
+                    )
+                    ContentResult.NeedsChangeNote -> it.copy(saving = false, exercise = current, askChangeNote = true, message = r.message())
+                    else -> it.copy(saving = false, exercise = current, message = r.message())
+                }
+            }
+        }
+    }
+
+    /** Starts the on-device analysis of the demo for live feedback (T061). Saves first. */
+    fun generateReference() {
+        val s = _state.value
+        val ex = s.exercise ?: return
+        val demo = s.localDemo
+        if (demo == null) {
+            _state.update { it.copy(message = "Choose the demo video on this phone first, then generate live feedback.") }
+            return
+        }
+        if (s.isNew) {
+            _state.update { it.copy(message = "Save the exercise first.") }
+            return
+        }
+        ExerciseReferenceWorker.enqueue(workManager, ex.id, demo)
+        _state.update { it.copy(analysisStarted = true, message = null) }
+    }
+
+    companion object {
+        val BODY_AREAS = listOf("KNEE", "HIP", "ANKLE_FOOT", "SHOULDER", "ELBOW_WRIST", "BACK", "NECK", "OTHER")
+    }
+}
+
+// ---------------------------------------------------------------- Reference review (T062)
+
+enum class AnalysisState { WAITING, RUNNING, FAILED, READY, UNUSABLE }
+
+data class ReferenceReviewState(
+    val analysis: AnalysisState = AnalysisState.WAITING,
+    val failure: String? = null,
+    val proposal: ReferenceProposal? = null,
+    val model: RepModel? = null,
+    val previewReps: Int = 0,
+    /** The form rules as the therapist edited them (T154); these are what gets approved. */
+    val rules: List<FormRule> = emptyList(),
+    val humanCount: String = "",
+    val cameraHint: String = "",
+    val saving: Boolean = false,
+    val message: String? = null,
+    val done: Boolean = false
+) {
+    val humanCountValue: Int? get() = humanCount.toIntOrNull()
+    val ruleProblems: List<String> get() = RuleEdits.problems(rules)
+    /** SC-002 gate: at least 10 reps counted by a person, counter within 10 percent; every rule has a cue. */
+    val canApprove: Boolean
+        get() = model != null && !saving && ruleProblems.isEmpty() &&
+            (humanCountValue?.let { RepCountCheck.passes(previewReps, it) } ?: false)
+}
+
+@HiltViewModel
+class ReferenceReviewViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: ExerciseRepository,
+    private val workManager: WorkManager,
+    @DefaultDispatcher private val default: CoroutineDispatcher
+) : ViewModel() {
+    private val _state = MutableStateFlow(ReferenceReviewState())
+    val state: StateFlow<ReferenceReviewState> = _state.asStateFlow()
+    private var exerciseId: String? = null
+    private var uid: String? = null
+    private var previewJob: Job? = null
+
+    fun bind(ownerUid: String, id: String) {
+        if (exerciseId == id && uid == ownerUid) return
+        exerciseId = id
+        uid = ownerUid
+        _state.value = ReferenceReviewState()
+        viewModelScope.launch {
+            workManager.getWorkInfosForUniqueWorkFlow(ExerciseReferenceWorker.workName(id)).collect { infos ->
+                val info = infos.firstOrNull()
+                when {
+                    info == null -> loadDraft(id)
+                    info.state == WorkInfo.State.SUCCEEDED -> loadDraft(id)
+                    info.state == WorkInfo.State.FAILED || info.state == WorkInfo.State.CANCELLED -> _state.update {
+                        it.copy(analysis = AnalysisState.FAILED, failure = info.outputData.getString(ExerciseReferenceWorker.KEY_FAILURE)
+                            ?: "The demo video could not be analysed.")
+                    }
+                    else -> _state.update { it.copy(analysis = AnalysisState.RUNNING) }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadDraft(id: String) {
+        if (_state.value.proposal != null) return
+        val file = ExerciseReferenceWorker.draftFile(context, id)
+        val result = withContext(default) {
+            runCatching {
+                val template = PoseTemplateJson.fromJson(file.readText())
+                ReferenceProposer.propose(template.resolveTrack(null)?.frames.orEmpty())
+            }.getOrNull()
+        }
+        _state.update {
+            when (result) {
+                null -> it.copy(analysis = if (file.exists()) AnalysisState.FAILED else AnalysisState.WAITING,
+                    failure = if (file.exists()) "The analysis could not be read. Generate it again." else null)
+                is ProposalResult.Unusable -> it.copy(analysis = AnalysisState.UNUSABLE, failure = result.reason)
+                is ProposalResult.Proposed -> it.copy(
+                    analysis = AnalysisState.READY, proposal = result.proposal, model = result.proposal.repModel,
+                    previewReps = result.proposal.previewReps,
+                    rules = result.proposal.formRules
+                )
+            }
+        }
+    }
+
+    /** Changes a threshold (dragging the chart line or a slider) and recounts the demo. */
+    fun adjust(change: RepModel.() -> RepModel) {
+        val s = _state.value
+        val proposal = s.proposal ?: return
+        val next = s.model?.change()?.sanitized() ?: return
+        _state.update { it.copy(model = next) }
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            val count = withContext(default) { ReferenceProposer.previewCount(proposal.frames, next) }
+            _state.update { if (it.model == next) it.copy(previewReps = count) else it }
+        }
+    }
+
+    /**
+     * Counts with another joint (T154): its own thresholds, chart and preview, and form rules
+     * proposed again for that choice (earlier rule edits are replaced).
+     */
+    fun choosePrimary(joints: List<com.example.physiolens.exercise.LandmarkName>) {
+        val s = _state.value
+        val next = s.proposal?.withPrimary(joints) ?: return
+        previewJob?.cancel()
+        _state.update {
+            it.copy(proposal = next, model = next.repModel, previewReps = next.previewReps, rules = next.formRules, message = null)
+        }
+    }
+
+    fun editRuleCue(id: String, text: String) = _state.update { s ->
+        // Raw text while typing (trimming here would drop the space between words); trimmed on approval.
+        s.copy(rules = s.rules.map { if (it.id == id) it.copy(cue = text.take(ExerciseReferenceParser.MAX_CUE_LENGTH)) else it })
+    }
+
+    fun setRuleRange(id: String, min: Double, max: Double) = _state.update { s ->
+        s.copy(rules = s.rules.map { if (it.id == id) RuleEdits.withRange(it, min, max) else it })
+    }
+
+    fun removeRule(id: String) = _state.update { s -> s.copy(rules = RuleEdits.remove(s.rules, id)) }
+
+    fun setHumanCount(v: String) = _state.update { it.copy(humanCount = v.filter(Char::isDigit).take(3)) }
+    fun setCameraHint(v: String) = _state.update { it.copy(cameraHint = v.take(200)) }
+
+    /** Approves: writes the reference file and marks the exercise "live feedback available". */
+    fun approve() {
+        val s = _state.value
+        val id = exerciseId ?: return
+        val owner = uid ?: return
+        val proposal = s.proposal ?: return
+        val model = s.model ?: return
+        if (!s.canApprove) return
+        _state.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            val r = repository.approveReference(id, owner) { version ->
+                ExerciseReferenceJson.toJson(
+                    proposal.toReference(id, version, owner, System.currentTimeMillis(), s.cameraHint, repModel = model, formRules = s.rules.map { RuleEdits.withCue(it, it.cue) })
+                ).toByteArray(Charsets.UTF_8)
+            }
+            _state.update { it.copy(saving = false, message = r.message(), done = r is ContentResult.Ok) }
+        }
+    }
+
+    /** "Timer only": no live feedback for this exercise (FR-014). */
+    fun timerOnly() {
+        val id = exerciseId ?: return
+        val owner = uid ?: return
+        _state.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            val r = repository.markTimerOnly(id, owner)
+            _state.update { it.copy(saving = false, message = r.message(), done = r is ContentResult.Ok) }
+        }
+    }
+
+    companion object {
+        /**
+         * Keeps an edited model valid for the reference parser (start and peak more than twice the
+         * tolerance apart, tolerance at least 1 degree). Returns null for an edit that cannot be
+         * made valid (start and peak 2 degrees apart or less); the screen then keeps the last model.
+         */
+        fun RepModel.sanitized(): RepModel? {
+            val start = startAngleDeg.coerceIn(0.0, 180.0)
+            val peak = peakAngleDeg.coerceIn(0.0, 180.0)
+            if (kotlin.math.abs(start - peak) <= 2.0) return null
+            val maxTol = ((kotlin.math.abs(start - peak) / 2.0) - 0.5).coerceAtLeast(1.0)
+            return copy(
+                startAngleDeg = start, peakAngleDeg = peak,
+                toleranceDeg = toleranceDeg.coerceIn(1.0, minOf(45.0, maxTol)),
+                minRepDurationMs = minRepDurationMs.coerceIn(0L, 10_000L),
+                holdMs = holdMs.coerceIn(0L, 60_000L)
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Program builder (T064)
+
+data class ProgramBuilderState(
+    val program: Program? = null,
+    val isNew: Boolean = true,
+    val wasPublished: Boolean = false,
+    val week: Int = 0,
+    val available: List<Exercise> = emptyList(),
+    val saving: Boolean = false,
+    val askChangeNote: Boolean = false,
+    val changeNote: String = "",
+    val message: String? = null
+)
+
+@HiltViewModel
+class ProgramBuilderViewModel @Inject constructor(
+    private val repository: ProgramRepository
+) : ViewModel() {
+    private val _state = MutableStateFlow(ProgramBuilderState())
+    val state: StateFlow<ProgramBuilderState> = _state.asStateFlow()
+    private var bound: Triple<String, String?, String?>? = null
+
+    /** As [ExerciseEditorViewModel.bind]: a new [newSession] value starts a blank program. */
+    fun bind(uid: String, username: String, programId: String?, newSession: String? = null) {
+        val key = Triple(uid, programId, if (programId == null) newSession else null)
+        if (bound == key) return
+        bound = key
+        _state.value = ProgramBuilderState()
+        viewModelScope.launch {
+            val available = (repository.usableExercises(uid) as? ContentResult.Ok)?.value.orEmpty()
+            if (programId == null) {
+                _state.value = ProgramBuilderState(
+                    program = Program(
+                        id = repository.newId(), authorUid = uid, authorUsername = username, title = "",
+                        bodyArea = ExerciseEditorViewModel.BODY_AREAS.first(), durationWeeks = 1,
+                        weeks = listOf(ProgramWeek(days = listOf(ProgramDay())))
+                    ),
+                    available = available
+                )
+            } else {
+                when (val r = repository.get(programId)) {
+                    is ContentResult.Ok -> _state.value = ProgramBuilderState(
+                        program = r.value, isNew = false, wasPublished = r.value.status == PublishStatus.PUBLISHED, available = available
+                    )
+                    else -> _state.update { it.copy(message = r.message(), available = available) }
+                }
+            }
+        }
+    }
+
+    fun edit(change: Program.() -> Program) = _state.update { s -> s.copy(program = s.program?.change(), message = null) }
+    fun setChangeNote(v: String) = _state.update { it.copy(changeNote = v.take(Program.MAX_CHANGE_NOTE + 20)) }
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    fun selectWeek(index: Int) = _state.update { s ->
+        val count = s.program?.weeks?.size ?: 0
+        s.copy(week = index.coerceIn(0, (count - 1).coerceAtLeast(0)))
+    }
+
+    /** Sets the duration; weeks are added (copying the last week) or removed to match (FR-033). */
+    fun setDuration(weeks: Int) = edit {
+        val n = weeks.coerceIn(1, 26)
+        val list = this.weeks.toMutableList()
+        while (list.size < n) list += list.lastOrNull() ?: ProgramWeek(days = listOf(ProgramDay()))
+        while (list.size > n) list.removeAt(list.lastIndex)
+        copy(durationWeeks = n, weeks = list)
+    }.also { selectWeek(_state.value.week) }
+
+    private fun updateWeek(change: ProgramWeek.() -> ProgramWeek) = edit {
+        val w = _state.value.week
+        copy(weeks = weeks.mapIndexed { i, week -> if (i == w) week.change() else week })
+    }
+
+    fun addDay() = updateWeek { if (days.size >= 7) this else copy(days = days + ProgramDay()) }
+    fun removeDay(day: Int) = updateWeek { copy(days = days.filterIndexed { i, _ -> i != day }) }
+    fun toggleRestDay(weekday: Int) = updateWeek {
+        copy(restDays = if (weekday in restDays) restDays - weekday else (restDays + weekday).sorted())
+    }
+
+    fun addItem(day: Int, exercise: Exercise) = updateWeek {
+        copy(days = days.mapIndexed { i, d ->
+            if (i == day) d.copy(items = d.items + ProgramItem(exercise.id, exercise.version, sets = 2, reps = 10, restSeconds = 30)) else d
+        })
+    }
+
+    fun removeItem(day: Int, item: Int) = updateWeek {
+        copy(days = days.mapIndexed { i, d -> if (i == day) d.copy(items = d.items.filterIndexed { j, _ -> j != item }) else d })
+    }
+
+    fun updateItem(day: Int, item: Int, change: ProgramItem.() -> ProgramItem) = updateWeek {
+        copy(days = days.mapIndexed { i, d ->
+            if (i == day) d.copy(items = d.items.mapIndexed { j, it -> if (j == item) it.change().clamped() else it }) else d
+        })
+    }
+
+    fun copyPreviousWeek() {
+        val w = _state.value.week
+        if (w == 0) return
+        edit { copy(weeks = weeks.mapIndexed { i, week -> if (i == w) weeks[w - 1] else week }) }
+    }
+
+    fun save() {
+        val s = _state.value
+        val p = s.program ?: return
+        if (s.saving) return
+        _state.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            val r = repository.save(p, s.changeNote.takeIf { it.isNotBlank() })
+            _state.update {
+                when (r) {
+                    is ContentResult.Ok -> it.copy(saving = false, program = r.value, isNew = false, askChangeNote = false,
+                        changeNote = "", wasPublished = r.value.status == PublishStatus.PUBLISHED, message = "Saved.")
+                    ContentResult.NeedsChangeNote -> it.copy(saving = false, askChangeNote = true, message = r.message())
+                    else -> it.copy(saving = false, message = r.message())
+                }
+            }
+        }
+    }
+
+    fun setVisibility(v: Visibility) = edit { copy(visibility = v) }
+
+    companion object {
+        /** Keeps item targets inside data-model.md limits while editing (sets 1-10, reps 1-50, hold 0-120 s). */
+        fun ProgramItem.clamped() = copy(
+            sets = sets.coerceIn(1, 10), reps = reps.coerceIn(1, 50),
+            holdSeconds = holdSeconds.coerceIn(0, 120), restSeconds = restSeconds.coerceIn(0, 600)
+        )
+
+        val WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    }
+}
+
+/** True when the exercise can be marked live (an approved reference exists). */
+val Exercise.hasLiveFeedback: Boolean get() = feedbackMode == FeedbackMode.LIVE && !referencePath.isNullOrBlank()
