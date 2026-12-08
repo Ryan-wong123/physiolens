@@ -233,3 +233,38 @@ Still open: T031 (recorded fixtures), T035 (rules suite not yet run), T036, T042
 Run by the user: `cd rules-tests; npm install; npm test` (JAVA_HOME set to the Android Studio JBR for that window). Result: **153 tests, 152 pass, 0 fail, 1 todo** (134 before plus the 19 in `exercise-sessions.test.js`: 18 pass and the readable-exercise case is the `todo`). Script exited with code 0.
 
 **T035 stays open**, as T020 did while it had `todo` controls: its description includes the "readable exercise" case, which needs the exercise rules (T052). Every other case it lists (scores, reps, consent) passes. **T049 stays open** for the same reason (`TODO(T052)` in `firestore.rules`). Both can be checked when T052 adds the rule and the `todo` becomes a real test.
+
+## 2026-12-08 - Phase 4: instrumented UI test on the phone (T036)
+
+First run (18:19, user's screenshot): `LiveSessionTest` 2 of 3 passed. `trackingLost_pausesCounting_andSaysHowToResume` failed on `assertTextContains("Paused")`: the rep count checks before it passed, but the `framingMessage` tag was on the banner's `Surface`, which does not merge its child `Text` into its own semantics node, so the node had no text. Fix in `ExerciseSessionScreen.kt` (`Banner`): the test tag moved from the `Surface` to the `Text`. No visible change.
+
+Second run by the user: `.\gradlew.bat :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.example.physiolens.exercise.LiveSessionTest"` on OPPO CPH2293, Android 13. Result file `app/build/outputs/androidTest-results/connected/debug/TEST-CPH2293 - 13-_app-.xml` (2026-12-08 18:20:32 SGT): **3 tests, 0 failures, 0 errors, 0 skipped** (`interruption_asksResumeOrDiscard`, `controls_areThere_andLargeEnough`, `trackingLost_pausesCounting_andSaysHowToResume`).
+
+Checked: T036. The manual device checks for T042, T043, T044, T046, T048 and the network check for T050 are in progress.
+
+## 2026-12-08 - Phase 4: manual device checks on the phone (T044)
+
+Reported by the user after running the debug build on OPPO CPH2293 (Android 13), from the manual checklist:
+- Row 9: airplane mode on, short Mini squat session, Finish: summary said "Saved on this phone. It will sync when you are online." - ok
+- Row 10: airplane mode off, back to Exercises: the session synced to `users/{uid}/exerciseSessions` - ok (real-device evidence for the T047 offline-then-sync path, SC-007)
+- Row 11: Ankle circles (demo, timer): timer counted, + reps, Finish, summary "Mode: Timer" - ok
+- Row 12: camera permission denied, start Mini squat: "Camera needed..." with "Use timer instead" - ok
+
+Checked: T044. The user also reported the Mini squat session as done (rows 1-8); per-row results for rows 1-8 and the network check (T050) are still to be confirmed, so T042, T043, T046, T048 and T050 stay open until then.
+
+## 2026-12-08 - Phase 4: remaining manual device checks (T042, T043, T046, T048, T050)
+
+Reported by the user ("all test and all good") for rows 1-8 of the manual checklist and the network check, on OPPO CPH2293 (Android 13), debug build:
+1. Camera permission, then "Hold still..." / step-into-view guidance (FR-020)
+2. Each squat counted and spoken (FR-021, FR-024)
+3. Forward lean shows and speaks "Keep your chest up"; that rep not counted as good form (FR-022, FR-023)
+4. Out of view shows "Paused...", counting resumes on return (US1 scenario 4)
+5. "I'm in pain" pauses and continues (US3 flow inside the session)
+6. Home then reopen shows Resume / Discard (T046)
+7. Speaker icon turns spoken cues off and on (T043)
+8. Finish shows the summary: reps, good form, time, range of motion (T048)
+- Network Inspector during a live session: no image uploads (T050, SC-010), alongside `NoFrameLeakTest` (4 pass in the Gradle unit run above).
+
+These results were reported by the user, not captured as screenshots or logs in the repository.
+
+Checked: T042, T043, T046, T048, T050. Phase 4 now has 17 of 20 checked. Still open: T031 (recorded fixtures with a human count; SC-002), T035 and T049 (readable-exercise rule, needs T052).
