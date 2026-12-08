@@ -18,6 +18,9 @@ interface RemoteSessionStore {
 
     /** True when the server already has the document (checked on the server, not the cache). */
     suspend fun existsOnServer(uid: String, sessionId: String): Boolean
+
+    /** Deletes `users/{uid}/exerciseSessions/{sessionId}`. */
+    suspend fun delete(uid: String, sessionId: String)
 }
 
 /**
@@ -54,6 +57,17 @@ class ExerciseSessionRepository @Inject constructor(
     /** True when the session with [sessionId] is confirmed in the cloud. */
     suspend fun isSynced(uid: String, sessionId: String): Boolean = withContext(io) {
         dao.unsyncedFor(uid).none { it.sessionId == sessionId }
+    }
+
+    /**
+     * Deletes [sessionId] (T097: session history delete; firestore.rules allow owner delete).
+     * Removes the local row first so the UI updates even if the remote delete is offline; the
+     * remote delete is best-effort and does not throw on failure (there is no local retry queue
+     * for deletes, matching the simpler delete-only requirement of FR-042).
+     */
+    suspend fun delete(uid: String, sessionId: String) = withContext(io) {
+        dao.deleteById(sessionId)
+        runCatching { remote.delete(uid, sessionId) }
     }
 
     /** Uploads every unsynced session of [uid]. Returns how many were confirmed in the cloud. */

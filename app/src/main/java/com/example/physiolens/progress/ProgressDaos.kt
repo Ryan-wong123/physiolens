@@ -23,6 +23,10 @@ interface ExerciseSessionDao {
 
     @Query("DELETE FROM exercise_sessions WHERE ownerUid = :uid")
     suspend fun deleteForOwner(uid: String)
+
+    /** Removes one session (T097: session history delete). */
+    @Query("DELETE FROM exercise_sessions WHERE sessionId = :id")
+    suspend fun deleteById(id: String)
 }
 
 @Dao

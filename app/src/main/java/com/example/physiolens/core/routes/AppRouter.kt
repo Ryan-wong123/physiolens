@@ -44,6 +44,7 @@ import com.example.physiolens.core.LocalFloatingBarInset
 import com.example.physiolens.exercise.ExercisesRoute
 import com.example.physiolens.program.ProgramHomeRoute
 import com.example.physiolens.therapist.TherapistContentRoute
+import com.example.physiolens.progress.ProgressRoute
 import com.example.physiolens.core.routes.AuthRoute
 import com.example.physiolens.core.routes.CommunityRoute
 import com.example.physiolens.community.viewmodel.GroupsViewModel
@@ -339,10 +340,8 @@ private fun AppRouteContent(
                 // Phase 4 (US1): pick an exercise, do it with live feedback or a timer, see the summary.
                 Screen.EXERCISES -> ExercisesRoute(uid = uid)
 
-                Screen.PROGRESS -> PlaceholderRoute(
-                    title = "Progress",
-                    message = "Your pain and progress charts arrive in a later update."
-                )
+                // Phase 8 (US4): pain logging, trends and session history.
+                Screen.PROGRESS -> ProgressRoute(uid = uid)
 
                 // Phase 5 (US8): verification, exercise authoring, reference review, programs.
                 Screen.MY_CONTENT -> TherapistContentRoute(uid = uid, username = profile.username ?: profile.displayName ?: "")

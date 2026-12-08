@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.physiolens.core.AnimatedEmptyState
+import com.example.physiolens.progress.PainLogSheet
+import com.example.physiolens.progress.PainLogViewModel
 
 /** Which part of the Exercises tab is showing. Saved across configuration changes. */
 private enum class ExercisePane { LIST, DETAIL, LIVE, TIMER, SUMMARY }
@@ -65,7 +67,8 @@ fun ExercisesRoute(
     startExerciseId: String? = null,
     /** The program enrollment the sessions count towards. */
     enrollmentId: String? = null,
-    onExit: ((unavailable: Boolean) -> Unit)? = null
+    onExit: ((unavailable: Boolean) -> Unit)? = null,
+    painLogVm: PainLogViewModel = hiltViewModel()
 ) {
     val list by listVm.state.collectAsStateWithLifecycle()
     val audioOn by listVm.audioOn.collectAsStateWithLifecycle(initialValue = true)
@@ -81,6 +84,7 @@ fun ExercisesRoute(
     var pinned by remember { mutableStateOf<Exercise?>(null) }
     val listed = list.exercises.firstOrNull { it.id == selectedId }
     val exercise = if (pane == ExercisePane.LIVE || pane == ExercisePane.TIMER || pane == ExercisePane.SUMMARY) pinned ?: listed else listed
+    var painPromptShownFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun leave(unavailable: Boolean) {
         sessionVm.close()
@@ -182,6 +186,17 @@ fun ExercisesRoute(
                 LaunchedEffect(Unit) { backToList() }
             } else {
                 SessionSummaryScreen(saved = current, exerciseTitle = exercise?.title.orEmpty(), onDone = ::backToList)
+                // T095: a skippable pain prompt right after the session, once per saved session.
+                if (painPromptShownFor != current.record.sessionId) {
+                    PainLogSheet(
+                        sessionId = current.record.sessionId,
+                        onSave = { level, note ->
+                            painLogVm.save(uid, level, note, current.record.sessionId)
+                            painPromptShownFor = current.record.sessionId
+                        },
+                        onSkip = { painPromptShownFor = current.record.sessionId }
+                    )
+                }
             }
         }
     }

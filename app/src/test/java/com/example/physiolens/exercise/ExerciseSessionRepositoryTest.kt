@@ -31,6 +31,9 @@ class ExerciseSessionRepositoryTest {
         override suspend fun deleteForOwner(uid: String) {
             rows.value = rows.value.filterValues { it.ownerUid != uid }
         }
+        override suspend fun deleteById(id: String) {
+            rows.value = rows.value - id
+        }
     }
 
     /** Behaves like Firestore with the create-only rule: a second write to the same id is refused. */
@@ -51,6 +54,9 @@ class ExerciseSessionRepositoryTest {
         override suspend fun existsOnServer(uid: String, sessionId: String): Boolean {
             check(online) { "offline" }
             return docs.containsKey("$uid/$sessionId")
+        }
+        override suspend fun delete(uid: String, sessionId: String) {
+            docs.remove("$uid/$sessionId")
         }
     }
 
@@ -127,6 +133,31 @@ class ExerciseSessionRepositoryTest {
         repo.saveLocally(record("b", uid = "u2"))
         repo.syncPending("u1")
         assertEquals(setOf("u1/a"), remote.docs.keys)
+    }
+
+    @Test
+    fun `delete removes the local row and the remote copy`() = runTest {
+        val dao = FakeDao()
+        val remote = FakeRemote()
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("s1"))
+        repo.syncPending("u1")
+        assertEquals(1, remote.docs.size)
+
+        repo.delete("u1", "s1")
+        assertEquals(0, repo.sessions("u1").first().size)
+        assertEquals(0, remote.docs.size)
+    }
+
+    @Test
+    fun `delete still clears the local row when offline`() = runTest {
+        val dao = FakeDao()
+        val remote = FakeRemote().apply { online = false }
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("s1"))
+
+        repo.delete("u1", "s1")
+        assertEquals(0, repo.sessions("u1").first().size)
     }
 
     @Test

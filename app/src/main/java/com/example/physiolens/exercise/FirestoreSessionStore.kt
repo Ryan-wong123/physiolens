@@ -29,6 +29,10 @@ class FirestoreSessionStore @Inject constructor(
     override suspend fun existsOnServer(uid: String, sessionId: String): Boolean =
         withTimeout(NETWORK_MS) { doc(uid, sessionId).get(Source.SERVER).await().exists() }
 
+    override suspend fun delete(uid: String, sessionId: String) {
+        withTimeout(NETWORK_MS) { doc(uid, sessionId).delete().await() }
+    }
+
     private companion object {
         const val NETWORK_MS = 10_000L
     }

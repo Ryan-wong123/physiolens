@@ -223,18 +223,18 @@
 
 ### Tests
 
-- [ ] T091 [P] [US4] Unit tests for trend computation and the pain-upward rule (average rise of 2 or more over 3 sessions) in `TEST/progress/TrendsTest.kt` (FR-043)
-- [ ] T092 [P] [US4] Rules tests for pain logs (consent, owner only, delete) in `rules-tests/pain-logs.test.js`; cite `data-model.md` `Pain log.level`
-- [ ] T093 [P] [US4] UI test for logging pain in under 15 seconds and empty state in `ATEST/progress/PainLogTest.kt`
+- [x] T091 [P] [US4] Unit tests for trend computation and the pain-upward rule (average rise of 2 or more over 3 sessions) in `TEST/progress/TrendsTest.kt` (FR-043)
+- [x] T092 [P] [US4] Rules tests for pain logs (consent, owner only, delete) in `rules-tests/pain-logs.test.js`; cite `data-model.md` `Pain log.level`
+- [x] T093 [P] [US4] UI test for logging pain in under 15 seconds and empty state in `ATEST/progress/PainLogTest.kt`
 
 ### Implementation
 
-- [ ] T094 [US4] Implement `PainLogRepository` with Room-first sync in `APP/progress/PainLogRepository.kt` (FR-040); cite `data-model.md` `Pain log.level`
-- [ ] T095 [US4] Add post-session pain prompt (skippable) and manual log entry in `APP/progress/PainLogSheet.kt` (FR-040); cite `data-model.md` `Pain log.note`
-- [ ] T096 [US4] Implement trend calculations in `APP/progress/Trends.kt` and charts moving the chart composables from `APP/analytics/` into `APP/progress/` in `APP/progress/ProgressScreen.kt` for week, month, all time (FR-041)
-- [ ] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
-- [ ] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a node:test test in `functions/test/deletionRecompute.test.js` (FR-042)
-- [ ] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
+- [x] T094 [US4] Implement `PainLogRepository` with Room-first sync in `APP/progress/PainLogRepository.kt` (FR-040); cite `data-model.md` `Pain log.level`
+- [x] T095 [US4] Add post-session pain prompt (skippable) and manual log entry in `APP/progress/PainLogSheet.kt` (FR-040); cite `data-model.md` `Pain log.note`
+- [x] T096 [US4] Implement trend calculations in `APP/progress/Trends.kt` and charts moving the chart composables from `APP/analytics/` into `APP/progress/` in `APP/progress/ProgressScreen.kt` for week, month, all time (FR-041) — see `progress.md` for a recorded deviation: new chart composables were written in `APP/progress/` rather than moving `APP/analytics/`'s, since those are still used by the not-yet-retired dance analytics screens (Phase 13)
+- [x] T097 [US4] Add session history with view and delete in `APP/progress/SessionHistoryScreen.kt` (FR-042)
+- [ ] T152 [US4] Handle session and pain-log deletion: owner delete rules, recompute of consistency record and patient summaries on delete, and a node:test test in `functions/test/deletionRecompute.test.js` (FR-042) — BLOCKED: owner-delete rules are done (confirmed in `firestore.rules`), but the recompute trigger depends on `functions/consistency.js` (Phase 9) and `functions/summaries.js` (Phase 7), neither of which exists yet; see `progress.md`
+- [x] T098 [US4] Add gentle clinician suggestion banner when the pain rule triggers in `APP/progress/ProgressScreen.kt` (FR-043)
 - [x] T099 [US4] Add pain logs rules to `firestore.rules` per matrix; cite `data-model.md` `Pain log.level` and `data-model.md` `Pain log.note`
 
 **Checkpoint**: US4 verified independently.

@@ -234,6 +234,41 @@ Run by the user: `cd rules-tests; npm install; npm test` (JAVA_HOME set to the A
 
 **T035 stays open**, as T020 did while it had `todo` controls: its description includes the "readable exercise" case, which needs the exercise rules (T052). Every other case it lists (scores, reps, consent) passes. **T049 stays open** for the same reason (`TODO(T052)` in `firestore.rules`). Both can be checked when T052 adds the rule and the `todo` becomes a real test.
 
+## 2026-12-08 - Phase 4: instrumented UI test on the phone (T036)
+
+First run (18:19, user's screenshot): `LiveSessionTest` 2 of 3 passed. `trackingLost_pausesCounting_andSaysHowToResume` failed on `assertTextContains("Paused")`: the rep count checks before it passed, but the `framingMessage` tag was on the banner's `Surface`, which does not merge its child `Text` into its own semantics node, so the node had no text. Fix in `ExerciseSessionScreen.kt` (`Banner`): the test tag moved from the `Surface` to the `Text`. No visible change.
+
+Second run by the user: `.\gradlew.bat :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.example.physiolens.exercise.LiveSessionTest"` on OPPO CPH2293, Android 13. Result file `app/build/outputs/androidTest-results/connected/debug/TEST-CPH2293 - 13-_app-.xml` (2026-12-08 18:20:32 SGT): **3 tests, 0 failures, 0 errors, 0 skipped** (`interruption_asksResumeOrDiscard`, `controls_areThere_andLargeEnough`, `trackingLost_pausesCounting_andSaysHowToResume`).
+
+Checked: T036. The manual device checks for T042, T043, T044, T046, T048 and the network check for T050 are in progress.
+
+## 2026-12-08 - Phase 4: manual device checks on the phone (T044)
+
+Reported by the user after running the debug build on OPPO CPH2293 (Android 13), from the manual checklist:
+- Row 9: airplane mode on, short Mini squat session, Finish: summary said "Saved on this phone. It will sync when you are online." - ok
+- Row 10: airplane mode off, back to Exercises: the session synced to `users/{uid}/exerciseSessions` - ok (real-device evidence for the T047 offline-then-sync path, SC-007)
+- Row 11: Ankle circles (demo, timer): timer counted, + reps, Finish, summary "Mode: Timer" - ok
+- Row 12: camera permission denied, start Mini squat: "Camera needed..." with "Use timer instead" - ok
+
+Checked: T044. The user also reported the Mini squat session as done (rows 1-8); per-row results for rows 1-8 and the network check (T050) are still to be confirmed, so T042, T043, T046, T048 and T050 stay open until then.
+
+## 2026-12-08 - Phase 4: remaining manual device checks (T042, T043, T046, T048, T050)
+
+Reported by the user ("all test and all good") for rows 1-8 of the manual checklist and the network check, on OPPO CPH2293 (Android 13), debug build:
+1. Camera permission, then "Hold still..." / step-into-view guidance (FR-020)
+2. Each squat counted and spoken (FR-021, FR-024)
+3. Forward lean shows and speaks "Keep your chest up"; that rep not counted as good form (FR-022, FR-023)
+4. Out of view shows "Paused...", counting resumes on return (US1 scenario 4)
+5. "I'm in pain" pauses and continues (US3 flow inside the session)
+6. Home then reopen shows Resume / Discard (T046)
+7. Speaker icon turns spoken cues off and on (T043)
+8. Finish shows the summary: reps, good form, time, range of motion (T048)
+- Network Inspector during a live session: no image uploads (T050, SC-010), alongside `NoFrameLeakTest` (4 pass in the Gradle unit run above).
+
+These results were reported by the user, not captured as screenshots or logs in the repository.
+
+Checked: T042, T043, T046, T048, T050. Phase 4 now has 17 of 20 checked. Still open: T031 (recorded fixtures with a human count; SC-002), T035 and T049 (readable-exercise rule, needs T052).
+
 ## 2026-12-08 - Phase 5 (US8): therapist verification, content rules and functions (T051-T055, T057-T059, T063, T149, T151)
 
 **Environment (this session, on the development PC):** JDK 17/23 on PATH, Android Studio JBR 21.0.10 used as `JAVA_HOME` for Gradle and the emulators; Node 24.8.0 (functions `engines` says 22; tests ran on 24); firebase-tools 15.24 (rules-tests `node_modules`). `functions/` and `rules-tests/` had no `node_modules`; installed with `npm ci` from the lockfiles (gitignored). No phone attached; an AVD `Pixel_9_Pro` exists.
@@ -399,3 +434,36 @@ The deployed Firebase project refused the public programs and exercises reads (`
 - The existing "Choose a username" prompt opens over Home for a new account. Not tested further.
 - Not checked on screen: a finished day, rest day, paused and welcome-back states (covered by `TodayPlanTest`, 11 of 11 on this phone).
 - Left running by me: the Firebase emulator processes (stopping them was not permitted from here).
+
+## 2026-12-08 - Phase 8 (US4): track pain and recovery progress (T091-T098, T152)
+
+Scope was Phase 8 only, chosen because it is safely parallel to a teammate's in-progress Phase 5 (US8) work: different package (`APP/progress/` vs `APP/therapist/`), and Phase 8's one rules task (T099) was already done. No Phase 5 files were touched.
+
+### What was built
+
+| Task | Change |
+|---|---|
+| T094 | `APP/progress/PainLogRecord.kt` (`PainLogRecord`, clamping `create()`, `PainLogMapper`), `FirestorePainLogStore.kt` (`RemotePainLogStore` + Hilt binding), `PainLogRepository.kt` (Room-first save, `syncPending()`), mirroring the proven Phase 4 `ExerciseSessionRepository` pattern |
+| T095 | `PainLogSheet.kt`: a skippable `ModalBottomSheet` (0-10 slider, optional note, Skip/Save) used both as the post-session prompt and for manual logging; `PainLogViewModel.save(uid, level, note, sessionId)`; wired into `ExercisesRoute.kt`'s `SUMMARY` pane so it shows once per saved session |
+| T096 | `Trends.kt` (pure functions: `TrendPeriod`, `computeTrends`, `painUpwardRule` - FR-043's average rise of 2+ over the last 3 sessions with pain data), `ProgressScreen.kt` (period selector, stat cards, a `Canvas`-based trend line chart), `ProgressViewModel` combining session and pain-log flows. **Recorded deviation**: the task's literal wording asks to move the chart composables out of `APP/analytics/`; those (`TimelineChart`/`StatCard`) are still used by the not-yet-retired dance analytics screens (Phase 13 retires them), so moving or deleting them now would break working behavior (constitution IV). New, smaller chart composables were written directly in `APP/progress/` instead, and `analytics/` was left untouched |
+| T097 | `SessionHistoryScreen.kt` (`SessionHistoryList`/`SessionHistoryRow`): past sessions newest first, tap to expand detail, delete button. `ExerciseSessionDao.deleteById`, `RemoteSessionStore.delete`, `FirestoreSessionStore.delete`, and `ExerciseSessionRepository.delete(uid, sessionId)` added (removes the local row first, best-effort remote delete) |
+| T098 | `ClinicianContactBanner` in `ProgressScreen.kt`: dismissible, shown only when `painUpwardRule` fires. Wording reviewed against constitution I (no diagnostic claim): "Your reported pain has been trending up recently... This is not a diagnosis. If you're concerned, consider checking in with your physiotherapist or another clinician." |
+| `AppRouter.kt` | `Screen.PROGRESS` now routes to `ProgressRoute(uid)` instead of the Phase-4-era placeholder |
+
+**T152 - blocked, not implemented.** Owner-delete rules for both `exerciseSessions` and `painLogs` are already in `firestore.rules` (confirmed by reading the file; no change needed). The task's other half - recomputing a consistency record and patient summaries on delete via a Cloud Function trigger - cannot be built now: `functions/consistency.js` (Phase 9) and `functions/summaries.js` (Phase 7) do not exist yet (confirmed with `grep`). A trigger calling into nonexistent modules would be a fake/placeholder implementation, which AGENTS.md and the engineering policy forbid. Left unchecked; revisit once Phase 7 and Phase 9 land.
+
+### Checks actually run (development PC)
+
+| Check | Command | Result |
+|---|---|---|
+| Compile | `.\gradlew.bat :app:compileDebugKotlin` | BUILD SUCCESSFUL (after fixing two real compile errors in `PainLogSheet.kt`: `ModalBottomSheet` needed `@OptIn(ExperimentalMaterial3Api::class)`, and `rememberSaveable` was imported from the wrong package) |
+| Unit tests (new) | `TrendsTest.kt`, `ExerciseSessionRepositoryTest.kt` (extended with `delete` cases) | 9 pass, 10 pass |
+| Unit tests (full suite) | `.\gradlew.bat :app:testDebugUnitTest` | **949 tests, 0 failures, 0 errors** (938 before Phase 8 plus 11 new: 9 `TrendsTest` + 2 new `delete` cases in `ExerciseSessionRepositoryTest`) |
+| Rules tests (T092) | `cd rules-tests; npm install; npm test` (JDK 21, `firebase emulators:exec --only firestore,storage --project demo-chorevo "node --test --test-concurrency=1"`) | `pain-logs.test.js` + `exercise-sessions.test.js`: **35 tests, 34 pass, 0 fail, 1 todo** (the pre-existing `TODO(T052)` readable-exercise case; unrelated to Phase 8). Script exited code 0 |
+| Instrumented UI tests (T093) | `.\gradlew.bat :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.physiolens.progress.PainLogTest` on a running AVD (`emulator-5554`, `adb devices`) | First run: 1 of 3 failed - `swipeRight()` on the Compose `Slider` test node did not reliably move its value in the emulator. Real bug in the test, found and fixed: switched to `performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }`, the documented reliable way to drive a Compose `Slider` in a test. Rerun: **3 of 3 pass** |
+
+Nothing is committed, deployed or pushed.
+
+### Checked
+
+T091, T092, T093, T094, T095, T096, T097, T098. **T152 stays unchecked** (blocker above).
