@@ -77,6 +77,7 @@ fun ExercisesRoute(
     var timerReason by rememberSaveable { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf<SavedSession?>(null) }
     val changeNotice by listVm.changeNotice.collectAsStateWithLifecycle()
+    val demo by listVm.demo.collectAsStateWithLifecycle()
     // The exercise a session started with. A newer version arriving in the list does not
     // change a session in progress (FR-095); it is used the next time the exercise is opened.
     var pinned by remember { mutableStateOf<Exercise?>(null) }
@@ -116,6 +117,11 @@ fun ExercisesRoute(
         }
     }
 
+    // The demo video is looked up when an exercise's detail shows (FR-011, FR-012).
+    LaunchedEffect(pane, exercise?.id) {
+        if (pane == ExercisePane.DETAIL) exercise?.let { listVm.loadDemo(it) }
+    }
+
     BackHandler(enabled = pane == ExercisePane.DETAIL || pane == ExercisePane.SUMMARY) { backToList() }
 
     if (pane != ExercisePane.LIST && exercise == null && !list.loading) {
@@ -125,7 +131,7 @@ fun ExercisesRoute(
     }
 
     when (pane) {
-        ExercisePane.LIST -> ExerciseList(
+        ExercisePane.LIST -> ExerciseLibraryScreen(
             state = list,
             audioOn = audioOn,
             onAudio = listVm::setAudio,
@@ -139,7 +145,8 @@ fun ExercisesRoute(
                 changeNotice = changeNotice,
                 onLive = { start(ex, ExercisePane.LIVE) },
                 onTimer = { timerReason = null; start(ex, ExercisePane.TIMER) },
-                onBack = ::backToList
+                onBack = ::backToList,
+                demo = demo
             )
         }
 
@@ -190,122 +197,5 @@ fun ExercisesRoute(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ExerciseList(
-    state: ExerciseListState,
-    audioOn: Boolean,
-    onAudio: (Boolean) -> Unit,
-    onRetry: () -> Unit,
-    onOpen: (Exercise) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxSize().testTag("exerciseList")) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Text("Exercises", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Text("Spoken cues", style = MaterialTheme.typography.bodyMedium)
-            Switch(
-                checked = audioOn,
-                onCheckedChange = onAudio,
-                modifier = Modifier.padding(start = 8.dp).testTag("audioCuesSwitch")
-            )
-        }
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            state.loadFailed && state.exercises.isEmpty() -> Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp).testTag("exerciseLoadError"),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("Exercises could not be loaded. Check your connection and try again.",
-                    style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp)) { Text("Try again") }
-            }
-            state.exercises.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                AnimatedEmptyState(
-                    icon = Icons.Outlined.FitnessCenter,
-                    title = "No exercises yet",
-                    message = "No physiotherapist has published exercises yet. Check back later."
-                )
-            }
-            else -> LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(state.exercises, key = { it.id }) { ex ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 72.dp)
-                            .clickable(role = Role.Button, onClickLabel = "Open ${ex.title}") { onOpen(ex) }
-                            .testTag("exercise_${ex.id}")
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(ex.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            val mode = if (ex.feedbackMode == FeedbackMode.LIVE) "Live feedback" else "Timer only"
-                            Text(listOf(ex.bodyArea, mode).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ExerciseDetail(
-    exercise: Exercise,
-    changeNotice: String?,
-    onLive: () -> Unit,
-    onTimer: () -> Unit,
-    onBack: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("exerciseDetail"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(exercise.title, style = MaterialTheme.typography.headlineSmall)
-        // Constitution I: content carries its author.
-        if (exercise.authorUsername.isNotBlank()) {
-            Text("By ${exercise.authorUsername}, physiotherapist", style = MaterialTheme.typography.bodyMedium)
-        }
-        // FR-095: what changed since this user last did it.
-        if (changeNotice != null) {
-            Card(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("exerciseChangeNotice")) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Updated since you last did it", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(changeNotice, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-        if (exercise.purpose.isNotBlank()) Text(exercise.purpose, style = MaterialTheme.typography.bodyMedium)
-        if (exercise.instructions.isNotEmpty()) {
-            Text("How to do it", style = MaterialTheme.typography.titleMedium)
-            exercise.instructions.forEachIndexed { i, step -> Text("${i + 1}. $step", style = MaterialTheme.typography.bodyLarge) }
-        }
-        if (exercise.commonMistakes.isNotEmpty()) {
-            Text("Common mistakes", style = MaterialTheme.typography.titleMedium)
-            exercise.commonMistakes.forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
-        }
-        // US3 scenario 4: every exercise shows its precautions before it starts.
-        PrecautionsPanel(precautions = exercise.precautions)
-        if (exercise.feedbackMode == FeedbackMode.LIVE) {
-            Button(onClick = onLive, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("startLive")) {
-                Text("Start with camera feedback")
-            }
-            OutlinedButton(onClick = onTimer, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("startTimer")) {
-                Text("Use a timer instead")
-            }
-        } else {
-            Button(onClick = onTimer, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("startTimer")) {
-                Text("Start")
-            }
-        }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
     }
 }

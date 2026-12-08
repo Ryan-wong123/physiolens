@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Short recovery education (T110, FR-011). General information only: no diagnosis, no
+  treatment advice. These texts MUST be reviewed by a physiotherapist before release; record the
+  reviewer in EducationCards.REVIEWED_BY when they have.
+-->
+<resources>
+    <string name="education_title">Good to know</string>
+    <string name="education_footer">General information only. It does not replace advice from your doctor or physiotherapist.</string>
+
+    <string name="education_pain_title">Effort, discomfort or pain?</string>
+    <string name="education_pain_body">Feeling your muscles work, or a mild stretch, can be a normal part of an exercise. Sharp, stabbing, burning or worsening pain is different. Stop if you feel it, and ask your doctor or physiotherapist before you try again.</string>
+
+    <string name="education_rest_title">Why rest days matter</string>
+    <string name="education_rest_body">Your body recovers between sessions. Rest days are part of your plan, not a missed day, and they do not break your streak. Some soreness after an exercise is common; if it gets worse or does not ease, tell your physiotherapist.</string>
+
+    <string name="education_pace_title">Go at your own pace</string>
+    <string name="education_pace_body">Slow, controlled movements usually matter more than speed or how many you do. If an exercise feels too hard, use the slower demo, do fewer repetitions and talk to your physiotherapist about changing it.</string>
+</resources>

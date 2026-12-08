@@ -115,7 +115,7 @@ class PainLogTest {
             form = Trends.formSeries(sessions, TrendPeriod.WEEK, now, 0),
             adherence = Trends.adherence(sessions, TrendPeriod.WEEK, now, 0)
         )
-        composeRule.setContent { PhysioLensTheme { ProgressScreen(state, {}, {}, {}, {}) } }
+        composeRule.setContent { PhysioLensTheme { ProgressScreen(state, onPeriod = {}, onLogPain = {}, onOpenHistory = {}, onClearMessage = {}) } }
         composeRule.onNodeWithTag("adherenceText").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Active on 1 of 7 days").assertIsDisplayed()
         composeRule.onNodeWithTag("painChart").performScrollTo().assertIsDisplayed()

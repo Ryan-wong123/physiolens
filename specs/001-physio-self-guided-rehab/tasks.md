@@ -269,11 +269,11 @@
 
 **Independent Test**: Open an exercise and find demo, steps, purpose, mistakes, precautions.
 
-- [ ] T106 [P] [US6] UI test for exercise detail content in `ATEST/exercise/ExerciseDetailTest.kt`
-- [ ] T107 [US6] Build the exercise library (browse by body area and goal, search by name, difficulty) in `APP/exercise/ExerciseLibraryScreen.kt` adapting `APP/dancelibrarylist/` discovery code (FR-010)
-- [ ] T108 [US6] Build exercise detail with demo, numbered steps, purpose, common mistakes, precautions and author attribution in `APP/exercise/ExerciseDetailScreen.kt` (FR-011, FR-013)
-- [ ] T109 [US6] Add slow-speed and replay controls to the demo player in `APP/core/SharedPlayerView.kt` (FR-012)
-- [ ] T110 [US6] Add short recovery education cards (pain versus discomfort, rest) as static resources in `app/src/main/res/` and `APP/exercise/EducationCards.kt`, reviewed by a physiotherapist before release
+- [x] T106 [P] [US6] UI test for exercise detail content in `ATEST/exercise/ExerciseDetailTest.kt` **Done 2026-12-09: `ExerciseDetailTest` (6 tests) pass on a device.**
+- [x] T107 [US6] Build the exercise library (browse by body area and goal, search by name, difficulty) in `APP/exercise/ExerciseLibraryScreen.kt` adapting `APP/dancelibrarylist/` discovery code (FR-010) **Done 2026-12-09: `ExerciseLibraryScreen.kt`, `ExerciseBrowse.kt` (12 unit tests); checked on a device.**
+- [x] T108 [US6] Build exercise detail with demo, numbered steps, purpose, common mistakes, precautions and author attribution in `APP/exercise/ExerciseDetailScreen.kt` (FR-011, FR-013) **Done 2026-12-09: `ExerciseDetailScreen.kt` (moved from `ExercisesRoute.kt`, adds difficulty, author and date, demo); checked on a device.**
+- [x] T109 [US6] Add slow-speed and replay controls to the demo player in `APP/core/SharedPlayerView.kt` (FR-012) **Done 2026-12-09: `DemoPlayer` in `SharedPlayerView.kt`; storage rule lets readers of an exercise watch its demo (rules deployed, 3 rules tests); speeds and replay checked on a device.**
+- [ ] T110 [US6] Add short recovery education cards (pain versus discomfort, rest) as static resources in `app/src/main/res/` and `APP/exercise/EducationCards.kt`, reviewed by a physiotherapist before release **Built 2026-12-09, left open: `EducationCards.kt` and `res/values/education_cards.xml` show on the library; texts still need a physiotherapist review (`EducationCards.REVIEWED_BY`) before this can be ticked.**
 
 **Checkpoint**: US6 verified.
 

@@ -28,6 +28,12 @@ interface ExerciseCatalog {
 
     /** The approved reference for a live exercise, or null when it cannot be loaded or read. */
     suspend fun reference(exercise: Exercise): ReferenceParseResult?
+
+    /**
+     * A playable address for the exercise's demo video (FR-011, FR-012), or null when it has none
+     * or it cannot be reached. Storage rules allow it for exercises the user can read.
+     */
+    suspend fun demoUrl(exercise: Exercise): String? = null
 }
 
 /**
@@ -78,6 +84,13 @@ class SeedAndStorageExerciseCatalog @Inject constructor(
             }.getOrNull()?.toString(Charsets.UTF_8)
         } ?: return@withContext null
         ExerciseReferenceParser.parse(text)
+    }
+
+    override suspend fun demoUrl(exercise: Exercise): String? = withContext(io) {
+        val path = exercise.demoVideoPath?.takeIf { it.startsWith("exerciseMedia/") } ?: return@withContext null
+        runCatching {
+            withTimeout(NETWORK_MS) { storage.reference.child(path).downloadUrl.await().toString() }
+        }.getOrNull()
     }
 
     private fun readAsset(path: String): String? =

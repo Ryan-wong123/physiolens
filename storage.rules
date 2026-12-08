@@ -23,6 +23,18 @@ service firebase.storage {
           || firestore.get(dancePath).data.educatorUid == request.auth.uid);
     }
 
+    // A demo is watchable by whoever can read the exercise (firestore.rules canReadContent):
+    // an access record for a private exercise, or a public, published, visible one.
+    function canWatchExerciseMedia(exerciseId) {
+      let accessPath = /databases/(default)/documents/exerciseAccess/$(exerciseId + '_' + request.auth.uid);
+      let exercisePath = /databases/(default)/documents/exercises/$(exerciseId);
+      return isSignedIn()
+        && (firestore.exists(accessPath)
+          || (firestore.get(exercisePath).data.visibility == 'public'
+            && firestore.get(exercisePath).data.status == 'published'
+            && firestore.get(exercisePath).data.get('hidden', false) == false));
+    }
+
     // Verified physiotherapist: a custom claim set only by Cloud Functions.
     // The profile `role` field is never used for access.
     function isVerifiedTherapist() {
@@ -115,11 +127,12 @@ service firebase.storage {
     }
 
     // Exercise demo media: exerciseMedia/{authorUid}/{exerciseId}/{file}.
-    // Only a verified therapist uploads, into their own folder. Others watch
-    // through the download URLs stored on public exercises; nobody lists a
-    // folder (it would reveal private exercises).
+    // Only a verified therapist uploads, into their own folder. A signed-in user
+    // watches a demo when they can read the exercise itself (public, published
+    // and not hidden, or an access record for a private one assigned to them);
+    // nobody lists a folder (it would reveal private exercises).
     match /exerciseMedia/{authorUid}/{exerciseId}/{fileName} {
-      allow get: if isOwner(authorUid);
+      allow get: if isOwner(authorUid) || canWatchExerciseMedia(exerciseId);
       allow list: if false;
       allow create, update: if isOwner(authorUid)
         && isVerifiedTherapist()

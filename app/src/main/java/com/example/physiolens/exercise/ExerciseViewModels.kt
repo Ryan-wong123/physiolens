@@ -17,6 +17,16 @@ data class ExerciseListState(
     val loadFailed: Boolean = false
 )
 
+/** The state of an exercise's demo video on the detail screen. */
+sealed interface DemoState {
+    /** The exercise has no demo video. */
+    data object None : DemoState
+    data object Loading : DemoState
+    /** The video could not be reached (offline or no access); the written steps still show. */
+    data object Unavailable : DemoState
+    data class Ready(val url: String) : DemoState
+}
+
 /** The exercises the user can start: published physiotherapist exercises (plus debug demos). */
 @HiltViewModel
 class ExerciseListViewModel @Inject constructor(
@@ -50,6 +60,24 @@ class ExerciseListViewModel @Inject constructor(
                 exercises = result.getOrDefault(emptyList()),
                 loadFailed = result.isFailure
             )
+        }
+    }
+
+    private val _demoUrl = MutableStateFlow<DemoState>(DemoState.None)
+
+    /** The open exercise's demo video, once looked up (FR-011, FR-012). */
+    val demo: StateFlow<DemoState> = _demoUrl.asStateFlow()
+
+    /** Looks up the demo video address for [exercise]; [DemoState.None] when it has no demo. */
+    fun loadDemo(exercise: Exercise) {
+        if (exercise.demoVideoPath.isNullOrBlank()) {
+            _demoUrl.value = DemoState.None
+            return
+        }
+        _demoUrl.value = DemoState.Loading
+        viewModelScope.launch {
+            val url = runCatching { catalog.demoUrl(exercise) }.getOrNull()
+            _demoUrl.value = if (url != null) DemoState.Ready(url) else DemoState.Unavailable
         }
     }
 

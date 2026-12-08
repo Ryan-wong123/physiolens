@@ -97,6 +97,40 @@ test("exercise media can be read by path only by its author and never listed", a
   await assertFails(listAll(ref(storageAs("patient"), "exerciseMedia/thera/ex1")));
 });
 
+// A demo is watchable by whoever can read the exercise (US6, FR-012).
+async function seedDemo(exerciseFields, withAccessFor) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "exercises/ex1"), { authorUid: "thera", title: "Bridge", ...exerciseFields });
+    if (withAccessFor) await setDoc(doc(ctx.firestore(), `exerciseAccess/ex1_${withAccessFor}`), { exerciseId: "ex1", patientUid: withAccessFor });
+  });
+  await uploadBytes(ref(storageAs("thera", THERAPIST), "exerciseMedia/thera/ex1/demo.mp4"), bytes(8), video);
+}
+const demo = (s) => ref(s, "exerciseMedia/thera/ex1/demo.mp4");
+
+test("any signed-in user watches the demo of a public, published, visible exercise; nobody signed out does", async () => {
+  await seedDemo({ visibility: "public", status: "published", hidden: false });
+  await assertSucceeds(getBytes(demo(storageAs("patient"))));
+  await assertFails(getBytes(demo(anon())));
+});
+
+test("the demo of a private exercise is watched only with an access record for that patient", async () => {
+  await seedDemo({ visibility: "private", status: "published", hidden: false }, "assigned");
+  await assertSucceeds(getBytes(demo(storageAs("assigned"))));
+  await assertFails(getBytes(demo(storageAs("patient"))));
+});
+
+test("the demo of a hidden, draft or missing exercise is not watchable by others", async () => {
+  await seedDemo({ visibility: "public", status: "published", hidden: true });
+  await assertFails(getBytes(demo(storageAs("patient"))));
+  await seedDemo({ visibility: "public", status: "draft", hidden: false });
+  await assertFails(getBytes(demo(storageAs("patient"))));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "exercises/ex1"), { authorUid: "thera", visibility: "public", status: "published" });
+  });
+  // `hidden` absent counts as not hidden.
+  await assertSucceeds(getBytes(demo(storageAs("patient"))));
+});
+
 test("an author can delete their media even after the claim is gone; others cannot", async () => {
   await uploadBytes(ref(storageAs("thera", THERAPIST), "exerciseMedia/thera/ex1/demo.mp4"), bytes(8), video);
   await assertFails(deleteObject(ref(storageAs("other", THERAPIST), "exerciseMedia/thera/ex1/demo.mp4")));
