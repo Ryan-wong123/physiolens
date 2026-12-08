@@ -382,12 +382,13 @@ private fun CueBanner(cue: FormCue?) {
 
 @Composable
 private fun Banner(text: String, tag: String, strong: Boolean = false, color: Color = Color(0xB3000000)) {
-    Surface(color = color, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().testTag(tag)) {
+    Surface(color = color, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        // The tag sits on the Text: a Surface does not merge its children's text into its own node.
         Text(
             text,
             color = Color.White,
             style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }
+            modifier = Modifier.padding(12.dp).testTag(tag).semantics { liveRegion = LiveRegionMode.Polite }
         )
     }
 }
