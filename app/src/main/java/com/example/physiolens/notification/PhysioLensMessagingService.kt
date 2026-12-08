@@ -50,7 +50,8 @@ class PhysioLensMessagingService : FirebaseMessagingService() {
         val pending = PendingIntent.getActivity(
             this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, NotificationChannels.GROUP_INVITES_CHANNEL_ID)
+        val channel = channelFor(message.data["type"])
+        val notification = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setContentTitle(title)
             .setContentText(body)
@@ -65,5 +66,17 @@ class PhysioLensMessagingService : FirebaseMessagingService() {
     companion object {
         /** `type` in the message data of a group invitation push. */
         const val TYPE_GROUP_INVITATION = "group_invitation"
+
+        /** `type` of the push sent to a patient when their therapist changes their plan. */
+        const val TYPE_ASSIGNMENT_UPDATE = "assignment_update"
+
+        /** `type` of the push sent to a therapist when a linked patient reports severe pain. */
+        const val TYPE_PAIN_ALERT = "pain_alert"
+
+        /** The notification channel for a push of this `type`. */
+        fun channelFor(type: String?): String = when (type) {
+            TYPE_ASSIGNMENT_UPDATE, TYPE_PAIN_ALERT -> NotificationChannels.THERAPIST_CHANNEL_ID
+            else -> NotificationChannels.GROUP_INVITES_CHANNEL_ID
+        }
     }
 }

@@ -30,6 +30,8 @@ test.after(async () => {
 
 test.beforeEach(async () => {
   await env.clearFirestore();
+  await env.withSecurityRulesDisabled((ctx) =>
+    setDoc(doc(ctx.firestore(), "exercises/ex1"), { authorUid: "t1", visibility: "public", status: "published", hidden: false }));
 });
 
 const as = (uid) => env.authenticatedContext(uid).firestore();

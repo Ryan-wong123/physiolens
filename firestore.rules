@@ -228,7 +228,8 @@ service cloud.firestore {
       // Exercise sessions (spec FR-027, FR-042; access matrix). Created once, only after
       // the safety consent exists (SC-004), never edited, deletable by the owner. They are
       // uploaded from the offline queue, so the start time is not tied to server time.
-      // TODO(T052): also require that the exercise is readable by the user (needs exercise rules).
+      // The exercise must exist and be readable by the user (own, public and published, or
+      // assigned through an access record), so a session cannot point at someone's private exercise.
       match /exerciseSessions/{sessionId} {
         function hasSafetyConsent() {
           return exists(/databases/$(database)/documents/users/$(uid)/consents/safety);
@@ -257,7 +258,12 @@ service cloud.firestore {
             && d.painEvents is list && d.painEvents.size() <= 20;
         }
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) && hasSafetyConsent() && validSession(request.resource.data);
+        function exerciseReadable(exerciseId) {
+          let path = /databases/$(database)/documents/exercises/$(exerciseId);
+          return exists(path) && canReadContent(get(path).data, 'exerciseAccess', exerciseId);
+        }
+        allow create: if isOwner(uid) && hasSafetyConsent() && validSession(request.resource.data)
+          && exerciseReadable(request.resource.data.exerciseId);
         allow update: if false;
         allow delete: if isOwner(uid);
       }
@@ -907,6 +913,63 @@ service cloud.firestore {
     match /programAccess/{accessId} {
       allow read: if signedIn()
         && (resource.data.patientUid == request.auth.uid || resource.data.therapistUid == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ── Therapist links (US9; spec FR-100 to FR-105, access matrix) ─────────────
+    // A link is created only by the acceptTherapistLink function after the patient accepts an
+    // invitation code. Either side may end it; only the patient changes what is shared.
+
+    // An invitation code is looked up one at a time by anyone signed in (the accept screen shows
+    // who it is from). No listing, and only the createTherapistInvite and accept functions write.
+    match /therapistInvites/{code} {
+      allow get: if signedIn();
+      allow list, write: if false;
+    }
+
+    match /therapistLinks/{linkId} {
+      function sharedChoicesOk(c) {
+        return c is map
+          && c.keys().hasOnly(['adherence', 'painTrend', 'formQuality', 'sessionHistory'])
+          && c.keys().hasAll(['adherence', 'painTrend', 'formQuality', 'sessionHistory'])
+          && c.adherence is bool && c.painTrend is bool && c.formQuality is bool && c.sessionHistory is bool;
+      }
+      function endsNow(uid) {
+        return request.resource.data.status == 'ended'
+          && request.resource.data.endedBy == uid
+          && request.resource.data.endedAt is int
+          && request.resource.data.endedAt > request.time.toMillis() - hourMs()
+          && request.resource.data.endedAt < request.time.toMillis() + hourMs();
+      }
+
+      allow read: if signedIn()
+        && (resource.data.therapistUid == request.auth.uid || resource.data.patientUid == request.auth.uid);
+      allow create, delete: if false;
+
+      // The patient: change what is shared or alerts while the link is active, or end it.
+      // The therapist: end it (nothing else).
+      allow update: if signedIn() && resource.data.status == 'active' && (
+        (resource.data.patientUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['sharedCategories', 'alertsOptIn', 'status', 'endedAt', 'endedBy'])
+          && sharedChoicesOk(request.resource.data.sharedCategories)
+          && request.resource.data.alertsOptIn is bool
+          && (request.resource.data.status == 'active'
+              ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt', 'endedBy'])
+              : endsNow(request.auth.uid)))
+        || (resource.data.therapistUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedAt', 'endedBy'])
+          && endsNow(request.auth.uid)));
+    }
+
+    // What a linked therapist may see: one document of the categories the patient shares, written
+    // only by Cloud Functions. The link is read on every access, so ending it cuts access at once.
+    // A suspended therapist's access to an active link is unchanged on purpose (no claim check).
+    match /patientSummaries/{linkId} {
+      allow read: if signedIn()
+        && exists(/databases/$(database)/documents/therapistLinks/$(linkId))
+        && get(/databases/$(database)/documents/therapistLinks/$(linkId)).data.status == 'active'
+        && get(/databases/$(database)/documents/therapistLinks/$(linkId)).data.therapistUid == request.auth.uid;
       allow write: if false;
     }
 

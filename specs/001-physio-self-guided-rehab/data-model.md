@@ -31,8 +31,8 @@ Rules: publishing a `public` item needs the verified therapist claim. Sets 1-10,
 
 | Entity | Where | Key fields |
 |---|---|---|
-| Invite code | F `therapistInvites/{code}` | therapistUid, createdAt, expiresAt (7 days), usedBy |
-| Link | F `therapistLinks/{therapistUid}_{patientUid}` | therapistUid, patientUid, status (`invited`, `active`, `ended`), sharedCategories {adherence, painTrend, formQuality, sessionHistory} (bool each), alertsOptIn (bool), createdAt, endedAt, endedBy |
+| Invite code | F `therapistInvites/{code}` | therapistUid, therapistUsername, createdAt, expiresAt (7 days), usedBy; code is 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`; Fn writes only |
+| Link | F `therapistLinks/{therapistUid}_{patientUid}` | therapistUid, patientUid, status (`invited`, `active`, `ended`), sharedCategories {adherence, painTrend, formQuality, sessionHistory} (bool each), alertsOptIn (bool), createdAt, endedAt, endedBy, therapistUsername, patientUsername (display only), assignment {enrollmentId, programId, programTitle, startDate, status, assignmentVersion, note, updatedAt} (Fn only; the therapist's pointer to the current assignment, since enrollments are private to the patient) |
 | Patient summary | F `patientSummaries/{linkId}` | adherence {plannedDays, completedDays, streak}, painTrend [{date, level}] (only if shared), formQuality [{date, goodRepRate}] (only if shared), recentSessions [{date, exerciseId, repsGood, repsTotal}] (<=30, only if shared), updatedAt; Fn only |
 
 State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side). Only the patient can set `sharedCategories` and `alertsOptIn`. Ended links keep no summary (Fn deletes it).

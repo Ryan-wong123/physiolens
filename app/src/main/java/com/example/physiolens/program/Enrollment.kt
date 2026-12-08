@@ -45,8 +45,12 @@ data class Enrollment(
     val startDate: LocalDate,
     val status: EnrollmentStatus,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** The assigning therapist's username, for display ("Assigned by @name"). */
+    val assignedByUsername: String? = null
 ) {
+    val isTherapistAssigned: Boolean get() = source == EnrollmentSource.THERAPIST
+
     fun titleOf(exerciseId: String): String = exerciseTitles[exerciseId]?.takeIf { it.isNotBlank() } ?: "Exercise"
 }
 
@@ -93,7 +97,8 @@ object EnrollmentMapper {
             startDate = start,
             status = status,
             createdAt = (m["createdAt"] as? Number)?.toLong() ?: 0L,
-            updatedAt = (m["updatedAt"] as? Number)?.toLong() ?: 0L
+            updatedAt = (m["updatedAt"] as? Number)?.toLong() ?: 0L,
+            assignedByUsername = m["assignedByUsername"] as? String
         )
     }
 }

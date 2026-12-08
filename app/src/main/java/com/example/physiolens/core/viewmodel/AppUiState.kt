@@ -11,7 +11,10 @@ enum class Screen {
     EXERCISES, PROGRESS,
 
     /** Therapist tabs; placeholders until the authoring and patient-link phases. */
-    MY_CONTENT, MY_PATIENTS;
+    MY_CONTENT, MY_PATIENTS,
+
+    /** Patient "My therapist", reached from Profile. */
+    MY_THERAPIST;
 
     /**
      * Where the system back gesture goes from this screen for a patient, or null
@@ -29,7 +32,7 @@ enum class Screen {
         val root = rootFor(role)
         return when {
             this == AUTH || this == root -> null
-            this == SETTINGS || this == WEEKLY_CHALLENGES -> PROFILE
+            this == SETTINGS || this == WEEKLY_CHALLENGES || this == MY_THERAPIST -> PROFILE
             else -> root
         }
     }

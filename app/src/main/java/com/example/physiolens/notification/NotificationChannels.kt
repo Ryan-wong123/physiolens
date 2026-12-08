@@ -12,6 +12,9 @@ object NotificationChannels {
     /** The ongoing notification shown while an uploaded dance is analysed in the background. */
     const val DANCE_ANALYSIS_CHANNEL_ID = "dance_analysis"
 
+    /** Plan changes from a physiotherapist and severe-pain alerts for them (T090); never any health detail. */
+    const val THERAPIST_CHANNEL_ID = "therapist_updates"
+
     /** Shown while a physiotherapist's demo video is analysed for live feedback (T061). */
     const val EXERCISE_ANALYSIS_CHANNEL_ID = "exercise_analysis"
 
@@ -36,6 +39,15 @@ object NotificationChannels {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "When someone invites you to a dance group"
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                THERAPIST_CHANNEL_ID,
+                "Physiotherapist updates",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "When a physiotherapist changes your plan, or a patient needs your attention"
             }
         )
         manager.createNotificationChannel(

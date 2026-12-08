@@ -44,4 +44,16 @@ object InviteQr {
             .addOnSuccessListener { barcode -> onResult(inviteCodeFromText(barcode.rawValue)) }
             .addOnFailureListener(onError)
     }
+
+    /** Like [scan] but hands over the raw text, for other kinds of code (therapist links). */
+    fun scanRaw(context: Context, onResult: (String?) -> Unit, onError: (Exception) -> Unit) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(context, options)
+            .startScan()
+            .addOnSuccessListener { barcode -> onResult(barcode.rawValue) }
+            .addOnFailureListener(onError)
+    }
 }

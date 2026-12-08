@@ -453,6 +453,9 @@ class AppViewModel @Inject constructor(
     /** Opens the therapist My Patients tab (placeholder until the patient-link phase). */
     fun openMyPatients() = _uiState.update { it.copy(screen = Screen.MY_PATIENTS) }
 
+    /** Opens the patient's "My therapist" screen (linking, sharing choices). */
+    fun openMyTherapist() = _uiState.update { it.copy(screen = Screen.MY_THERAPIST) }
+
     /** Opens the leaderboard screen to compare ranking metrics with other users. */
     fun openLeaderboard() = _uiState.update { it.copy(screen = Screen.LEADERBOARD) }
 

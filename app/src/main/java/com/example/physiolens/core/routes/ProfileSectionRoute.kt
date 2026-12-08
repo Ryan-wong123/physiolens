@@ -37,7 +37,8 @@ fun ProfileSectionRoute(
                 videoUploadsVm = videoUploadsVm,
                 profileVm = profileVm,
                 danceLibraryVm = danceLibraryVm,
-                weeklyChallengeVm = weeklyChallengeVm
+                weeklyChallengeVm = weeklyChallengeVm,
+                onOpenMyTherapist = appViewModel::openMyTherapist
             )
         }
 

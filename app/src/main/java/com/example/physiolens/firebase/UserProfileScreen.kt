@@ -104,7 +104,8 @@ fun UserProfileScreen(
     videoUploadsVm: VideoUploadsViewModel,
     profileVm: ProfileViewModel,
     danceLibraryVm: DanceLibraryListViewModel,
-    weeklyChallengeVm: WeeklyChallengeViewModel
+    weeklyChallengeVm: WeeklyChallengeViewModel,
+    onOpenMyTherapist: (() -> Unit)? = null
 ) {
     val brandTeal = PhysioLensTheme.colors.accent
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -266,6 +267,17 @@ fun UserProfileScreen(
                 onViewAll = onOpenWeeklyChallenges,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
+        }
+
+        // Patients link with a physiotherapist here (Phase 7, US9).
+        if (onOpenMyTherapist != null && profile.role == UserRole.PATIENT) {
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenMyTherapist,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                        .heightIn(min = 56.dp).testTag("openMyTherapist")
+                ) { Text("My therapist") }
+            }
         }
 
         // ── Tab row ───────────────────────────────────────────────────────

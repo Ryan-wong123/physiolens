@@ -92,6 +92,19 @@ fun TodayPlanScreen(
                 modifier = Modifier.testTag("planPosition")
             )
         }
+        if (enrollment.isTherapistAssigned) {
+            Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("assignedByCard")) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Assigned by ${enrollment.assignedByUsername?.let { "@$it" } ?: "your physiotherapist"}",
+                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("assignedBy")
+                    )
+                    enrollment.therapistNote?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("therapistNote"))
+                    }
+                }
+            }
+        }
         Text("Stop and get help if you feel sharp or unusual pain.", style = MaterialTheme.typography.bodySmall)
 
         state.message?.let {
@@ -117,9 +130,18 @@ fun TodayPlanScreen(
         }
 
         if (enrollment.status == EnrollmentStatus.PAUSED) {
-            PausedCard(onResume = actions.onResume, busy = state.busy)
+            PausedCard(onResume = actions.onResume, busy = state.busy, canResume = !enrollment.isTherapistAssigned)
         } else if (plan != null) {
             PlanBody(plan, enrollment, state.busy, actions)
+        }
+
+        // A therapist's plan is changed by the therapist; the person ends it by ending the link.
+        if (enrollment.isTherapistAssigned) {
+            Text(
+                "Your physiotherapist manages this plan. You can end the link under Profile, My therapist.",
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("therapistManaged")
+            )
+            return@Column
         }
 
         Text("Options", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -164,12 +186,16 @@ fun TodayPlanScreen(
 }
 
 @Composable
-private fun PausedCard(onResume: () -> Unit, busy: Boolean) {
+private fun PausedCard(onResume: () -> Unit, busy: Boolean, canResume: Boolean = true) {
     Card(Modifier.fillMaxWidth().testTag("programPaused")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your program is paused", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Nothing is lost. Resume whenever you are ready and you carry on where you stopped.", style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onResume, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("planResume")) { Text("Resume") }
+            Text(
+                if (canResume) "Nothing is lost. Resume whenever you are ready and you carry on where you stopped."
+                else "Your physiotherapist paused this plan. They will resume it when you are ready.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (canResume) Button(onClick = onResume, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("planResume")) { Text("Resume") }
         }
     }
 }

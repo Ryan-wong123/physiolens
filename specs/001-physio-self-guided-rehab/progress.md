@@ -399,3 +399,59 @@ The deployed Firebase project refused the public programs and exercises reads (`
 - The existing "Choose a username" prompt opens over Home for a new account. Not tested further.
 - Not checked on screen: a finished day, rest day, paused and welcome-back states (covered by `TodayPlanTest`, 11 of 11 on this phone).
 - Left running by me: the Firebase emulator processes (stopping them was not permitted from here).
+
+## 2026-12-08 - Phase 7 (US9): therapist links, consent-scoped summaries, assignment (in progress)
+
+**Done and verified: backend, rules, Android logic.** T077-T080, T082-T086 ticked. All T077-T090 ticked. T088 verified by a UI test of the invite code and QR (phone); T090 by `TherapistChannelTest` (channel exists, HIGH importance, chosen by push type) plus the function tests of the neutral payload. A real FCM push to a device was not sent.
+
+**What was built**
+- `functions/links.js`: `createTherapistInvite` (8-character code, 7 days, max 20 open), `acceptTherapistLink` (patient's choices, default none), `assignProgram` (snapshot enrollment, per-patient adjustments, ends the patient's other open enrollments, records `assignment` on the link), `updateAssignment` (note, active, paused, ended), `accessOnAssignment`. All callables `enforceAppCheck: true`, generic errors.
+- `functions/summaries.js`: `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink`; only shared categories are written; the summary is deleted when the link ends or nothing is shared.
+- `functions/painAlert.js`: level >= 8 or a severe pain event, only when the link is active and the patient opted in, 3 per patient per day, neutral wording (username only).
+- `firestore.rules`: `therapistInvites` (clients never write), `therapistLinks` (patient edits sharing and may end; therapist may only end; no re-activation), `patientSummaries` (read by the link's therapist while the link is active, re-checked on every read).
+- App (`therapist/`): `TherapistLink.kt`, `LinkRepository.kt`, `LinkViewModels.kt`, `PatientLinkScreen.kt`, `MyPatientsScreen.kt`, `PatientDetailScreen.kt`, `AssignProgramScreen.kt`, `LinkRoutes.kt`; "My therapist" button on Profile for patients (`Screen.MY_THERAPIST`); "Assigned by @name" and the therapist's note on Today's plan, with the self-only actions (pause, restart, choose another, stop, resume) hidden for therapist plans; `InviteQr.scanRaw`; a `therapist_updates` notification channel chosen by push `type` (`assignment_update`, `pain_alert`).
+
+**Verification actually run**
+| Check | Result |
+|---|---|
+| `node --test` in `functions/` | 316 pass, 0 fail (links 32, summaries 19, painAlert 11) |
+| Rules suite (emulators, JDK 21, `--test-concurrency=1`) | 220 tests: 219 pass, 0 fail, 1 todo (T035, Phase 4); `therapist-links.test.js` 24 tests, mutation checked |
+| `:app:testDebugUnitTest` | 1108 tests, 0 failures, 0 errors; `LinkTest.kt` adds 22 (11 repository and code tests, 11 view model tests) |
+| `compileDebugKotlin`, `compileDebugAndroidTestKotlin` | clean |
+| `LinkAssignTest` (3 tests) on the phone R5GL43QPYMB | First attempt failed only because the phone was locked ("No compose hierarchies found"). After unlocking: OK, 3 of 3 (patient links, shares only what is on, ends the link; therapist detail shows only shared categories; assign with a per-patient change). |
+
+**Not verified / limitations**
+- On-screen check of the new screens and of the `assignment_update` / `pain_alert` push on a device: not done.
+- The Phase 7 rules and functions are NOT deployed (rules and functions need a separate authorization). Linking on the live backend will fail until they are.
+- The therapist UI changes the note and the state of an assignment; it does not re-adjust the schedule after assigning (assign again instead).
+- The invite document is written by a function only (the access matrix row said "verified therapist create"; the matrix is updated to match).
+- Candidate follow-up: the link list reads on demand; there is no live update when a patient changes sharing while the therapist is on the screen.
+
+**Deployed (2026-12-08, authorised by the user): `chorevo-dea05`** Firestore rules and the eight new functions only (`createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment`, `accessOnAssignment`, `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink`); all created successfully. No existing function was redeployed. The CLI first timed out reading the functions code; it worked with `FUNCTIONS_DISCOVERY_TIMEOUT=120`. The deployed callables have not been called from the app against the live project; the first live check is still to do. Instrumented tests after this: `LinkAssignTest` 4 of 4 and `TherapistChannelTest` 1 of 1 on the phone. Nothing committed.
+
+**Live check on the phone against `chorevo-dea05` (2026-12-08, signed in as an existing patient account):** Profile shows the new "My therapist" button; the screen loaded the patient's links under the deployed rules ("You are not linked with a physiotherapist"); a made-up code returned "That code was not found" (the deployed `therapistInvites` read rule answered; nothing was written or linked). NOT done: creating an invite, accepting it, assigning a program, and receiving a real push. Those need a verified therapist account on the live project, and signing in or creating one means entering a password, which I do not do. Still open: the first live end-to-end link and assign run, and a real FCM push.
+
+**First live link-and-assign run on `chorevo-dea05` (2026-12-09, phone R5GL43QPYMB; test accounts physio3 = therapist, patient1 = patient; the user typed every password)**
+
+| Step | Result |
+| --- | --- |
+| Therapist verification | The review script needed owner credentials (`gcloud auth application-default login`) and an admin uid; `functions/scripts/bootstrap-admin.js` granted the `admin` claim to the reviewer, then `reviewTherapist.js` verified physio3. After sign-out and sign-in the app shows "Verified physiotherapist". |
+| Missing deployments found | `submitTherapistVerification` and `reviewTherapist` (and `purgeRejectedVerifications`) had never been deployed, so the Verify form failed; deployed. `purgeVerificationDocs` is NOT deployed: it has a retry policy and Firebase needs `--force` for that (billing risk), not authorised. The six exercise/program count and derived-field triggers are also not deployed. |
+| App Check | The debug build could not get a token (403), so every enforced callable was rejected (`app: MISSING`). The phone's debug token was added in the Firebase console (App Check, Manage debug tokens). The app itself still shows "Not registered" in App Check; a release build needs Play Integrity registered. |
+| Storage rules | The live bucket still had the 6 Dec rules with no `exerciseMedia` rule, so saving an exercise failed with 403. A diff showed the repo file only adds rules (`exerciseMedia`, `exerciseRefs`, `verification`); deployed. Saving then worked. |
+| Authoring | Exercise "exercise1" and program "TEST Knee basics" (private to my patients) created and published in the app. |
+| Invite and accept | `createTherapistInvite` returned a code; patient1 accepted with all four categories and alerts on. Link `active`; `summaryFromLink` wrote `patientSummaries/{linkId}` within about 6 s. |
+| Assign | `assignProgram` ran with App Check VALID; `assignment` is on the link; `accessOnAssignment` created 2 access records (program and exercise). Patient side shows "Assigned by @physio3" with the note, the exercise, and the therapist-managed text. |
+| updateAssignment | Editing the note ran with App Check VALID and the app showed "The patient was told their plan changed." |
+| Push | The function sent nothing: push tokens are stored under the signed-in user and removed at logout, and patient1 was signed out (0 tokens). The device half was checked separately: the exact payload (`PhysioLens`, "Your physiotherapist updated your plan.", `type: assignment_update`) sent by FCM from the Admin SDK to the phone's live token arrived on channel `therapist_updates` at importance High with that title and text. |
+
+**Closed 2026-12-09:**
+
+- Function push in one run: patient1 had no token, so a clearly labelled stand-in token (the phone's live token, `standIn: true`) was written under patient1, physio3 saved a note, and "Your physiotherapist updated your…" arrived on channel `therapist_updates`. The stand-in was deleted (patient1 has 0 tokens).
+- `pain_alert` push: a severe test pain log (level >= 8) produced the push on the therapist's phone on `therapist_updates`; the test log and `painAlertCounts` doc were deleted.
+- Live link list: `MyPatientsViewModel.refresh()` re-reads links every 15 s while the screen is visible (`LinkRefresh.INTERVAL_MS`), silently, and refetches the open patient's summary when sharing changes. Unit tests `aRefreshPicksUpNewLinksAndSharingChangesWithoutASpinner` and `aFailedRefreshKeepsWhatIsOnScreenAndShowsNoError` pass (13 in `LinkViewModelsTest`). On the phone, sharing was changed from the Admin SDK (stand-in for the patient) and the list changed from four categories to "Shares: adherence" within 22 s with no interaction; sharing was then restored.
+- Rules-test todo: session create now requires a readable exercise (T049 ticked); 225 pass, 0 fail, 0 todo. Not yet deployed to `chorevo-dea05` (needs authorization).
+
+**Also closed 2026-12-09:** `LinkAssignTest` ran on the phone (SM-A576B), 4 of 4 passed. `firestore.rules` with the readable-exercise check was deployed to `chorevo-dea05`; as patient1 on the phone, a Timer session on "exercise1" from Today showed "Saved to your account", the `exerciseSessions` doc exists in Firestore (mode `timer`), and `summaryFromSession` updated the patient summary (`completedDays` 1). The seven functions that were missing (`purgeVerificationDocs` with `--force`, and the exercise and program derived-field, like-count and comment-count triggers) were deployed; none was exercised live.
+
+**Not done:** nothing committed. Test data left in the live project: accounts physio1, physio3, patient1, the invite, link, enrollment, exercise "exercise1", program "TEST Knee basics" and the App Check debug token "my phone".

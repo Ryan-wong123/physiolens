@@ -116,7 +116,7 @@
 - [x] T046 [US1] Implement interruption handling (call or app switch pauses, resume or discard) in `ExerciseSessionViewModel.kt`
 - [x] T047 [US1] Implement `ExerciseSessionRepository` saving to Room first and syncing to `users/{uid}/exerciseSessions`, adapting `APP/firebase/AutoRetryUploaderService.kt`, with no duplicates after reconnect in `APP/exercise/ExerciseSessionRepository.kt`; cite `data-model.md` `Exercise session.painEvents` (FR-027, SC-007)
 - [x] T048 [US1] Add session summary screen (reps, good-form reps, duration, range of motion) in `APP/exercise/SessionSummaryScreen.kt` (FR-023)
-- [ ] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); **Partly done early (2026-12-08): consent gate, field limits, create-once and owner delete are in `firestore.rules` and tested in `rules-tests/consent-gate.test.js`; still open: the "exercise must be readable by the user" check, which needs the exercise rules (T052), marked `TODO(T052)` in the rules.** cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
+- [x] T049 [US1] Add Firestore rules for `users/{uid}/exerciseSessions` per matrix in `firestore.rules` (consent required, create only); **Partly done early (2026-12-08): consent gate, field limits, create-once and owner delete are in `firestore.rules` and tested in `rules-tests/consent-gate.test.js`; the "exercise must be readable by the user" check was closed 2026-12-09 in `firestore.rules` (`exerciseReadable`: own, public and published, or an access record) and tested in `rules-tests/exercise-sessions.test.js` (225 pass, 0 fail, 0 todo).** cite `data-model.md` `Exercise session.repsGood`, `Exercise session.formScore`, `Exercise session.mode`; allow owner delete (FR-042)
 - [x] T050 [US1] Verify no camera frame is stored or transmitted: add a unit or instrumented check and manual network trace note in `TEST/exercise/NoFrameLeakTest.kt` (FR-025, SC-010)
 
 **Checkpoint**: US1 verified independently using seeded exercises and fixtures.
@@ -193,23 +193,23 @@
 
 ### Tests
 
-- [ ] T077 [P] [US9] node:test tests for `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/test/links.test.js`
-- [ ] T078 [P] [US9] node:test tests for `summaryFromSession` (only shared categories, delete on end, idempotent) in `functions/test/summaries.test.js`
-- [ ] T079 [P] [US9] node:test tests for `painAlert` (threshold, opt-in, rate limit, neutral payload) in `functions/test/painAlert.test.js`
-- [ ] T080 [P] [US9] Rules tests for links, invites, summaries, access records, including all denial cases in `contracts/firestore-access-matrix.md` in `rules-tests/therapist-links.test.js` (SC-015, SC-016); include a case showing a suspended therapist's access is unchanged while the link is active
-- [ ] T081 [P] [US9] UI test for invite, accept and assign flow in `ATEST/therapist/LinkAssignTest.kt`
+- [x] T077 [P] [US9] node:test tests for `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/test/links.test.js`
+- [x] T078 [P] [US9] node:test tests for `summaryFromSession` (only shared categories, delete on end, idempotent) in `functions/test/summaries.test.js`
+- [x] T079 [P] [US9] node:test tests for `painAlert` (threshold, opt-in, rate limit, neutral payload) in `functions/test/painAlert.test.js`
+- [x] T080 [P] [US9] Rules tests for links, invites, summaries, access records, including all denial cases in `contracts/firestore-access-matrix.md` in `rules-tests/therapist-links.test.js` (SC-015, SC-016); include a case showing a suspended therapist's access is unchanged while the link is active
+- [x] T081 [P] [US9] UI test for invite, accept and assign flow in `ATEST/therapist/LinkAssignTest.kt`
 
 ### Implementation
 
-- [ ] T082 [US9] Add rules for `therapistInvites`, `therapistLinks`, `patientSummaries`, `exerciseAccess`, `programAccess` in `firestore.rules`; cite `data-model.md` `Link.sharedCategories`, `Link.status`
-- [ ] T083 [US9] Implement `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/links.js` and export in `functions/index.js` (FR-100, FR-101); cite `data-model.md` `Invite code.expiresAt`; callables set `enforceAppCheck: true`; `acceptTherapistLink` takes the patient's chosen `sharedCategories` and `alertsOptIn` and the node:test tests check it
-- [ ] T084 [US9] Implement `accessOnAssignment` trigger in `functions/links.js` for access records on assignment start and end (R4)
-- [ ] T085 [US9] Implement `summaryFromSession` trigger in `functions/summaries.js` building `patientSummaries/{linkId}` from shared categories only; also runs on pain log create or delete, session delete and link updates; deletes on end (FR-102, FR-103); cite `data-model.md` `Patient summary.recentSessions`
-- [ ] T086 [US9] Implement `painAlert` trigger in `functions/painAlert.js` with neutral push and rate limit (FR-104, R13)
-- [ ] T087 [US9] Build patient "My therapist" screens: accept invite by code (and ask which categories to share, default none, before activating), sharing toggles per category, alerts toggle, end link, in `APP/therapist/PatientLinkScreen.kt` and `LinkRepository.kt` (FR-100, FR-102, FR-104)
-- [ ] T088 [US9] Build therapist "My Patients" list, invite creation (code and QR using `APP/community/InviteQr.kt`), and patient detail view of the summary in `APP/therapist/MyPatientsScreen.kt` and `PatientDetailScreen.kt` (FR-105)
-- [ ] T089 [US9] Build assign-program flow with per-patient adjustments and note in `APP/therapist/AssignProgramScreen.kt`; show assigning therapist in the patient's plan in `APP/program/TodayPlanScreen.kt` (FR-101, constitution I)
-- [ ] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/PhysioLensMessagingService.kt` and `functions/links.js`
+- [x] T082 [US9] Add rules for `therapistInvites`, `therapistLinks`, `patientSummaries`, `exerciseAccess`, `programAccess` in `firestore.rules`; cite `data-model.md` `Link.sharedCategories`, `Link.status`
+- [x] T083 [US9] Implement `createTherapistInvite`, `acceptTherapistLink`, `assignProgram`, `updateAssignment` in `functions/links.js` and export in `functions/index.js` (FR-100, FR-101); cite `data-model.md` `Invite code.expiresAt`; callables set `enforceAppCheck: true`; `acceptTherapistLink` takes the patient's chosen `sharedCategories` and `alertsOptIn` and the node:test tests check it
+- [x] T084 [US9] Implement `accessOnAssignment` trigger in `functions/links.js` for access records on assignment start and end (R4)
+- [x] T085 [US9] Implement `summaryFromSession` trigger in `functions/summaries.js` building `patientSummaries/{linkId}` from shared categories only; also runs on pain log create or delete, session delete and link updates; deletes on end (FR-102, FR-103); cite `data-model.md` `Patient summary.recentSessions`
+- [x] T086 [US9] Implement `painAlert` trigger in `functions/painAlert.js` with neutral push and rate limit (FR-104, R13)
+- [x] T087 [US9] Build patient "My therapist" screens: accept invite by code (and ask which categories to share, default none, before activating), sharing toggles per category, alerts toggle, end link, in `APP/therapist/PatientLinkScreen.kt` and `LinkRepository.kt` (FR-100, FR-102, FR-104)
+- [x] T088 [US9] Build therapist "My Patients" list, invite creation (code and QR using `APP/community/InviteQr.kt`), and patient detail view of the summary in `APP/therapist/MyPatientsScreen.kt` and `PatientDetailScreen.kt` (FR-105)
+- [x] T089 [US9] Build assign-program flow with per-patient adjustments and note in `APP/therapist/AssignProgramScreen.kt`; show assigning therapist in the patient's plan in `APP/program/TodayPlanScreen.kt` (FR-101, constitution I)
+- [x] T090 [US9] Notify the patient of assignment changes (neutral wording) via `APP/notification/PhysioLensMessagingService.kt` and `functions/links.js`
 
 **Checkpoint**: US9 verified independently; P1 scope complete.
 

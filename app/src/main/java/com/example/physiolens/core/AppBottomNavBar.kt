@@ -85,7 +85,7 @@ enum class BottomNavItem(val label: String, val contentDescription: String) {
             Screen.MY_CONTENT -> MY_CONTENT
             Screen.MY_PATIENTS -> MY_PATIENTS
             Screen.COMMUNITY -> COMMUNITY
-            Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES -> PROFILE
+            Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES, Screen.MY_THERAPIST -> PROFILE
         }
     }
 }

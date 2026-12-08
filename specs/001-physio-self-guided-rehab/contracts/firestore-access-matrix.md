@@ -18,7 +18,7 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `exercises/{id}/likes/{uid}`, `comments/{id}` | whoever can read the exercise; hidden comments only to author, exercise author, admin | as the old dance rules | text 1-1000; no edits; author or exercise owner may delete |
 | `programs/{id}` (+ likes, comments) | same pattern as exercises, with `programAccess` | create and update: verified therapist author only (same version and server-field rules as exercises); author may delete without the claim | weeks <= durationWeeks <= 26 and at least one week when published (rules); items <=200 total, per-item limits and referenced exercises existing are checked by `programDerivedFields`, which hides an invalid program until fixed |
 | `exerciseAccess/*`, `programAccess/*` | the patient it names, the therapist it names | Fn only | |
-| `therapistInvites/{code}` | single get by any signed-in user | verified therapist create; patient may set `usedBy` once via accept flow (Fn) | expires in 7 days |
+| `therapistInvites/{code}` | single get by any signed-in user | Fn only (`createTherapistInvite` for a verified therapist; `acceptTherapistLink` sets `usedBy` once); clients never write | expires in 7 days |
 | `therapistLinks/{linkId}` | the therapist and the patient of that link | create: Fn (accept flow); patient may update `sharedCategories`, `alertsOptIn`, `status` -> `ended`; therapist may update `status` -> `ended` only | no other field changes |
 | `patientSummaries/{linkId}` | therapist of the link while link active (suspension does not change this) | Fn only | |
 | `adminQueue/{id}` | admin only | Fn only | type `verification` or `report`; ids and paths only, no health data |

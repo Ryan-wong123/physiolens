@@ -33,6 +33,8 @@ test.beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled((ctx) =>
     setDoc(doc(ctx.firestore(), "users/u1/consents/safety"), { version: 1, acknowledgedAt: Date.now() }));
+  await env.withSecurityRulesDisabled((ctx) =>
+    setDoc(doc(ctx.firestore(), "exercises/ex1"), { authorUid: "t1", visibility: "public", status: "published", hidden: false }));
 });
 
 const as = (uid) => env.authenticatedContext(uid).firestore();
@@ -176,7 +178,38 @@ test("a user cannot create a session under someone else's path", async () => {
 
 // ── Still open ─────────────────────────────────────────────────────────────
 
-test("the exercise must be readable by the user", { todo: "needs the exercise rules (T052); see TODO(T052) in firestore.rules" }, async () => {
-  // When T052 lands: create a private exercise owned by another therapist with no access record
-  // for u1, then assertFails(setDoc(ref(as("u1")), live({ exerciseId: "private-ex" }))).
+/** Writes a document with the rules off (exercise and access fixtures). */
+const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+
+test("a session for a private exercise of another therapist with no access record is refused", async () => {
+  await seed("exercises/private-ex", { authorUid: "t1", visibility: "private", status: "published", hidden: false });
+  await assertFails(setDoc(ref(as("u1")), live({ exerciseId: "private-ex" })));
+});
+
+test("an access record from an assignment makes the private exercise usable", async () => {
+  await seed("exercises/private-ex", { authorUid: "t1", visibility: "private", status: "published", hidden: false });
+  await seed("exerciseAccess/private-ex_u1", { exerciseId: "private-ex", patientUid: "u1", therapistUid: "t1", createdAt: Date.now() });
+  await assertSucceeds(setDoc(ref(as("u1")), live({ exerciseId: "private-ex" })));
+});
+
+test("someone else's access record does not open the exercise", async () => {
+  await seed("exercises/private-ex", { authorUid: "t1", visibility: "private", status: "published", hidden: false });
+  await seed("exerciseAccess/private-ex_u2", { exerciseId: "private-ex", patientUid: "u2", therapistUid: "t1", createdAt: Date.now() });
+  await assertFails(setDoc(ref(as("u1")), live({ exerciseId: "private-ex" })));
+});
+
+test("a draft or hidden public exercise is not usable", async () => {
+  await seed("exercises/draft-ex", { authorUid: "t1", visibility: "public", status: "draft", hidden: false });
+  await seed("exercises/hidden-ex", { authorUid: "t1", visibility: "public", status: "published", hidden: true });
+  await assertFails(setDoc(ref(as("u1"), "u1", "s1"), live({ exerciseId: "draft-ex" })));
+  await assertFails(setDoc(ref(as("u1"), "u1", "s2"), live({ exerciseId: "hidden-ex" })));
+});
+
+test("a session for an exercise that does not exist is refused", async () => {
+  await assertFails(setDoc(ref(as("u1")), live({ exerciseId: "no-such-exercise" })));
+});
+
+test("the author of a private exercise can log sessions for it", async () => {
+  await seed("exercises/mine", { authorUid: "u1", visibility: "private", status: "draft", hidden: false });
+  await assertSucceeds(setDoc(ref(as("u1")), live({ exerciseId: "mine" })));
 });

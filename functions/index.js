@@ -633,3 +633,93 @@ exports.programCommentCount = onDocumentWritten(
   { document: "programs/{programId}/comments/{commentId}", region: "us-central1" },
   (event) => content.refreshCommentCount(getFirestore(), `programs/${event.params.programId}`)
 );
+
+// ── Therapist links, assignments and consent-scoped summaries (spec US9; T083-T090) ──
+const { requireTherapist } = require("./roles");
+const links = require("./links");
+const summaries = require("./summaries");
+const painAlerts = require("./painAlert");
+
+/** A verified therapist creates a 7-day invitation code. */
+exports.createTherapistInvite = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireTherapist(request);
+  const out = await links.createInvite(getFirestore(), uid, Date.now());
+  logger.info("Invitation code created", { therapistUid: uid });
+  return out;
+});
+
+/** A patient accepts a code, choosing what to share (default nothing) and whether to alert. */
+exports.acceptTherapistLink = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireSignedIn(request);
+  const out = await links.acceptInvite(getFirestore(), uid, request.data, Date.now());
+  logger.info("Therapist link accepted", { patientUid: uid });
+  return out;
+});
+
+/** A verified therapist assigns one of their published programs to a linked patient. */
+exports.assignProgram = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireTherapist(request);
+  const db = getFirestore();
+  const out = await links.assignProgram(db, uid, request.data, Date.now());
+  await links.pushToUser(db, getMessaging(), request.data.patientUid, links.ASSIGNMENT_PUSH).catch((e) => logger.warn("Assignment push failed", describeError(e)));
+  logger.info("Program assigned", { therapistUid: uid, patientUid: request.data.patientUid });
+  return out;
+});
+
+/** A verified therapist changes an assigned plan and the patient is told, in neutral words. */
+exports.updateAssignment = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireTherapist(request);
+  const db = getFirestore();
+  const out = await links.updateAssignment(db, uid, request.data, Date.now());
+  await links.pushToUser(db, getMessaging(), request.data.patientUid, links.ASSIGNMENT_PUSH).catch((e) => logger.warn("Assignment push failed", describeError(e)));
+  logger.info("Assignment updated", { therapistUid: uid, patientUid: request.data.patientUid });
+  return out;
+});
+
+/** Private exercises and programs become readable to the assigned patient, and stop when the assignment ends. */
+exports.accessOnAssignment = onDocumentWritten(
+  { document: "users/{uid}/enrollments/{enrollmentId}", region: "us-central1" },
+  async (event) => {
+    const before = event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    const out = await links.syncAccess(getFirestore(), event.params.uid, event.params.enrollmentId, before, after, Date.now());
+    if (out.created || out.removed) logger.info("Access records synced", { patientUid: event.params.uid, ...out });
+  }
+);
+
+const createdOrDeleted = (event) => event.data.before.exists !== event.data.after.exists;
+
+/** A session was saved or deleted: refresh what linked therapists may see. */
+exports.summaryFromSession = onDocumentWritten(
+  { document: "users/{uid}/exerciseSessions/{sessionId}", region: "us-central1" },
+  async (event) => {
+    if (!createdOrDeleted(event)) return;
+    await summaries.rebuildForPatient(getFirestore(), event.params.uid, Date.now());
+    if (event.data.after.exists && painAlerts.hasSeverePainEvent(event.data.after.data())) {
+      const out = await painAlerts.sendPainAlert(getFirestore(), getMessaging(), event.params.uid, Date.now());
+      logger.info("Pain alert", { patientUid: event.params.uid, ...out });
+    }
+  }
+);
+
+/** A pain log was added or deleted: refresh the summary and, for a severe one, alert opted-in therapists. */
+exports.summaryFromPainLog = onDocumentWritten(
+  { document: "users/{uid}/painLogs/{logId}", region: "us-central1" },
+  async (event) => {
+    if (!createdOrDeleted(event)) return;
+    await summaries.rebuildForPatient(getFirestore(), event.params.uid, Date.now());
+    if (event.data.after.exists && painAlerts.isSevereLog(event.data.after.data())) {
+      const out = await painAlerts.sendPainAlert(getFirestore(), getMessaging(), event.params.uid, Date.now());
+      logger.info("Pain alert", { patientUid: event.params.uid, ...out });
+    }
+  }
+);
+
+/** A link was created, changed (categories turned on or off) or ended: rebuild or delete its summary. */
+exports.summaryFromLink = onDocumentWritten(
+  { document: "therapistLinks/{linkId}", region: "us-central1" },
+  async (event) => {
+    const after = event.data.after.exists ? event.data.after.data() : null;
+    await summaries.rebuildSummary(getFirestore(), after, event.params.linkId, Date.now());
+  }
+);
