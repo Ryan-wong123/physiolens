@@ -306,7 +306,7 @@ fun SettingsScreen(
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             SafetyNoticeScreen(
-                state = SafetyUiState(),
+                state = SafetyUiState(role = currentProfile.role),
                 onUnderstood = {},
                 onReadiness = {},
                 onAcknowledge = {},

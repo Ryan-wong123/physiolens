@@ -1,5 +1,7 @@
 package com.example.physiolens.safety
 
+import com.example.physiolens.firebase.UserRole
+
 /**
  * Safety notice, readiness check and pain rules (spec FR-002 to FR-008).
  *
@@ -23,8 +25,23 @@ object SafetyCopy {
         "Mild effort or stretching is common. Pain that is getting worse is not."
     )
 
+    /** The notice a physiotherapist sees: their professional responsibilities, not a patient's readiness. */
+    val THERAPIST_NOTICE_POINTS: List<String> = listOf(
+        "PhysioLens supports your work. It does not replace your clinical judgement or your assessment of a patient.",
+        "Exercises and programs you publish are general guidance. Patients may follow them without you present, so state clear precautions and when to stop.",
+        "Only publish exercises you are qualified to recommend. PhysioLens does not check clinical accuracy for you.",
+        "Live camera feedback is a guide to form and repetition counts, not a clinical measurement.",
+        "Patient details you can see are private. Use them only to support that patient's care and do not share them."
+    )
+
+    /** The notice text for [role]: patients and physiotherapists are told different things. */
+    fun noticePoints(role: UserRole): List<String> = if (role == UserRole.THERAPIST) THERAPIST_NOTICE_POINTS else NOTICE_POINTS
+
     const val READINESS_QUESTION = "Has a doctor or physiotherapist said it is OK for you to exercise?"
     const val UNDERSTAND_LABEL = "I have read this and understand PhysioLens is not medical advice"
+    const val THERAPIST_UNDERSTAND_LABEL = "I have read this and understand my responsibilities as a physiotherapist on PhysioLens"
+
+    fun understandLabel(role: UserRole): String = if (role == UserRole.THERAPIST) THERAPIST_UNDERSTAND_LABEL else UNDERSTAND_LABEL
 
     const val NOT_CLEARED_ADVICE =
         "Please check with a doctor or physiotherapist before you begin, especially after surgery or an injury."

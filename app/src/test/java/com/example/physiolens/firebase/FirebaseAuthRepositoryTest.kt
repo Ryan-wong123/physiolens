@@ -88,6 +88,20 @@ class FirebaseAuthRepositoryTest {
             leaderboardDoc.set(any<Map<String, Any?>>(), SetOptions.merge())
         } returns Tasks.forResult(null)
 
+        // The name entered at sign-up is claimed as the username ("mark"), so the app does not ask for one.
+        val usernamesCollection = mockk<CollectionReference>()
+        val handleDoc = mockk<DocumentReference>()
+        val handleSnap = mockk<DocumentSnapshot>()
+        val batch = mockk<com.google.firebase.firestore.WriteBatch>()
+        every { db.collection("usernames") } returns usernamesCollection
+        every { usernamesCollection.document("mark") } returns handleDoc
+        every { handleDoc.get() } returns Tasks.forResult(handleSnap)
+        every { handleSnap.exists() } returns false
+        every { db.batch() } returns batch
+        every { batch.set(any<DocumentReference>(), any<Map<String, Any>>()) } returns batch
+        every { batch.set(any<DocumentReference>(), any<Map<String, Any>>(), any<SetOptions>()) } returns batch
+        every { batch.commit() } returns Tasks.forResult(null)
+
         val result = repo.signUp(
             email = "a@b.com",
             password = "pass123",
@@ -102,13 +116,15 @@ class FirebaseAuthRepositoryTest {
         assertEquals("a@b.com", profile.email)
         assertEquals("Mark", profile.displayName)
         assertEquals(UserRole.PATIENT, profile.role)
+        assertEquals("mark", profile.username)
+        verify(exactly = 1) { batch.commit() }
 
         verify(exactly = 1) {
             auth.createUserWithEmailAndPassword("a@b.com", "pass123")
         }
-        verify(exactly = 1) { db.collection("users") }
+        verify(atLeast = 1) { db.collection("users") }
         verify(exactly = 0) { db.collection("leaderboardStats") }
-        verify(exactly = 1) { usersCollection.document("uid123") }
+        verify(atLeast = 1) { usersCollection.document("uid123") }
         verify(exactly = 1) {
             docRef.set(
                 match<Map<String, Any?>> { m: Map<String, Any?> ->
@@ -274,7 +290,8 @@ class FirebaseAuthRepositoryTest {
         storedName: String?,
         storedPhoto: String?,
         googleName: String?,
-        googlePhoto: String?
+        googlePhoto: String?,
+        newAccount: Boolean? = null
     ): Triple<FirebaseAuthRepository, DocumentReference, DocumentReference> {
         val auth = mockk<FirebaseAuth>()
         val db = mockk<FirebaseFirestore>()
@@ -287,6 +304,7 @@ class FirebaseAuthRepositoryTest {
         val leaderboardDoc = mockk<DocumentReference>()
 
         every { authResult.user } returns user
+        if (newAccount != null) every { authResult.additionalUserInfo } returns mockk<com.google.firebase.auth.AdditionalUserInfo> { every { isNewUser } returns newAccount }
         every { user.uid } returns "g1"
         every { user.email } returns "g@example.com"
         every { user.displayName } returns googleName
@@ -327,6 +345,19 @@ class FirebaseAuthRepositoryTest {
                 SetOptions.merge()
             )
         }
+    }
+
+    @Test
+    fun googleSignUp_savesTheChosenRoleOnlyForANewAccount() = runTest {
+        val (repo, docRef, _) = googleSignInFixture(null, null, "G", null, newAccount = true)
+        val profile = repo.signInWithGoogle("token", UserRole.THERAPIST).getOrThrow()
+        assertEquals(UserRole.THERAPIST, profile.role)
+        verify { docRef.set(match<Map<String, Any?>> { it["role"] == "THERAPIST" }, SetOptions.merge()) }
+
+        val (repo2, docRef2, _) = googleSignInFixture(null, null, "G", null, newAccount = false)
+        val existing = repo2.signInWithGoogle("token", UserRole.THERAPIST).getOrThrow()
+        assertEquals(UserRole.PATIENT, existing.role) // signing in to an existing account never changes its role
+        verify { docRef2.set(match<Map<String, Any?>> { !it.containsKey("role") }, SetOptions.merge()) }
     }
 
     @Test

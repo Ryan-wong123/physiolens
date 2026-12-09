@@ -15,11 +15,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.physiolens.exercise.PrecautionsPanel
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.exercise.NO_PRECAUTIONS_TEXT
 import com.example.physiolens.ui.theme.PhysioLensTheme
 import org.junit.Assert.assertEquals
@@ -253,5 +255,33 @@ class SafetyFlowTest {
             }
         }
         composeRule.onNodeWithTag("recoverySave").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun aPhysiotherapistSeesTheirNoticeWithoutTheReadinessQuestion() {
+        var state by mutableStateOf(SafetyUiState(role = UserRole.THERAPIST))
+        composeRule.setContent {
+            PhysioLensTheme {
+                SafetyNoticeScreen(state = state, onUnderstood = { state = state.copy(understood = it) },
+                    onReadiness = {}, onAcknowledge = {})
+            }
+        }
+        composeRule.onNodeWithText(SafetyCopy.THERAPIST_NOTICE_POINTS.first()).assertIsDisplayed()
+        composeRule.onAllNodesWithText(SafetyCopy.NOTICE_POINTS.first()).assertCountEquals(0)
+        composeRule.onAllNodesWithText(SafetyCopy.READINESS_QUESTION).assertCountEquals(0)
+        composeRule.onNodeWithTag("safetyAcknowledge").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("safetyUnderstood").performScrollTo().performClick()
+        composeRule.onNodeWithTag("safetyAcknowledge").assertIsEnabled()
+    }
+
+    @Test
+    fun aPatientStillSeesThePatientNoticeAndReadinessQuestion() {
+        composeRule.setContent {
+            PhysioLensTheme {
+                SafetyNoticeScreen(state = SafetyUiState(role = UserRole.PATIENT), onUnderstood = {}, onReadiness = {}, onAcknowledge = {})
+            }
+        }
+        composeRule.onNodeWithText(SafetyCopy.NOTICE_POINTS.first()).assertIsDisplayed()
+        composeRule.onNodeWithText(SafetyCopy.READINESS_QUESTION).assertIsDisplayed()
     }
 }
