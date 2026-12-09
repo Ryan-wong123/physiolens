@@ -258,8 +258,8 @@ class TherapistContentUiTest {
         }
         rule.onNodeWithTag("previewReps").assertTextContains("counts 10 repetitions", substring = true)
         rule.onNodeWithTag("approveReference").performScrollTo().assertIsNotEnabled()
-        rule.onNodeWithTag("humanCount").performScrollTo().performTextInput("9")
-        rule.onNodeWithTag("approvalVerdict").assertTextContains("at least 10", substring = true)
+        rule.onNodeWithTag("humanCount").performScrollTo().performTextInput("0")
+        rule.onNodeWithTag("approvalVerdict").assertTextContains("at least 1", substring = true)
         rule.onNodeWithTag("approveReference").assertIsNotEnabled()
         rule.onNodeWithTag("humanCount").performTextReplacement("13")
         rule.onNodeWithTag("approvalVerdict").assertTextContains("more than 10%", substring = true)

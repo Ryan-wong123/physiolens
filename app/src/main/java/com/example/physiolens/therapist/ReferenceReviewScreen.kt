@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +65,7 @@ internal fun jointName(joints: List<LandmarkName>): String = joints.getOrNull(1)
 /**
  * T062 (FR-093, FR-014, SC-002): review of the generated reference. The therapist sees the
  * primary angle over the demo, drags the start and peak lines (or uses the sliders), watches the
- * rep preview, and approves only when the preview counts at least 10 repetitions within 10
+ * rep preview, and approves only when the preview counts within 10
  * percent of their own count. Or they mark the exercise "timer only".
  */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -81,7 +82,8 @@ fun ReferenceReviewScreen(
     onCameraHint: (String) -> Unit,
     onApprove: () -> Unit,
     onTimerOnly: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("referenceReview"),
@@ -91,11 +93,27 @@ fun ReferenceReviewScreen(
 
         when (state.analysis) {
             AnalysisState.WAITING -> Text("No analysis yet. Open the exercise, choose its demo video and tap \"Generate from demo\".")
-            AnalysisState.RUNNING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                CircularProgressIndicator(); Text("Analysing the demo on this phone…")
+            AnalysisState.QUEUED -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("analysisQueued")) {
+                CircularProgressIndicator(); Text("Waiting for the phone to start the analysis…")
             }
-            AnalysisState.FAILED, AnalysisState.UNUSABLE -> Text(
+            AnalysisState.RUNNING -> Column(verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("analysisRunning")) {
+                val p = state.progress
+                Text(if (p == null) "Analysing the demo on this phone…" else "Analysing the demo on this phone: ${(p * 100).toInt()}%")
+                if (p == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+            }
+            AnalysisState.STALLED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("analysisStalled")) {
+                Text("The analysis has not moved for a while. Keep the app open, check that it is not restricted in the phone's battery settings, then try again.")
+                Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag("retryAnalysis")) { Text("Try again") }
+            }
+            AnalysisState.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text((state.failure ?: "The demo could not be used.") + " The exercise can still be offered with a timer.",
+                    modifier = Modifier.testTag("analysisProblem"))
+                Button(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag("retryAnalysis")) { Text("Try again") }
+            }
+            AnalysisState.UNUSABLE -> Text(
                 (state.failure ?: "The demo could not be used.") + " The exercise can still be offered with a timer.",
                 modifier = Modifier.testTag("analysisProblem")
             )
@@ -193,7 +211,7 @@ fun ReferenceReviewScreen(
                     val human = state.humanCountValue
                     val verdict = when {
                         human == null -> "Count the repetitions in your demo yourself and enter the number."
-                        human < RepCountCheck.MIN_HUMAN_REPS -> "Record at least ${RepCountCheck.MIN_HUMAN_REPS} repetitions to approve live feedback."
+                        human < RepCountCheck.MIN_HUMAN_REPS -> "Enter how many repetitions you did (at least ${RepCountCheck.MIN_HUMAN_REPS})."
                         state.canApprove -> "The count is within 10% of yours. You can approve."
                         else -> "The count is more than 10% away from yours. Adjust the lines or use a timer."
                     }

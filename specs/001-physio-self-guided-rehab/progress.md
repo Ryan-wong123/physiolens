@@ -32,7 +32,7 @@ Device: Samsung SM-A576B, Android 16, arm64-v8a, 11.7 GB RAM. This is a mid-rang
 |---|---|
 | Detection frames per second (live camera, person in view) | 9.3, 9.6 and 10.5 fps over three 5 s windows (about 10 fps) |
 | Per-frame detection latency (holistic detect call, camera thread) | average 76.2 and 80.5 ms in steady state, worst frame about 600 ms |
-| First frame after opening the screen | 49 s on the first run after a fresh install (model and GPU delegate load); not seen again |
+| First frame after opening the screen | 49 s on the first run after a fresh install (model and GPU delegate load). **Correction 2026-12-09:** it recurs on every cold start, not only after an install (about 50 s on SM-A576B for the exercise session). See "Exercise session start-up" below |
 | App CPU while tracking | 75-100% typical (about one core of eight), one spike to 203% |
 | UI frame time | 50th 10-11 ms, 90th 14-18 ms; 3.0-3.3% janky frames; 99th percentile up to 150 ms |
 | Battery temperature | about 34 C, no throttling seen |
@@ -531,3 +531,10 @@ Known gaps: `functions/summaries.js` still counts non-live sessions in formQuali
 - **Not exercised live:** the 3-report and trusted-reporter hide paths (unit-tested only; needs more accounts), a group created by a verified physiotherapist (badge and rules covered by UI and rules tests), program likes and comments, restore and delete through `moderate.js`. The author of a post held by the word filter sees it vanish with no explanation (`PostSafety.HELD` exists but is not shown yet).
 - **Test data left in production** from the walk-through: group "Knee recovery test", one like and one comment on exercise1, one report and its queue item. Not removed: a bulk cleanup was refused by the permission check, and the reports and queue collections hold only this test data but are not mine to wipe unasked.
 - **Ticked:** T115 to T128 and T150; US10 checkpoint.
+
+## Exercise session start-up and review-screen fixes (2026-12-09)
+- **Report:** as patient1, "Allow camera" seemed to do nothing. **Cause:** the pose model's GPU delegate took about 50 s to start on every cold launch (log: repeated "Failed to import CPU host memory to GPU", `CameraX` opening only at +50 s), and the screen stayed on the permission panel throughout.
+- **Fix:** the session shows the loading stage as soon as the camera is granted (`ExerciseSessionViewModel.onCameraPermissionResult`); `ExercisePoseDetector` now runs on the CPU (`useGpu = false`) and the session controller no longer assumes a GPU.
+- **Measured on the phone (SM-A576B, cold start):** camera open under 1 s after the model (was about 50 s); detection averaged 34 ms per frame, maximum 84 ms, over 190 frames. **Caveat:** measured with the camera pointed at a wall, nobody in frame; with a person in view the pose stage costs more. Not re-measured under load or on a low-end phone.
+- **Tests:** `CameraPermissionStageTest` (2); exercise UI tests 17 pass on the phone; unit suite 1237 pass.
+- **Also in this change set (uncommitted):** reference-analysis progress, queued/stalled/failed states and Try again on the review screen (`AnalysisProgressTest`, 8 tests; therapist UI tests 10 pass); the 10-repetition approval minimum removed on the owner's instruction (SC-002 and T062 amended).

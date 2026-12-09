@@ -98,7 +98,8 @@ fun TherapistContentRoute(
                     onCameraHint = reviewVm::setCameraHint,
                     onApprove = reviewVm::approve,
                     onTimerOnly = reviewVm::timerOnly,
-                    onBack = ::backToList
+                    onBack = ::backToList,
+                    onRetry = reviewVm::retryAnalysis
                 )
             }
         }

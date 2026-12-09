@@ -172,7 +172,7 @@ fun ExerciseAuthoringWizard(
 
                 AuthoringStep.DEMO -> {
                     Text("Film yourself doing the exercise at a normal pace, side on, whole body in view. " +
-                        "To set up live feedback, do at least 10 repetitions.", style = MaterialTheme.typography.bodyMedium)
+                        "To set up live feedback, do the repetitions clearly and count them, you will enter the number later.", style = MaterialTheme.typography.bodyMedium)
                     val local = state.localDemo
                     when {
                         state.preparingVideo -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

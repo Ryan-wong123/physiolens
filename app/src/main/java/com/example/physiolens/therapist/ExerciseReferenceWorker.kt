@@ -62,7 +62,11 @@ class ExerciseReferenceWorker @AssistedInject constructor(
         if (!video.isFile || !video.canonicalPath.startsWith(applicationContext.cacheDir.canonicalPath)) return Result.failure()
 
         runCatching { setForeground(getForegroundInfo()) }
-        val result = generator.generate(videoUriString = Uri.fromFile(video).toString(), fps = ANALYSIS_FPS)
+        setProgressAsync(workDataOf(KEY_PROGRESS to 0f))
+        val result = generator.generate(
+            videoUriString = Uri.fromFile(video).toString(), fps = ANALYSIS_FPS,
+            onProgress = { setProgressAsync(workDataOf(KEY_PROGRESS to it.coerceIn(0f, 1f))) }
+        )
         return result.fold(
             onSuccess = { template ->
                 val frames = template.resolveTrack(null)?.frames.orEmpty()
@@ -88,6 +92,8 @@ class ExerciseReferenceWorker @AssistedInject constructor(
         const val KEY_EXERCISE_ID = "exercise_id"
         const val KEY_VIDEO_PATH = "video_path"
         const val KEY_FAILURE = "failure"
+        /** Fraction (0..1) of the demo analysed so far, published as WorkManager progress. */
+        const val KEY_PROGRESS = "progress"
         private const val NOTIFICATION_ID = 4_202
         /** Matches the measured pipeline (about 10 detections per second, progress.md T003). */
         const val ANALYSIS_FPS = 10
@@ -99,8 +105,12 @@ class ExerciseReferenceWorker @AssistedInject constructor(
         fun draftFile(context: Context, exerciseId: String): File =
             File(File(context.filesDir, "reference-drafts"), "$exerciseId.json")
 
+        /** Remembers which cached video belongs to [exerciseId] so the review screen can retry. */
+        fun sourceNote(cacheDir: File, exerciseId: String) = File(cacheDir, "reference-src-$exerciseId.txt")
+
         /** Starts (or restarts) the analysis of [video] for [exerciseId]. */
         fun enqueue(workManager: WorkManager, exerciseId: String, video: File) {
+            runCatching { video.parentFile?.let { sourceNote(it, exerciseId).writeText(video.absolutePath) } }
             val request = OneTimeWorkRequestBuilder<ExerciseReferenceWorker>()
                 .setInputData(workDataOf(KEY_EXERCISE_ID to exerciseId, KEY_VIDEO_PATH to video.absolutePath))
                 .build()

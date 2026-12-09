@@ -234,13 +234,18 @@ class ReferenceProposalTest {
     // ---- SC-002 approval gate and the reference file ----
 
     @Test
-    fun approvalNeedsAtLeastTenHumanCountedRepsWithinTenPercent() {
+    fun approvalNeedsTheCountWithinTenPercentOfTheHumanCount() {
         assertTrue(RepCountCheck.passes(counted = 10, humanCount = 10))
         assertTrue(RepCountCheck.passes(counted = 9, humanCount = 10))
         assertTrue(RepCountCheck.passes(counted = 11, humanCount = 10))
         assertFalse(RepCountCheck.passes(counted = 8, humanCount = 10))
         assertFalse(RepCountCheck.passes(counted = 12, humanCount = 10))
-        assertFalse("fewer than 10 reps cannot approve", RepCountCheck.passes(counted = 9, humanCount = 9))
+        // The 10-repetition minimum was removed (2026-12-09): short demos can be approved if the counts match.
+        assertTrue(RepCountCheck.passes(counted = 3, humanCount = 3))
+        assertTrue(RepCountCheck.passes(counted = 1, humanCount = 1))
+        assertFalse("below 10 reps the counts must match exactly", RepCountCheck.passes(counted = 2, humanCount = 3))
+        assertFalse("nothing counted by a person cannot approve", RepCountCheck.passes(counted = 0, humanCount = 0))
+        assertFalse(RepCountCheck.passes(counted = 0, humanCount = 3))
         assertTrue(RepCountCheck.passes(counted = 18, humanCount = 20))
         assertFalse(RepCountCheck.passes(counted = 17, humanCount = 20))
     }

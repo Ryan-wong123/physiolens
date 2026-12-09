@@ -26,6 +26,8 @@ import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -254,10 +256,20 @@ class ExerciseEditorViewModel @Inject constructor(
 
 // ---------------------------------------------------------------- Reference review (T062)
 
-enum class AnalysisState { WAITING, RUNNING, FAILED, READY, UNUSABLE }
+enum class AnalysisState { WAITING, QUEUED, RUNNING, STALLED, FAILED, READY, UNUSABLE }
+
+/** What the review screen shows for a WorkManager job (pure so it can be tested). */
+internal fun analysisFor(state: WorkInfo.State): AnalysisState = when (state) {
+    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> AnalysisState.QUEUED
+    WorkInfo.State.RUNNING -> AnalysisState.RUNNING
+    WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> AnalysisState.FAILED
+    WorkInfo.State.SUCCEEDED -> AnalysisState.READY
+}
 
 data class ReferenceReviewState(
     val analysis: AnalysisState = AnalysisState.WAITING,
+    /** Fraction 0..1 of the demo analysed, or null before the first report. */
+    val progress: Float? = null,
     val failure: String? = null,
     val proposal: ReferenceProposal? = null,
     val model: RepModel? = null,
@@ -272,7 +284,7 @@ data class ReferenceReviewState(
 ) {
     val humanCountValue: Int? get() = humanCount.toIntOrNull()
     val ruleProblems: List<String> get() = RuleEdits.problems(rules)
-    /** SC-002 gate: at least 10 reps counted by a person, counter within 10 percent; every rule has a cue. */
+    /** SC-002 gate: counter within 10 percent of the reps a person counted (at least 1); every rule has a cue. */
     val canApprove: Boolean
         get() = model != null && !saving && ruleProblems.isEmpty() &&
             (humanCountValue?.let { RepCountCheck.passes(previewReps, it) } ?: false)
@@ -285,6 +297,8 @@ class ReferenceReviewViewModel @Inject constructor(
     private val workManager: WorkManager,
     @DefaultDispatcher private val default: CoroutineDispatcher
 ) : ViewModel() {
+    /** How long queued or running work may show no change before the screen offers a retry. */
+    internal var stallMs: Long = STALL_MS
     private val _state = MutableStateFlow(ReferenceReviewState())
     val state: StateFlow<ReferenceReviewState> = _state.asStateFlow()
     private var exerciseId: String? = null
@@ -297,7 +311,8 @@ class ReferenceReviewViewModel @Inject constructor(
         uid = ownerUid
         _state.value = ReferenceReviewState()
         viewModelScope.launch {
-            workManager.getWorkInfosForUniqueWorkFlow(ExerciseReferenceWorker.workName(id)).collect { infos ->
+            // collectLatest: every change of state or progress restarts the stall timer below.
+            workManager.getWorkInfosForUniqueWorkFlow(ExerciseReferenceWorker.workName(id)).collectLatest { infos ->
                 val info = infos.firstOrNull()
                 when {
                     info == null -> loadDraft(id)
@@ -306,7 +321,13 @@ class ReferenceReviewViewModel @Inject constructor(
                         it.copy(analysis = AnalysisState.FAILED, failure = info.outputData.getString(ExerciseReferenceWorker.KEY_FAILURE)
                             ?: "The demo video could not be analysed.")
                     }
-                    else -> _state.update { it.copy(analysis = AnalysisState.RUNNING) }
+                    else -> {
+                        val p = info.progress.getFloat(ExerciseReferenceWorker.KEY_PROGRESS, -1f).takeIf { it >= 0f }
+                        _state.update { it.copy(analysis = analysisFor(info.state), progress = p, failure = null) }
+                        // Neither queued nor running work has moved for stallMs: say so instead of spinning for ever.
+                        delay(stallMs)
+                        _state.update { it.copy(analysis = AnalysisState.STALLED) }
+                    }
                 }
             }
         }
@@ -375,6 +396,23 @@ class ReferenceReviewViewModel @Inject constructor(
     fun setHumanCount(v: String) = _state.update { it.copy(humanCount = v.filter(Char::isDigit).take(3)) }
     fun setCameraHint(v: String) = _state.update { it.copy(cameraHint = v.take(200)) }
 
+    /** Tries the analysis again with the video kept from the last attempt, if it is still there. */
+    fun retryAnalysis() {
+        val id = exerciseId ?: return
+        val video = runCatching { File(ExerciseReferenceWorker.sourceNote(context.cacheDir, id).readText()) }.getOrNull()
+        if (video == null || !video.isFile) {
+            _state.update {
+                it.copy(
+                    analysis = AnalysisState.FAILED,
+                    failure = "The demo video is no longer on this phone. Open the exercise, choose the demo again and tap \"Generate from demo\"."
+                )
+            }
+            return
+        }
+        _state.update { it.copy(analysis = AnalysisState.QUEUED, progress = null, failure = null) }
+        ExerciseReferenceWorker.enqueue(workManager, id, video)
+    }
+
     /** Approves: writes the reference file and marks the exercise "live feedback available". */
     fun approve() {
         val s = _state.value
@@ -406,6 +444,8 @@ class ReferenceReviewViewModel @Inject constructor(
     }
 
     companion object {
+        /** A 14 second demo takes well under a minute; two minutes without any progress is a stall. */
+        const val STALL_MS = 120_000L
         /**
          * Keeps an edited model valid for the reference parser (start and peak more than twice the
          * tolerance apart, tolerance at least 1 degree). Returns null for an edit that cannot be

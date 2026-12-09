@@ -321,11 +321,13 @@ object ReferenceProposer {
 }
 
 /**
- * SC-002 approval gate for "live feedback available": on at least 10 repetitions counted by a
- * person, the counter's total is within 10 percent of that count (T062).
+ * SC-002 approval gate for "live feedback available": the counter's total is within 10 percent
+ * of the repetitions counted by a person (T062). The earlier 10-repetition minimum was removed
+ * on the owner's instruction (2026-12-09); a demo needs at least one counted repetition, and
+ * with fewer than 10 the counts must match exactly.
  */
 object RepCountCheck {
-    const val MIN_HUMAN_REPS = 10
+    const val MIN_HUMAN_REPS = 1
 
     fun passes(counted: Int, humanCount: Int): Boolean {
         if (humanCount < MIN_HUMAN_REPS || counted < 0) return false

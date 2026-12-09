@@ -374,7 +374,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 ### Measurable Outcomes
 
 - **SC-001**: A new user can go from install to completing their first guided exercise in under 5 minutes.
-- **SC-002**: Every exercise marked "live feedback available" passes a rep-count check before release: on at least 10 recorded repetitions, the counted total is within 10% of a human count.
+- **SC-002**: Every exercise marked "live feedback available" passes a rep-count check before release: the counted total is within 10% of a human count of the recorded repetitions (at least 1; fewer than 10 therefore means an exact match). *Amended 2026-12-09 on the owner's instruction: the earlier "at least 10 recorded repetitions" minimum was removed because short demos could not be approved.*
 - **SC-003**: Form cues appear within 2 seconds of the deviation in at least 95% of observed cases.
 - **SC-004**: 100% of users must acknowledge the safety notice before their first exercise; 0 sessions can start without it.
 - **SC-005**: 100% of pain reports during a session pause the session immediately.
