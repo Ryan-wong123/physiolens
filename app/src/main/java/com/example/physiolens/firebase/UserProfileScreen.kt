@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
@@ -84,12 +83,11 @@ private enum class ProfileTab(val title: String, val icon: ImageVector) {
     LIKED("Liked", Icons.Outlined.FavoriteBorder),
     ACTIVITY("Activity", Icons.Outlined.Insights),
     PAIN("Pain", Icons.Outlined.Healing),
-    THERAPIST("Therapist", Icons.Outlined.Person),
-    PATIENTS("Patients", Icons.Outlined.Groups);
+    THERAPIST("Therapist", Icons.Outlined.Person);
 
     companion object {
         fun forRole(role: UserRole): List<ProfileTab> =
-            if (role == UserRole.THERAPIST) listOf(PUBLIC, PATIENTS)
+            if (role == UserRole.THERAPIST) listOf(PUBLIC)
             else listOf(LIKED, ACTIVITY, PAIN, THERAPIST)
     }
 }
@@ -234,7 +232,7 @@ fun UserProfileScreen(
             )
         }
 
-        item {
+        if (tabs.size > 1) item {
             TabRow(
                 selectedTabIndex = tabs.indexOf(selected).coerceAtLeast(0),
                 containerColor = Color.Transparent,
@@ -327,19 +325,6 @@ fun UserProfileScreen(
                     }
                 } else {
                     exerciseGrid(list, state.mediaUrls) { previewing = it }
-                }
-            }
-            ProfileTab.PATIENTS -> {
-                if (state.patients.isEmpty()) {
-                    item { EmptyNote("No linked patients yet. Invite one from My Patients.", "profilePatientsEmpty") }
-                } else {
-                    items(state.patients, key = { it.id }) { link ->
-                        ListItem(
-                            headlineContent = { Text(link.patientUsername?.let { "@$it" } ?: "Patient") },
-                            supportingContent = { Text("Linked ${dateText(link.createdAt)}") },
-                            modifier = Modifier.testTag("profilePatientRow")
-                        )
-                    }
                 }
             }
         }

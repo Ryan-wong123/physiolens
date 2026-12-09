@@ -398,7 +398,7 @@
 ## Notes
 
 - Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
-- Preserve task IDs; append new tasks with unused IDs (next is T179).
+- Preserve task IDs; append new tasks with unused IDs (next is T180).
 - Do not commit, push or deploy without explicit authorization.
 
 ## Phase 15: Convergence
@@ -430,3 +430,4 @@
 - [x] T176 [US8] Physiotherapist profile: Activity tab, Streak and Points figures and the streak ring badge removed (`APP/firebase/UserProfileScreen.kt`); the profile now has the Exercises and Patients tabs and an Exercises count; FR-091 amended; owner request 2026-12-09. **Done 2026-12-09 (code and tests): unit suite passes; on the phone `UserProfileScreenTest` 31 and `AppRouterTest` 26.**
 - [x] T177 [US8] Physiotherapist profile stats row shows the Patients count beside the Exercises count (`APP/firebase/UserProfileScreen.kt`; counts active linked patients); owner request 2026-12-09. **Done 2026-12-09: `UserProfileScreenTest` 32 and `AppRouterTest` 26 pass on the phone; unit suite passes.**
 - [x] T178 Physiotherapist accounts have no Community tab: `APP/core/AppBottomNavBar.kt` (`forRole`), `APP/core/viewmodel/AppViewModel.kt` (`openCommunity`, group invite links and invitation notifications are ignored for a physiotherapist); the bar is My Content, My Patients, Profile; owner request 2026-12-09. **Done 2026-12-09: unit suite passes (new guard test); on the phone `AppRouterTest` 26, `UserProfileScreenTest` 32 and `GroupsScreenTest` 28 pass.**
+- [x] T179 [US8] Physiotherapist profile: Patients tab removed (the list of linked patients stays in My Patients; the Patients count stays in the stats row) and the tab row hidden when only one tab is left: `APP/firebase/UserProfileScreen.kt`; FR-091 amended; owner request 2026-12-09. **Done 2026-12-09: see progress.md for test counts.**

@@ -270,7 +270,7 @@ class UserProfileScreenTest {
     }
 
     @Test
-    fun therapist_seesTheirExercisesLikedActivityAndPatientsTabs() {
+    fun therapist_seesOnlyTheirExercisesGrid_withNoTabRow() {
         val exercises = listOf(
             exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED, likes = 2, comments = 1),
             exercise("b", "Wall squat", Visibility.PRIVATE, PublishStatus.DRAFT)
@@ -280,15 +280,15 @@ class UserProfileScreenTest {
         )
         setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises, patients = patients))
 
-        composeRule.onAllNodesWithText("Exercises").assertCountEquals(2) // stat label and tab title
-        composeRule.onAllNodesWithTag("profileTab_PUBLIC").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Exercises").assertCountEquals(1) // the stat label; one tab needs no tab row
+        composeRule.onAllNodesWithTag("profileTab_PUBLIC").assertCountEquals(0)
         composeRule.onAllNodesWithTag("profileTab_PAIN").assertCountEquals(0)
         // Exercises tab first: the published ones only.
         composeRule.onNodeWithText("Heel slide").assertIsDisplayed()
         composeRule.onAllNodesWithText("Wall squat").assertCountEquals(0)
         composeRule.onAllNodesWithTag("profileTab_PRIVATE").assertCountEquals(0)
-        composeRule.onNodeWithTag("profileTab_PATIENTS").performClick()
-        composeRule.onNodeWithText("@sam").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("profileTab_PATIENTS").assertCountEquals(0)
+        composeRule.onAllNodesWithText("@sam").assertCountEquals(0)
     }
 
     @Test
@@ -296,8 +296,7 @@ class UserProfileScreenTest {
         setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
 
         composeRule.onNodeWithTag("profilePublicEmpty").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PATIENTS").performClick()
-        composeRule.onNodeWithTag("profilePatientsEmpty").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("profileTab_PATIENTS").assertCountEquals(0)
     }
 
     @Test
@@ -449,7 +448,7 @@ class UserProfileScreenTest {
         composeRule.onNodeWithTag("profileStats").assertIsDisplayed()
         composeRule.onNodeWithText("2").assertIsDisplayed()
         composeRule.onNodeWithText("3").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Patients").assertCountEquals(2) // stat label and tab title
+        composeRule.onAllNodesWithText("Patients").assertCountEquals(1) // the stat label only; no Patients tab
     }
 }
 

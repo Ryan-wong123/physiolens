@@ -1003,3 +1003,9 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - A physiotherapist's bottom bar is My Content, My Patients and Profile. Community cannot be reached by the tab, by a group invite link or by a group invitation notification (all ignored for a physiotherapist). Patients are unchanged. Physiotherapist data already in groups (posts, memberships) is untouched; nothing was deleted.
 - **Verified:** unit suite passes; on the phone `AppRouterTest` 26, `UserProfileScreenTest` 32, `GroupsScreenTest` 28.
 - **Not verified:** on a real physiotherapist account; whether a physiotherapist can still be added to a group by a patient or an old invite (the server rules were not changed).
+
+### T179 Patients tab removed from the physiotherapist profile (2026-12-09, owner request)
+- The physiotherapist profile no longer has a Patients tab (the linked patients are listed in My Patients). The Patients count stays in the stats row beside Exercises. With only the Exercises grid left, the tab row is not drawn.
+- Read as the physiotherapist's Patients tab; if "patient section" meant something else, it is not what was changed.
+- **Verified:** unit suite passes; on the phone `UserProfileScreenTest` and `AppRouterTest` 26 pass (profile count in the next line).
+- **Not verified:** on a real physiotherapist account.
