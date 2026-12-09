@@ -39,6 +39,12 @@ object ExerciseMapper {
         put("changeNote", e.changeNote)
         put("createdAt", e.createdAt)
         put("updatedAt", e.updatedAt)
+        // Spec 002: written only for AI-assisted exercises, so other documents keep their shape.
+        // A null review time clears an earlier one when a new AI draft is inserted (FR-013).
+        if (e.aiAssisted) {
+            put("aiAssisted", true)
+            put("aiReviewedAt", e.aiReviewedAt)
+        }
         if (forCreate) {
             put("hidden", false)
             put("likeCount", 0L)
@@ -74,7 +80,9 @@ object ExerciseMapper {
             hiddenReason = m["hiddenReason"] as? String,
             changeNote = m["changeNote"] as? String,
             createdAt = (m["createdAt"] as? Number)?.toLong() ?: 0L,
-            updatedAt = (m["updatedAt"] as? Number)?.toLong() ?: 0L
+            updatedAt = (m["updatedAt"] as? Number)?.toLong() ?: 0L,
+            aiAssisted = m["aiAssisted"] as? Boolean ?: false,
+            aiReviewedAt = (m["aiReviewedAt"] as? Number)?.toLong()
         )
     }
 

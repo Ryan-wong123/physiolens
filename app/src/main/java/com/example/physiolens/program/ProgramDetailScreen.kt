@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.physiolens.core.share.ShareLinkButton
+import com.example.physiolens.core.share.ShareLinks
 import com.example.physiolens.safety.SafetyCopy
 
 internal val WEEKDAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -86,6 +88,10 @@ fun ProgramDetailScreen(
             enabled = !busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("startProgram")
         ) { Text(if (busy) "Starting…" else "Start this program") }
+        // FR-117: public, published, visible programs can be shared as a link.
+        if (ShareLinks.canShare(program.visibility, program.status, program.hidden)) {
+            ShareLinkButton(program.title, ShareLinks.programLink(program.id), tag = "shareProgram")
+        }
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("programDetailBack")) { Text("Back") }
     }
 }

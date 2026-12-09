@@ -21,7 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import com.example.physiolens.core.DancingFigure
+import com.example.physiolens.core.ExerciseFigure
 import com.example.physiolens.core.StageBackground
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -128,7 +128,7 @@ fun AuthScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            DancingFigure(
+            ExerciseFigure(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)

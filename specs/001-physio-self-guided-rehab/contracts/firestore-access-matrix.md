@@ -24,7 +24,7 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `therapistLinks/{linkId}` | the therapist and the patient of that link | create: Fn (accept flow); patient may update `sharedCategories`, `alertsOptIn`, `status` -> `ended`; therapist may update `status` -> `ended` only | no other field changes |
 | `patientSummaries/{linkId}` | therapist of the link while link active (suspension does not change this) | Fn only | |
 | `adminQueue/{id}` | admin only | Fn only | type `verification` or `report`; ids and paths only, no health data |
-| `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target |
+| `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target; a member target (`groups/{g}/members/{uid}`) only by a member of that group and never about yourself (T164) |
 | `usernames/*`, `groups/*`, `members/*`, `groupInvites/*`, `groupInvitations/*`, `communityPosts/*` | as today | as today | add `hidden` handling; hidden posts and replies readable only by author, group owner, admin |
 | `leaderboardStats/{uid}` | signed-in | Fn only | document exists for people with a username who have not left (`leaderboardOptIn` is not `false`) |
 | `meta/{docId}` | signed-in | Fn only | exercise discovery document (added 2026-12-09, T145: rule existed without a row) |

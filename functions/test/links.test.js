@@ -96,10 +96,38 @@ test("accepting creates an active link with nothing shared and no alerts by defa
   assert.deepEqual(c.db.data("therapistLinks/t1_p1"), {
     therapistUid: "t1", patientUid: "p1", status: "active",
     sharedCategories: { adherence: false, painTrend: false, formQuality: false, sessionHistory: false },
-    alertsOptIn: false, therapistUsername: "physio_amy", patientUsername: "pat_one",
+    alertsOptIn: false, aiNotesAllowed: false, therapistUsername: "physio_amy", patientUsername: "pat_one",
     createdAt: NOW, endedAt: null, endedBy: null,
   });
   assert.equal(c.db.data("therapistInvites/ABCD2345").usedBy, "p1");
+});
+
+// Spec 002 T024 (FR-026; data-model.md Therapist link.aiNotesAllowed).
+test("the patient's AI-notes choice is stored, and is off when not given", async (t) => {
+  h.freezeTime(t, NOW);
+  const c = h.reset({ docs: baseDocs(invite()) });
+  await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: { adherence: true }, aiNotesAllowed: true }));
+  assert.equal(c.db.data("therapistLinks/t1_p1").aiNotesAllowed, true);
+
+  const c2 = h.reset({ docs: baseDocs(invite()) });
+  await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: { painTrend: true } }));
+  assert.equal(c2.db.data("therapistLinks/t1_p1").aiNotesAllowed, false);
+});
+
+test("AI notes cannot be allowed with nothing shared, and the choice must be true or false", async (t) => {
+  h.freezeTime(t, NOW);
+  for (const extra of [
+    { aiNotesAllowed: true },
+    { aiNotesAllowed: true, sharedCategories: { adherence: false, painTrend: false } },
+    { aiNotesAllowed: "true", sharedCategories: { adherence: true } },
+    { aiNotesAllowed: 1, sharedCategories: { adherence: true } },
+    { aiNotesAllowed: null, sharedCategories: { adherence: true } },
+  ]) {
+    const c = h.reset({ docs: baseDocs(invite()) });
+    await rejectsWith(idx.acceptTherapistLink(call("p1", { code: "ABCD2345", ...extra })), "invalid-argument");
+    assert.equal(c.db.has("therapistLinks/t1_p1"), false, JSON.stringify(extra));
+    assert.equal(c.db.data("therapistInvites/ABCD2345").usedBy, null);
+  }
 });
 
 test("the patient's chosen categories and alert choice are stored (the node:test check T083 asks for)", async (t) => {

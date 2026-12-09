@@ -89,6 +89,10 @@ const seed = () => ({
   "reports/u2_exercises~eMine": { reporterUid: "u2", targetPath: "exercises/eMine", reason: "spam" },
   "painAlertCounts/u1_2026-12-09": { count: 1, patientUid: "u1" },
   "painAlertCounts/u3_2026-12-09": { count: 1, patientUid: "u3" },
+  // AI copilot usage counts (spec 002 FR-038)
+  "copilotUsage/u1_20261209": { uid: "u1", day: "2026-12-09", count: 2 },
+  "copilotUsage/u1_20261208": { uid: "u1", day: "2026-12-08", count: 1 },
+  "copilotUsage/u10_20261209": { uid: "u10", day: "2026-12-09", count: 1 },
 });
 const files = () => ({
   "danceVideos/u1/a.mp4": {}, "danceThumbnails/u1/a.jpg": {}, "danceTemplates/u1/a.json": {},
@@ -146,6 +150,8 @@ test("deleteUserData removes every PhysioLens data type of the user (SC-008) and
   // Reports the user filed, and their pain-alert counter; a report by someone else stays.
   assert.deepEqual(c.db.paths("reports/"), ["reports/u2_exercises~eMine"]);
   assert.deepEqual(c.db.paths("painAlertCounts/"), ["painAlertCounts/u3_2026-12-09"]);
+  // AI copilot usage counts of the user only (spec 002 FR-038).
+  assert.deepEqual(c.db.paths("copilotUsage/"), ["copilotUsage/u10_20261209"]);
   // A patient keeps the snapshot of a program the deleted therapist assigned (research R18).
   assert.ok(c.db.has("users/u3/enrollments/en9"));
 });
@@ -172,7 +178,7 @@ test("deleteUserData logs how much it removed", async () => {
   assert.equal(msg, "Deleted user data");
   assert.deepEqual(info, {
     uid: UID, dances: 1, likes: 3, comments: 2, posts: 1, replies: 1, invitationsReceived: 1, invitationsSent: 1, usernames: 1,
-    exercises: 1, programs: 1, therapistInvites: 1, summaries: 2, links: 2, accessRecords: 4, reports: 1, alertCounters: 1,
+    exercises: 1, programs: 1, therapistInvites: 1, summaries: 2, links: 2, accessRecords: 4, reports: 1, alertCounters: 1, copilotUsage: 2,
   });
 });
 

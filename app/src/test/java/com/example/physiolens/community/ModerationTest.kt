@@ -29,14 +29,14 @@ class ModerationTest {
         assertEquals(ReportRules.reportId("u1", "exercises/e1"), ReportRules.reportId("u1", "exercises/e1"))
     }
 
-    @Test fun reportable_isOnlyTheFiveContentKinds() {
+    @Test fun reportable_isTheFiveContentKindsAndAGroupMember() {
         val ok = listOf(
             "exercises/e1", "programs/p1", "exercises/e1/comments/c1", "programs/p1/comments/c1",
-            "groups/g1/posts/p1", "groups/g1/posts/p1/replies/r1"
+            "groups/g1/posts/p1", "groups/g1/posts/p1/replies/r1", "groups/g1/members/u2"
         )
         ok.forEach { assertTrue(it, ReportRules.isReportable(it)) }
         val bad = listOf(
-            "users/u1", "users/u1/painLogs/p1", "groups/g1", "exercises/e1/likes/u1", "exercises/e1/", "exercises/a b",
+            "users/u1", "users/u1/painLogs/p1", "groups/g1", "groups/g1/members", "groups/g1/bans/u2", "exercises/e1/likes/u1", "exercises/e1/", "exercises/a b",
             "leaderboardStats/u1", "", "exercises/" + "x".repeat(300)
         )
         bad.forEach { assertFalse(it, ReportRules.isReportable(it)) }
@@ -54,6 +54,8 @@ class ModerationTest {
         assertTrue(ReportRules.isReportable(ReportRules.replyPath("g", "p", "r")))
         assertTrue(ReportRules.isReportable(ReportRules.commentPath("exercises", "e", "c")))
         assertTrue(ReportRules.isReportable(ReportRules.commentPath("programs", "p", "c")))
+        assertEquals("groups/g/members/u2", ReportRules.memberPath("g", "u2"))
+        assertTrue(ReportRules.isReportable(ReportRules.memberPath("g", "u2")))
     }
 
     @Test fun warning_sayswhatNotToShareWithoutPromisingPrivacy() {

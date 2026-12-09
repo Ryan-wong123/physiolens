@@ -284,6 +284,10 @@ fun GroupDetailScreen(
             banned = state.bannedMembers,
             myUid = myUid,
             canRemove = state.isOwner,
+            canReport = state.isMember,
+            onReportMember = { uid, reason, note ->
+                group?.let { vm.report(ReportRules.memberPath(it.id, uid), reason, note) }
+            },
             onRemove = vm::removeMember,
             onUnban = vm::unbanMember,
             onDismiss = { showMembers = false }
@@ -809,8 +813,12 @@ private fun MembersDialog(
     canRemove: Boolean,
     onRemove: (String) -> Unit,
     onUnban: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    canReport: Boolean = false,
+    onReportMember: (uid: String, reason: ReportReason, note: String) -> Unit = { _, _, _ -> }
 ) {
+    // FR-113 (T164): any member can report another member; an administrator reviews it.
+    var reportingMember by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Members (${members.size})") },
@@ -824,6 +832,11 @@ private fun MembersDialog(
                         } else if (canRemove && m.uid != myUid) {
                             TextButton(onClick = { onRemove(m.uid) }, modifier = Modifier.testTag("removeMember_${m.uid}")) {
                                 Text("Remove")
+                            }
+                        }
+                        if (canReport && m.uid != myUid) {
+                            TextButton(onClick = { reportingMember = m.uid }, modifier = Modifier.testTag("reportMember_${m.uid}")) {
+                                Text("Report")
                             }
                         }
                     }
@@ -850,6 +863,13 @@ private fun MembersDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+    reportingMember?.let { uid ->
+        ReportDialog(
+            title = "Report this member",
+            onSubmit = { reason, note -> onReportMember(uid, reason, note); reportingMember = null },
+            onDismiss = { reportingMember = null }
+        )
+    }
 }
 
 @Composable

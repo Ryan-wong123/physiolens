@@ -52,7 +52,10 @@ fun PatientLinkScreen(
     onClearMessage: () -> Unit,
     modifier: Modifier = Modifier,
     /** Inside the profile's Therapist tab: the profile scrolls, so no own scroll and no heading. */
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    /** Spec 002 FR-026: AI-assisted notes, when accepting and on an active link. */
+    onAiChoice: (Boolean) -> Unit = {},
+    onAiNotes: (TherapistLink, Boolean) -> Unit = { _, _ -> }
 ) {
     Column(
         modifier = (if (embedded) modifier.fillMaxWidth() else modifier.fillMaxSize().verticalScroll(rememberScrollState()))
@@ -69,7 +72,7 @@ fun PatientLinkScreen(
                 Text("Your links could not be loaded. Check your connection and try again.")
                 OutlinedButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag("linksRetry")) { Text("Try again") }
             }
-            state.accepting -> AcceptPane(state, onCancelAccepting, onCodeChange, onLookUp, onScan, onChoice, onAlertsChoice, onAccept)
+            state.accepting -> AcceptPane(state, onCancelAccepting, onCodeChange, onLookUp, onScan, onChoice, onAlertsChoice, onAiChoice, onAccept)
             else -> {
                 Text(
                     "Link with your physiotherapist so they can set your plan. You decide what they can see, and you can end the link at any time.",
@@ -78,7 +81,7 @@ fun PatientLinkScreen(
                 if (state.activeLinks.isEmpty()) {
                     Text("You are not linked with a physiotherapist.", modifier = Modifier.testTag("noLinks"))
                 }
-                state.activeLinks.forEach { LinkCard(it, state.busy, onShared, onAlerts, onAskEnd) }
+                state.activeLinks.forEach { LinkCard(it, state.busy, onShared, onAlerts, onAiNotes, onAskEnd) }
                 Button(
                     onClick = onStartAccepting,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("linkWithTherapist")
@@ -113,6 +116,7 @@ private fun AcceptPane(
     onScan: () -> Unit,
     onChoice: (ShareCategory, Boolean) -> Unit,
     onAlertsChoice: (Boolean) -> Unit,
+    onAiChoice: (Boolean) -> Unit,
     onAccept: () -> Unit
 ) {
     val preview = state.preview
@@ -149,6 +153,7 @@ private fun AcceptPane(
                         "Severe pain alerts", "Tell them if I report severe pain. The alert never says how bad or where.",
                         state.alertsChoice, !state.busy, onAlertsChoice, "choice_alerts"
                     )
+                    AiNotesSwitch(state.aiChoice, state.choices.any, !state.busy, onAiChoice, "choice_ai")
                 }
             }
             Text(
@@ -171,6 +176,7 @@ private fun LinkCard(
     busy: Boolean,
     onShared: (TherapistLink, ShareCategory, Boolean) -> Unit,
     onAlerts: (TherapistLink, Boolean) -> Unit,
+    onAiNotes: (TherapistLink, Boolean) -> Unit,
     onAskEnd: (TherapistLink) -> Unit
 ) {
     Card(Modifier.fillMaxWidth().testTag("link_${link.id}")) {
@@ -193,11 +199,24 @@ private fun LinkCard(
                 "Severe pain alerts", "Tell them if I report severe pain.",
                 link.alertsOptIn, !busy, { onAlerts(link, it) }, "alerts_${link.id}"
             )
+            AiNotesSwitch(link.aiNotesAllowed, link.shared.any, !busy, { onAiNotes(link, it) }, "ai_${link.id}")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 OutlinedButton(onClick = { onAskEnd(link) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("endLink_${link.id}")) {
                     Text("End link")
                 }
             }
         }
+    }
+}
+
+/**
+ * "AI-assisted notes" with its explanation (spec 002 FR-026, FR-027). Off by default; it cannot be
+ * turned on until the patient shares something, and the reason is said under it.
+ */
+@Composable
+private fun AiNotesSwitch(checked: Boolean, anyShared: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, tag: String) {
+    SwitchRow(AiNotesConsent.LABEL, AiNotesConsent.EXPLANATION, checked, enabled && anyShared, onChange, tag)
+    if (!anyShared) {
+        Text(AiNotesConsent.NEEDS_SHARING, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("${tag}_hint"))
     }
 }

@@ -48,7 +48,9 @@ fun PatientLinkRoute(uid: String, embedded: Boolean = false, vm: PatientLinkView
         onConfirmEnd = vm::confirmEnd,
         onRetry = vm::load,
         onClearMessage = vm::clearMessage,
-        embedded = embedded
+        embedded = embedded,
+        onAiChoice = vm::setAiChoice,
+        onAiNotes = vm::setAiNotes
     )
 }
 
@@ -121,7 +123,10 @@ fun TherapistPatientsRoute(
             onCancelEnd = vm::cancelEnd,
             onEnd = { vm.endLink(); pane = PatientsPane.LIST },
             onRetrySummary = { selected?.let(vm::open) },
-            onClearMessage = vm::clearMessage
+            onClearMessage = vm::clearMessage,
+            onDraftNote = vm::draftNote,
+            onEditNote = vm::editNote,
+            onCloseNote = vm::closeNote
         )
 
         PatientsPane.ASSIGN -> AssignProgramScreen(

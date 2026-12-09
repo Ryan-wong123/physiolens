@@ -27,7 +27,9 @@ object ReportRules {
         Regex("^programs/$ID$"),
         Regex("^(exercises|programs)/$ID/comments/$ID$"),
         Regex("^groups/$ID/posts/$ID$"),
-        Regex("^groups/$ID/posts/$ID/replies/$ID$")
+        Regex("^groups/$ID/posts/$ID/replies/$ID$"),
+        // A group member (FR-113, T164): reported to the administrators, never hidden automatically.
+        Regex("^groups/$ID/members/$ID$")
     )
 
     fun isReportable(targetPath: String): Boolean = targetPath.length <= 300 && TARGETS.any { it.matches(targetPath) }
@@ -41,6 +43,7 @@ object ReportRules {
     fun postPath(groupId: String, postId: String) = "groups/$groupId/posts/$postId"
     fun replyPath(groupId: String, postId: String, replyId: String) = "groups/$groupId/posts/$postId/replies/$replyId"
     fun commentPath(collection: String, itemId: String, commentId: String) = "$collection/$itemId/comments/$commentId"
+    fun memberPath(groupId: String, memberUid: String) = "groups/$groupId/members/$memberUid"
 }
 
 /** Wording about what to keep out of posts (FR-116, SC-017). Shown before anything is posted. */

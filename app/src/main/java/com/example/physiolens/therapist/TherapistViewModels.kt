@@ -141,18 +141,43 @@ data class ExerciseEditorState(
     val changeNote: String = "",
     val message: String? = null,
     val saved: Boolean = false,
-    val analysisStarted: Boolean = false
+    val analysisStarted: Boolean = false,
+    /** The AI copilot panel (spec 002 US1). */
+    val copilot: CopilotUiState = CopilotUiState()
 )
+
+/** State of "Draft with AI" in the exercise editor (spec 002 data-model.md "State: AI draft in the exercise editor"). */
+data class CopilotUiState(
+    /** Shown only to verified physiotherapists (the server checks the claim too). */
+    val available: Boolean = false,
+    val notes: String = "",
+    val drafting: Boolean = false,
+    /** A draft waiting for the therapist's choice because it would replace their text (FR-012). */
+    val pendingDraft: ExerciseTextDraft? = null,
+    val conflicts: Set<CopilotSection> = emptySet(),
+    /** Sections holding AI text that is not yet reviewed; each is labelled "AI draft" (FR-036). */
+    val aiSections: Set<CopilotSection> = emptySet(),
+    /** The notes seem to contain a date: the therapist is asked before sending (FR-016). */
+    val dateWarning: Boolean = false,
+    val message: String? = null
+) {
+    companion object {
+        const val MAX_NOTES = 1000
+    }
+}
 
 @HiltViewModel
 class ExerciseEditorViewModel @Inject constructor(
     private val repository: ExerciseRepository,
     private val compressor: VideoCompressor,
-    private val workManager: WorkManager
+    private val workManager: WorkManager,
+    private val copilot: CopilotRepository,
+    private val claims: TherapistClaims
 ) : ViewModel() {
     private val _state = MutableStateFlow(ExerciseEditorState())
     val state: StateFlow<ExerciseEditorState> = _state.asStateFlow()
     private var bound: Triple<String, String?, String?>? = null
+    internal var clock: () -> Long = System::currentTimeMillis
 
     /**
      * Opens an existing exercise ([exerciseId]) or a new one. [newSession] identifies one tap on
@@ -167,6 +192,7 @@ class ExerciseEditorViewModel @Inject constructor(
                 exercise = Exercise(id = repository.newId(), authorUid = uid, authorUsername = username, title = "", bodyArea = BODY_AREAS.first()),
                 isNew = true
             )
+            refreshCopilotAvailability()
             return
         }
         _state.value = ExerciseEditorState()
@@ -177,7 +203,84 @@ class ExerciseEditorViewModel @Inject constructor(
                 )
                 else -> _state.update { it.copy(message = r.message()) }
             }
+            refreshCopilotAvailability()
         }
+    }
+
+    private fun refreshCopilotAvailability() {
+        viewModelScope.launch {
+            val verified = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
+            updateCopilot { copy(available = verified) }
+        }
+    }
+
+    private fun updateCopilot(change: CopilotUiState.() -> CopilotUiState) =
+        _state.update { it.copy(copilot = it.copilot.change()) }
+
+    fun setCopilotNotes(v: String) =
+        updateCopilot { copy(notes = v.take(CopilotUiState.MAX_NOTES), dateWarning = false, message = null) }
+
+    /**
+     * Asks for an exercise text draft from the notes (spec 002 FR-010). Contact details block the
+     * request (the server refuses them too); a date asks the therapist first ([sendAnyway]).
+     */
+    fun requestDraft(sendAnyway: Boolean = false) {
+        val s = _state.value
+        val ex = s.exercise ?: return
+        val c = s.copilot
+        if (!c.available || c.drafting) return
+        when {
+            ex.title.isBlank() -> return updateCopilot { copy(message = "Add a title first, then draft with AI.") }
+            c.notes.isBlank() -> return updateCopilot { copy(message = "Write a few notes for the AI to work from.") }
+        }
+        val found = CopilotDraft.personalDetails(c.notes)
+        if (CopilotDraft.blocksSending(found)) return updateCopilot { copy(message = CopilotMessages.PERSONAL_DETAILS) }
+        if (PersonalDetail.DATE in found && !sendAnyway) return updateCopilot { copy(dateWarning = true, message = null) }
+        updateCopilot { copy(drafting = true, dateWarning = false, message = null) }
+        viewModelScope.launch {
+            when (val r = copilot.draftExerciseText(ExerciseTextRequest(ex.title, ex.bodyArea, ex.goal, c.notes))) {
+                is CopilotResult.Ok -> {
+                    val current = _state.value.exercise ?: return@launch
+                    val conflicts = CopilotDraft.conflicts(current, r.value)
+                    if (conflicts.isEmpty()) insertDraft(r.value, emptySet())
+                    else updateCopilot { copy(drafting = false, pendingDraft = r.value, conflicts = conflicts) }
+                }
+                // The therapist's text is left as it was (FR-035).
+                is CopilotResult.Error -> updateCopilot {
+                    copy(drafting = false, message = CopilotMessages.forError(r.error, r.resetsAt))
+                }
+            }
+        }
+    }
+
+    /** The therapist's choice for sections where they already wrote text (FR-012). */
+    fun resolveDraftConflicts(replace: Boolean) {
+        val c = _state.value.copilot
+        val draft = c.pendingDraft ?: return
+        insertDraft(draft, if (replace) c.conflicts else emptySet())
+    }
+
+    private fun insertDraft(draft: ExerciseTextDraft, replace: Set<CopilotSection>) = _state.update { s ->
+        val ex = s.exercise ?: return@update s
+        val (next, inserted) = CopilotDraft.apply(ex, draft, replace)
+        val added = if (inserted.isEmpty()) "Your text was kept; nothing was changed."
+        else "AI draft added to: " + CopilotSection.entries.filter { it in inserted }.joinToString(", ") { it.label } +
+            ". Check it, then confirm your review in the last step."
+        val message = if (draft.withheld.isEmpty()) added else "$added ${CopilotMessages.WITHHELD}"
+        s.copy(
+            exercise = next, saved = false,
+            copilot = s.copilot.copy(
+                drafting = false, pendingDraft = null, conflicts = emptySet(),
+                aiSections = s.copilot.aiSections + inserted, message = message
+            )
+        )
+    }
+
+    /** "I have reviewed the AI-drafted text" (FR-013): sets or clears the review time. */
+    fun setAiReviewed(reviewed: Boolean) = _state.update { s ->
+        val ex = s.exercise ?: return@update s
+        val next = if (reviewed) CopilotDraft.confirmReview(ex, clock()) else CopilotDraft.withdrawReview(ex)
+        s.copy(exercise = next, saved = false, copilot = s.copilot.copy(aiSections = if (reviewed) emptySet() else s.copilot.aiSections))
     }
 
     fun edit(change: Exercise.() -> Exercise) = _state.update { s -> s.copy(exercise = s.exercise?.change(), message = null, saved = false) }

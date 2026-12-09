@@ -36,8 +36,8 @@ interface LinkStore {
     /** `createTherapistInvite`: returns the code and its expiry. */
     suspend fun createInvite(): Pair<String, Long>
 
-    /** `acceptTherapistLink`: returns the link id. */
-    suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean): String
+    /** `acceptTherapistLink`: returns the link id. [aiNotesAllowed] is spec 002 FR-026. */
+    suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean, aiNotesAllowed: Boolean): String
 
     /** `assignProgram`: returns the enrollment id. */
     suspend fun assign(data: Map<String, Any?>): String
@@ -93,8 +93,11 @@ class FirebaseLinkStore @Inject constructor(
         return code to ((data["expiresAt"] as? Number)?.toLong() ?: 0L)
     }
 
-    override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean): String {
-        val data = call("acceptTherapistLink", mapOf("code" to code, "sharedCategories" to shared, "alertsOptIn" to alertsOptIn))
+    override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean, aiNotesAllowed: Boolean): String {
+        val data = call(
+            "acceptTherapistLink",
+            mapOf("code" to code, "sharedCategories" to shared, "alertsOptIn" to alertsOptIn, "aiNotesAllowed" to aiNotesAllowed)
+        )
         return data["linkId"] as? String ?: throw LinkBackendException(LinkFailure.OTHER)
     }
 
@@ -166,14 +169,25 @@ class LinkRepository internal constructor(
         LinkResult.Ok(InvitePreview(code, invite["therapistUsername"] as? String))
     }
 
-    /** Accepts a code. [shared] and [alertsOptIn] are the patient's choices; the default is nothing. */
-    suspend fun accept(rawCode: String, shared: SharedCategories, alertsOptIn: Boolean): LinkResult<String> = guard {
+    /**
+     * Accepts a code. [shared], [alertsOptIn] and [aiNotesAllowed] are the patient's choices; the
+     * default is nothing. AI-assisted notes are sent as allowed only while something is shared.
+     */
+    suspend fun accept(rawCode: String, shared: SharedCategories, alertsOptIn: Boolean, aiNotesAllowed: Boolean = false): LinkResult<String> = guard {
         val code = LinkCodes.normalise(rawCode) ?: return@guard LinkResult.Invalid
-        LinkResult.Ok(store.acceptLink(code, shared.toMap(), alertsOptIn))
+        LinkResult.Ok(store.acceptLink(code, shared.toMap(), alertsOptIn, shared.allowsAiNotes(aiNotesAllowed)))
     }
 
+    /** Saves the sharing switches; with nothing shared, AI-assisted notes go off in the same write (spec 002). */
     suspend fun setShared(linkId: String, shared: SharedCategories): LinkResult<Unit> = guard {
-        store.updateLink(linkId, mapOf("sharedCategories" to shared.toMap())); LinkResult.Ok(Unit)
+        val fields = if (shared.any) mapOf("sharedCategories" to shared.toMap())
+        else mapOf("sharedCategories" to shared.toMap(), "aiNotesAllowed" to false)
+        store.updateLink(linkId, fields); LinkResult.Ok(Unit)
+    }
+
+    /** The patient allows or stops AI-assisted notes (spec 002 FR-026); the next request sees it. */
+    suspend fun setAiNotes(linkId: String, allowed: Boolean): LinkResult<Unit> = guard {
+        store.updateLink(linkId, mapOf("aiNotesAllowed" to allowed)); LinkResult.Ok(Unit)
     }
 
     suspend fun setAlerts(linkId: String, alertsOptIn: Boolean): LinkResult<Unit> = guard {

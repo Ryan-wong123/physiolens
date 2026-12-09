@@ -16,9 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -28,9 +32,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +91,11 @@ fun ExerciseAuthoringRoute(
         onSave = vm::save,
         onGenerate = { vm.generateReference(); state.exercise?.let(onReviewReference) },
         onReviewReference = { state.exercise?.let(onReviewReference) },
-        onClose = onClose
+        onClose = onClose,
+        onCopilotNotes = vm::setCopilotNotes,
+        onDraftWithAi = vm::requestDraft,
+        onResolveDraft = vm::resolveDraftConflicts,
+        onAiReviewed = vm::setAiReviewed
     )
 }
 
@@ -99,7 +110,11 @@ fun ExerciseAuthoringWizard(
     onSave: () -> Unit,
     onGenerate: () -> Unit,
     onReviewReference: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onCopilotNotes: (String) -> Unit = {},
+    onDraftWithAi: (sendAnyway: Boolean) -> Unit = {},
+    onResolveDraft: (replace: Boolean) -> Unit = {},
+    onAiReviewed: (Boolean) -> Unit = {}
 ) {
     val ex = state.exercise
     if (ex == null) {
@@ -147,21 +162,30 @@ fun ExerciseAuthoringWizard(
                             )
                         }
                     }
+                    AiDraftLabel(CopilotSection.PURPOSE in state.copilot.aiSections, "purpose")
                     LimitedField("Purpose: what it helps with", ex.purpose, Exercise.MAX_PURPOSE, "fieldPurpose", singleLine = false) { v ->
                         onEdit { copy(purpose = v) }
                     }
+                    if (state.copilot.available) {
+                        CopilotCard(state.copilot, onCopilotNotes, onDraftWithAi)
+                    }
                 }
 
-                AuthoringStep.STEPS -> TextListEditor(
-                    title = "Numbered steps", items = ex.instructions, max = Exercise.MAX_INSTRUCTIONS, numbered = true,
-                    addLabel = "Add a step", tag = "steps"
-                ) { list -> onEdit { copy(instructions = list) } }
+                AuthoringStep.STEPS -> {
+                    AiDraftLabel(CopilotSection.INSTRUCTIONS in state.copilot.aiSections, "steps")
+                    TextListEditor(
+                        title = "Numbered steps", items = ex.instructions, max = Exercise.MAX_INSTRUCTIONS, numbered = true,
+                        addLabel = "Add a step", tag = "steps"
+                    ) { list -> onEdit { copy(instructions = list) } }
+                }
 
                 AuthoringStep.SAFETY -> {
+                    AiDraftLabel(CopilotSection.COMMON_MISTAKES in state.copilot.aiSections, "mistakes")
                     TextListEditor(
                         title = "Common mistakes", items = ex.commonMistakes, max = Exercise.MAX_MISTAKES, numbered = false,
                         addLabel = "Add a mistake", tag = "mistakes"
                     ) { list -> onEdit { copy(commonMistakes = list) } }
+                    AiDraftLabel(CopilotSection.PRECAUTIONS in state.copilot.aiSections, "precautions")
                     TextListEditor(
                         title = "Precautions (at least one before publishing)", items = ex.precautions, max = Exercise.MAX_PRECAUTIONS,
                         numbered = false, addLabel = "Add a precaution", tag = "precautions"
@@ -214,6 +238,7 @@ fun ExerciseAuthoringWizard(
                             Text(if (ex.status == PublishStatus.PUBLISHED) "Published (version ${ex.version})" else "Draft")
                         }
                     }
+                    if (ex.aiAssisted) AiReviewRow(reviewed = ex.aiReviewedAt != null, onAiReviewed = onAiReviewed)
                     val toPublish = ex.copy(demoVideoPath = ex.demoVideoPath ?: state.localDemo?.let { "pending" }).publishProblems()
                     if (toPublish.isNotEmpty()) {
                         Text("Before publishing:", style = MaterialTheme.typography.titleSmall)
@@ -245,6 +270,10 @@ fun ExerciseAuthoringWizard(
                 Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("wizardMessage"),
                     color = if (state.saved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
+        }
+
+        if (state.copilot.pendingDraft != null) {
+            ReplaceOrKeepDialog(state.copilot.conflicts, onResolveDraft)
         }
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,5 +341,124 @@ internal fun TextListEditor(
         if (items.size < max) {
             OutlinedButton(onClick = { onChange(items + "") }, modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_add")) { Text(addLabel) }
         }
+    }
+}
+
+// ---------------------------------------------------------------- AI copilot (spec 002 US1)
+
+/** "AI draft – check before use" above a section holding unreviewed AI text (FR-036). */
+@Composable
+internal fun AiDraftLabel(visible: Boolean, tag: String) {
+    if (!visible) return
+    Text(
+        "AI draft – check before use",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier.testTag("aiLabel_$tag")
+    )
+}
+
+/** Notes and the "Draft with AI" button (FR-010, FR-016). Shown to verified physiotherapists only. */
+@Composable
+internal fun CopilotCard(
+    copilot: CopilotUiState,
+    onNotes: (String) -> Unit,
+    onDraft: (sendAnyway: Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("copilotCard"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Draft with AI", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(
+                "Write short notes about the exercise. The AI drafts the purpose, steps, common mistakes and precautions " +
+                    "for you to check and edit. Don't include patient names, contact details or dates of birth.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = copilot.notes,
+                onValueChange = { onNotes(it.take(CopilotUiState.MAX_NOTES)) },
+                label = { Text("Your notes for the AI") },
+                supportingText = { Text("${copilot.notes.length}/${CopilotUiState.MAX_NOTES}") },
+                minLines = 3,
+                enabled = !copilot.drafting,
+                modifier = Modifier.fillMaxWidth().testTag("copilotNotes")
+            )
+            if (copilot.dateWarning) {
+                Text(
+                    "Your notes seem to include a date. Remove dates of birth and any other patient details before sending.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("copilotDateWarning")
+                )
+                TextButton(onClick = { onDraft(true) }, modifier = Modifier.heightIn(min = 48.dp).testTag("copilotSendAnyway")) {
+                    Text("It's not patient information, send")
+                }
+            }
+            Button(
+                onClick = { onDraft(false) },
+                enabled = !copilot.drafting,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("draftWithAi")
+            ) {
+                if (copilot.drafting) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.heightIn(max = 20.dp).aspectRatio(1f), strokeWidth = 2.dp)
+                        Text("Drafting…")
+                    }
+                } else Text("Draft with AI")
+            }
+            copilot.message?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("copilotMessage"))
+            }
+        }
+    }
+}
+
+/** The draft would replace text the therapist wrote: ask first (FR-012). */
+@Composable
+internal fun ReplaceOrKeepDialog(conflicts: Set<CopilotSection>, onResolve: (replace: Boolean) -> Unit) {
+    val names = CopilotSection.entries.filter { it in conflicts }.joinToString(", ") { it.label }
+    AlertDialog(
+        onDismissRequest = { onResolve(false) },
+        title = { Text("Replace your text?") },
+        text = {
+            Text("You already wrote: $names. Replace it with the AI draft, or keep yours? " +
+                "Empty sections are filled with the draft either way.")
+        },
+        confirmButton = {
+            TextButton(onClick = { onResolve(true) }, modifier = Modifier.heightIn(min = 48.dp).testTag("copilotReplace")) {
+                Text("Replace with AI draft")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onResolve(false) }, modifier = Modifier.heightIn(min = 48.dp).testTag("copilotKeep")) {
+                Text("Keep mine")
+            }
+        },
+        modifier = Modifier.testTag("copilotReplaceDialog")
+    )
+}
+
+/** "I have reviewed the AI-drafted text" (FR-013): until ticked, the exercise cannot be published. */
+@Composable
+internal fun AiReviewRow(reviewed: Boolean, onAiReviewed: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = reviewed, role = Role.Checkbox, onValueChange = onAiReviewed)
+            .semantics { contentDescription = "I have reviewed the AI-drafted text" }
+            .testTag("aiReviewed"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = reviewed, onCheckedChange = null)
+        Text(
+            "I have reviewed the AI-drafted text and it is correct for my patients.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

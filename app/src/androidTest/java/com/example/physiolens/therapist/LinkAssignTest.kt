@@ -4,6 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -41,17 +45,20 @@ class LinkAssignTest {
         val links = linkedMapOf<String, MutableMap<String, Any?>>()
         val invites = mutableMapOf<String, Map<String, Any?>>()
         val accepted = mutableListOf<Triple<String, Map<String, Boolean>, Boolean>>()
+        val acceptedAiNotes = mutableListOf<Boolean>()
 
         override suspend fun linksWhere(field: String, uid: String) = links.filterValues { it[field] == uid }.map { (k, v) -> k to v.toMap() }
         override suspend fun invite(code: String) = invites[code]
         override suspend fun summary(linkId: String): Map<String, Any?>? = null
         override suspend fun updateLink(linkId: String, fields: Map<String, Any?>) { links[linkId]?.putAll(fields) }
         override suspend fun createInvite() = "ABCD2345" to System.currentTimeMillis() + 86_400_000L
-        override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean): String {
+        override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean, aiNotesAllowed: Boolean): String {
             accepted += Triple(code, shared, alertsOptIn)
+            acceptedAiNotes += aiNotesAllowed
             links["t1_p1"] = mutableMapOf(
                 "therapistUid" to "t1", "patientUid" to "p1", "status" to "active", "sharedCategories" to shared,
-                "alertsOptIn" to alertsOptIn, "createdAt" to 1L, "therapistUsername" to "physio_amy", "patientUsername" to "sam"
+                "alertsOptIn" to alertsOptIn, "aiNotesAllowed" to aiNotesAllowed, "createdAt" to 1L,
+                "therapistUsername" to "physio_amy", "patientUsername" to "sam"
             )
             return "t1_p1"
         }
@@ -67,7 +74,8 @@ class LinkAssignTest {
                 onCodeChange = vm::setCode, onLookUp = vm::lookUp, onScan = {}, onChoice = vm::setChoice,
                 onAlertsChoice = vm::setAlertsChoice, onAccept = vm::accept, onShared = vm::setShared,
                 onAlerts = vm::setAlerts, onAskEnd = vm::askEnd, onCancelEnd = vm::cancelEnd,
-                onConfirmEnd = vm::confirmEnd, onRetry = vm::load, onClearMessage = vm::clearMessage
+                onConfirmEnd = vm::confirmEnd, onRetry = vm::load, onClearMessage = vm::clearMessage,
+                onAiChoice = vm::setAiChoice, onAiNotes = vm::setAiNotes
             )
         }
     }
@@ -183,6 +191,66 @@ class LinkAssignTest {
         composeRule.onNodeWithTag("inviteQr").assertIsDisplayed()
         composeRule.onNodeWithTag("patient_t1_p1").performScrollTo().performClick()
         assertEquals("t1_p1", opened)
+    }
+
+    // ── Spec 002 T026: AI-assisted notes (FR-026, FR-027) ──
+
+    @Test
+    fun aiNotesAreOffByDefaultExplainedAndNeedSomethingShared() {
+        val store = MemoryLinks()
+        store.invites["ABCD2345"] = mapOf("therapistUsername" to "physio_amy", "expiresAt" to System.currentTimeMillis() + 3_600_000L)
+        val vm = PatientLinkViewModel(LinkRepository(store))
+        vm.bind("p1")
+        patientScreen(vm)
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("noLinks") > 0 }
+        composeRule.onNodeWithTag("linkWithTherapist").performClick()
+        composeRule.onNodeWithTag("linkCodeField").performTextInput("ABCD2345")
+        composeRule.onNodeWithTag("linkLookUp").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("previewTherapist") > 0 }
+
+        // Off, explained, and not available while nothing is shared.
+        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsOff().assertIsNotEnabled()
+        composeRule.onNodeWithText(AiNotesConsent.EXPLANATION).assertIsDisplayed()
+        composeRule.onNodeWithTag("choice_ai_hint").assertTextEquals(AiNotesConsent.NEEDS_SHARING)
+
+        composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
+        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("choice_ai").assertIsOn()
+
+        // Turning off the only shared category turns AI-assisted notes off too.
+        composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
+        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsOff().assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
+        composeRule.onNodeWithTag("linkAccept").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("link_t1_p1") > 0 }
+        assertEquals(listOf(false), store.acceptedAiNotes) // accepted without turning it back on
+        composeRule.onNodeWithTag("ai_t1_p1").performScrollTo().assertIsOff().assertIsEnabled()
+    }
+
+    @Test
+    fun aPatientChangesAiNotesInTheLinkSettings() {
+        val store = MemoryLinks()
+        store.links["t1_p1"] = mutableMapOf(
+            "therapistUid" to "t1", "patientUid" to "p1", "status" to "active",
+            "sharedCategories" to mapOf("adherence" to true, "painTrend" to false, "formQuality" to false, "sessionHistory" to false),
+            "alertsOptIn" to false, "aiNotesAllowed" to false, "createdAt" to 1L, "therapistUsername" to "physio_amy", "patientUsername" to "sam"
+        )
+        val vm = PatientLinkViewModel(LinkRepository(store))
+        vm.bind("p1")
+        patientScreen(vm)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("link_t1_p1") > 0 }
+
+        composeRule.onNodeWithTag("ai_t1_p1").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { store.links["t1_p1"]!!["aiNotesAllowed"] == true }
+        composeRule.onNodeWithTag("ai_t1_p1").assertIsOn()
+
+        // Turning off the only shared category turns AI-assisted notes off in the same write.
+        composeRule.onNodeWithTag("share_adherence_t1_p1").performScrollTo().performClick()
+        composeRule.waitUntil(5_000) { store.links["t1_p1"]!!["aiNotesAllowed"] == false }
+        composeRule.onNodeWithTag("ai_t1_p1").performScrollTo().assertIsOff().assertIsNotEnabled()
+        composeRule.onNodeWithTag("ai_t1_p1_hint").assertIsDisplayed()
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTagCount(tag: String): Int =

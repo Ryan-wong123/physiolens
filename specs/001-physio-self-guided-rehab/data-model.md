@@ -60,7 +60,7 @@ Sessions are immutable once uploaded; the owner may delete them. A session may o
 | Comment | F `exercises/{id}/comments/{id}`, `programs/{id}/comments/{id}` | uid, username, text <=1000, hidden; no edits |
 | Group, member, invite, invitation, post, reply | F `groups/...`, `communityPosts/...`, `groupInvites`, `groupInvitations` (kept) | add `hidden` to posts and replies; groups gain optional `therapistOwned` flag |
 | Admin queue item | F `adminQueue/{id}` | type (`verification` or `report`), refPath, createdAt; no health data; Fn only, admin read |
-| Report | F `reports/{reportId}` | targetPath, reporterUid, `Report.reason` (enum: `spam`, `abuse`, `unsafe_advice`, `personal_info`, `other`), `Report.note` (optional, <=300), createdAt; id is `reporterUid_` + target path with `/` as `~` (one report per person per item); create-only by signed-in users for an existing exercise, programme, comment, post or reply; readable by administrators only |
+| Report | F `reports/{reportId}` | targetPath, reporterUid, `Report.reason` (enum: `spam`, `abuse`, `unsafe_advice`, `personal_info`, `other`), `Report.note` (optional, <=300), createdAt; id is `reporterUid_` + target path with `/` as `~` (one report per person per item); create-only by signed-in users for an existing exercise, programme, comment, post or reply, or for a group member by another member of the same group (`groups/{groupId}/members/{uid}`, added 2026-12-09, T164); readable by administrators only |
 
 ## Retired (dance) data
 
