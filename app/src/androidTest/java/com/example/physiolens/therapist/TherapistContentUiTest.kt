@@ -17,6 +17,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import com.example.physiolens.exercise.PoseSkeleton
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -252,6 +257,61 @@ class TherapistContentUiTest {
         PoseFrame(t, v)
     }
 
+    /** A standing figure for the person cards; [shift] moves it sideways so two people differ. */
+    private fun standing(shift: Float): List<Float> {
+        val v = MutableList(LandmarkName.COUNT * LandmarkName.STRIDE) { 0f }
+        fun put(n: LandmarkName, x: Float, y: Float) { val b = n.ordinal * 4; v[b] = x + shift; v[b + 1] = y; v[b + 3] = 0.95f }
+        put(LandmarkName.NOSE, 0.5f, 0.12f)
+        put(LandmarkName.LEFT_SHOULDER, 0.4f, 0.25f); put(LandmarkName.RIGHT_SHOULDER, 0.6f, 0.25f)
+        put(LandmarkName.LEFT_ELBOW, 0.34f, 0.40f); put(LandmarkName.RIGHT_ELBOW, 0.66f, 0.40f)
+        put(LandmarkName.LEFT_WRIST, 0.32f, 0.54f); put(LandmarkName.RIGHT_WRIST, 0.68f, 0.54f)
+        put(LandmarkName.LEFT_HIP, 0.44f, 0.55f); put(LandmarkName.RIGHT_HIP, 0.56f, 0.55f)
+        put(LandmarkName.LEFT_KNEE, 0.44f, 0.74f); put(LandmarkName.RIGHT_KNEE, 0.56f, 0.74f)
+        put(LandmarkName.LEFT_ANKLE, 0.44f, 0.92f); put(LandmarkName.RIGHT_ANKLE, 0.56f, 0.92f)
+        return v.toList()
+    }
+
+    @Test
+    fun aDemoWithAHelperAsksWhoThePatientIsAndReportsTheChoice() {
+        val proposal = (ReferenceProposer.propose(squatFrames()) as ProposalResult.Proposed).proposal
+        val people = listOf(
+            DemoPerson("p1", "Person 1", 33, PoseSkeleton.fitToUnitBox(standing(0f))),
+            DemoPerson("p2", "Person 2", 21, PoseSkeleton.fitToUnitBox(standing(0.1f)))
+        )
+        var state by mutableStateOf(ReferenceReviewState(analysis = AnalysisState.READY, proposal = proposal,
+            model = proposal.repModel, previewReps = proposal.previewReps, people = people, chosenPersonId = "p1", peopleFound = 2))
+        var picked: String? = null
+        show {
+            ReferenceReviewScreen("Sit to stand", state, onAdjust = {}, onChooseJoint = {},
+                onChoosePerson = { picked = it; state = state.copy(chosenPersonId = it) },
+                onRuleCue = { _, _ -> }, onRuleRange = { _, _, _ -> }, onRemoveRule = {}, onHumanCount = {},
+                onCameraHint = {}, onApprove = {}, onTimerOnly = {}, onBack = {})
+        }
+        rule.onNodeWithTag("peopleFound").assertTextContains("2 people found", substring = true)
+        rule.onNodeWithTag("demoPeople").assertIsDisplayed()
+        rule.onNodeWithText("Who is the patient?").assertIsDisplayed()
+        rule.onNodeWithTag("personCard_p1").assertIsSelected()
+        rule.onNodeWithTag("personCard_p2").assertIsNotSelected()
+        shot("demo_people_picker")
+        rule.onNodeWithTag("personCard_p2").performClick()
+        rule.runOnIdle { assertEquals("p2", picked) }
+        rule.onNodeWithTag("personCard_p2").assertIsSelected()
+        rule.onNodeWithTag("personCard_p1").assertIsNotSelected()
+    }
+
+    @Test
+    fun aDemoWithOnePersonShowsNoPicker() {
+        val proposal = (ReferenceProposer.propose(squatFrames()) as ProposalResult.Proposed).proposal
+        show {
+            ReferenceReviewScreen("Sit to stand", ReferenceReviewState(analysis = AnalysisState.READY, proposal = proposal,
+                model = proposal.repModel, previewReps = proposal.previewReps, peopleFound = 1),
+                onAdjust = {}, onChooseJoint = {}, onRuleCue = { _, _ -> }, onRuleRange = { _, _, _ -> }, onRemoveRule = {},
+                onHumanCount = {}, onCameraHint = {}, onApprove = {}, onTimerOnly = {}, onBack = {})
+        }
+        rule.onNodeWithTag("peopleFound").assertTextContains("1 person found", substring = true)
+        rule.onAllNodesWithTag("demoPeople").assertCountEquals(0)
+    }
+
     @Test
     fun approvalNeedsTenHumanCountedRepsWithinTenPercent() {
         val proposal = (ReferenceProposer.propose(squatFrames()) as ProposalResult.Proposed).proposal
@@ -266,11 +326,11 @@ class TherapistContentUiTest {
         rule.onNodeWithTag("previewReps").assertTextContains("counts 10 repetitions", substring = true)
         rule.onNodeWithTag("approveReference").performScrollTo().assertIsNotEnabled()
         rule.onNodeWithTag("humanCount").performScrollTo().performTextInput("0")
-        rule.onNodeWithTag("approvalVerdict").assertTextContains("at least 10", substring = true)
+        rule.onNodeWithTag("approvalVerdict").assertTextContains("at least 1", substring = true)
         rule.onNodeWithTag("approveReference").assertIsNotEnabled()
-        // A short demo whose count matches still cannot be approved (SC-002 minimum).
+        // Below 10 repetitions the counts must match exactly: the app counts 10, so 9 is not enough.
         rule.onNodeWithTag("humanCount").performTextReplacement("9")
-        rule.onNodeWithTag("approvalVerdict").assertTextContains("at least 10", substring = true)
+        rule.onNodeWithTag("approvalVerdict").assertTextContains("match exactly", substring = true)
         rule.onNodeWithTag("approveReference").assertIsNotEnabled()
         rule.onNodeWithTag("humanCount").performTextReplacement("13")
         rule.onNodeWithTag("approvalVerdict").assertTextContains("more than 10%", substring = true)

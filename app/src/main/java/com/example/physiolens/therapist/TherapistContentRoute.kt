@@ -99,6 +99,7 @@ fun TherapistContentRoute(
                     state = state,
                     onAdjust = reviewVm::adjust,
                     onChooseJoint = reviewVm::choosePrimary,
+                    onChoosePerson = reviewVm::choosePerson,
                     onRuleCue = reviewVm::editRuleCue,
                     onRuleRange = reviewVm::setRuleRange,
                     onRemoveRule = reviewVm::removeRule,

@@ -82,8 +82,8 @@ fun ExerciseAuthoringRoute(
         onPickVideo = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
         onChangeNote = vm::setChangeNote,
         onSave = vm::save,
-        onGenerate = { vm.generateReference(); state.exercise?.let(onReviewReference) },
-        onReviewReference = { state.exercise?.let(onReviewReference) },
+        onGenerate = { vm.generateReference(onReviewReference) },
+        onReviewReference = { vm.reviewReference(onReviewReference) },
         onClose = onClose
     )
 }
@@ -228,15 +228,15 @@ fun ExerciseAuthoringWizard(
                     Text("The app can analyse your demo on this phone and propose how repetitions are counted. " +
                         "Nothing is used for patients until you review and approve it.", style = MaterialTheme.typography.bodySmall)
                     val generateHint = when {
-                        state.isNew -> "Save the exercise first."
                         state.localDemo == null -> "Choose the demo video in step 4 on this phone first."
+                        state.isNew -> "This saves the exercise as a private draft first. Nothing is published."
                         else -> null
                     }
                     generateHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("generateHint")) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onGenerate, enabled = !state.isNew && state.localDemo != null,
+                        OutlinedButton(onClick = onGenerate, enabled = state.localDemo != null && !state.saving,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("generateReference")) { Text("Generate from demo") }
-                        TextButton(onClick = onReviewReference, enabled = !state.isNew, modifier = Modifier.heightIn(min = 48.dp)) { Text("Review") }
+                        TextButton(onClick = onReviewReference, enabled = !state.saving, modifier = Modifier.heightIn(min = 48.dp)) { Text("Review") }
                     }
                 }
             }

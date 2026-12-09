@@ -92,6 +92,31 @@ object PoseSkeleton {
     }
 
     /**
+     * One person's landmarks moved and scaled to fill a unit box (aspect kept, centred), so a small
+     * card can show the figure. Joints that are not visible stay hidden. Empty when too few are seen.
+     */
+    fun fitToUnitBox(landmarks: List<Float>): List<Float> {
+        val sample = PoseSample(landmarks)
+        if (!sample.isComplete) return emptyList()
+        val seen = LandmarkName.entries.filter { sample.isVisible(it) }
+        if (seen.size < 6) return emptyList()
+        val left = seen.minOf { sample.x(it) }
+        val right = seen.maxOf { sample.x(it) }
+        val top = seen.minOf { sample.y(it) }
+        val bottom = seen.maxOf { sample.y(it) }
+        val side = max(right - left, bottom - top).coerceAtLeast(1e-4f) * 1.1f
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        val out = landmarks.toMutableList()
+        for (n in LandmarkName.entries) {
+            val i = n.ordinal * LandmarkName.STRIDE
+            out[i] = 0.5f + (sample.x(n) - cx) / side
+            out[i + 1] = 0.5f + (sample.y(n) - cy) / side
+        }
+        return out
+    }
+
+    /**
      * Maps a normalised image point to a pixel in a view of [viewW] x [viewH] that shows the image
      * scaled to fill and centred (cropping the overflow), as the camera preview does. The front
      * camera preview is mirrored but the analysed image is not, so x is flipped when [mirror] is true.
