@@ -55,7 +55,7 @@ test("the summary holds no free text, notes or ids", async (t) => {
   docs["users/p1/painLogs/l1"] = { ...pain(0, 4), note: "hurts at night", sessionId: "s1" };
   const c = await run(t, docs);
   const text = JSON.stringify(c.db.data("patientSummaries/t1_p1"));
-  for (const leak of ["private note", "hurts at night", "en1", "t1", "p1", "mode"]) assert.equal(text.includes(leak), false, leak);
+  for (const leak of ["private note", "hurts at night", "en1", "t1", "p1", "painEvents", "enrollmentId"]) assert.equal(text.includes(leak), false, leak);
 });
 
 test("recent sessions list date, exercise and reps, newest first, at most 30 and only the last 30 days", async (t) => {
@@ -65,8 +65,23 @@ test("recent sessions list date, exercise and reps, newest first, at most 30 and
   const c = await run(t, docs);
   const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
   assert.equal(rows.length, 30);
-  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10 });
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, mode: "live" });
   assert.equal(rows.some((r) => r.date < "2026-11-09"), false);
+});
+
+test("a recent session also carries how it was done, its time and its range of motion, and nothing about pain", async (t) => {
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, { durationMs: 95_400, romDegrees: 74.6, painEvents: [{ atRep: 3, level: 8 }], formScore: 0.8 }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", repsGood: 0, durationMs: 60_000 }),
+    "users/p1/exerciseSessions/c": session(2, { mode: "weird", durationMs: -5, romDegrees: "x" }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, mode: "live", durationSec: 95, romDegrees: 75 });
+  assert.deepEqual(rows[1], { date: "2026-12-07", exerciseId: "e1", repsGood: 0, repsTotal: 10, mode: "timer", durationSec: 60 });
+  assert.deepEqual(rows[2], { date: "2026-12-06", exerciseId: "e1", repsGood: 8, repsTotal: 10 }); // unknown or invalid values are left out
+  assert.equal(JSON.stringify(rows).includes("pain"), false);
+  assert.equal(JSON.stringify(rows).includes("formScore"), false);
 });
 
 test("the date of a session uses the time zone it was done in", async (t) => {

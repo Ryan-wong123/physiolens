@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,9 +31,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.physiolens.exercise.ExerciseSessionRecord
 import com.example.physiolens.exercise.SeedExerciseIndex
 import com.example.physiolens.exercise.SessionMode
+import com.example.physiolens.exercise.SessionResult
+import com.example.physiolens.exercise.SessionResultView
 import com.example.physiolens.exercise.TimerSession
 import kotlin.math.roundToInt
 
@@ -56,11 +63,14 @@ fun SessionHistoryScreen(
     onDeleteSession: (String) -> Unit,
     onDeleteLog: (String) -> Unit,
     onClearMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Exercise titles by id, for the summary of a past session. */
+    exerciseNames: Map<String, String> = emptyMap()
 ) {
     val items = (state.sessions.map(HistoryItem::Session) + state.logs.map(HistoryItem::Pain)).sortedByDescending { it.at }
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
 
     Surface(modifier = modifier.fillMaxSize().testTag("historyScreen")) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -83,9 +93,24 @@ fun SessionHistoryScreen(
                             item = item,
                             open = expanded == item.key,
                             onToggle = { expanded = if (expanded == item.key) null else item.key },
-                            onDelete = { confirm = item.key }
+                            onDelete = { confirm = item.key },
+                            onView = { viewing = item.key }
                         )
                     }
+                }
+            }
+        }
+    }
+
+    state.sessions.firstOrNull { "s_${it.sessionId}" == viewing }?.let { r ->
+        Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize().testTag("pastSummary")) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SessionResultView(SessionResult.fromRecord(r, exerciseNames[r.exerciseId] ?: "Exercise", whenLabel(r.startedAt, r.tzOffsetMinutes)))
+                    Button(onClick = { viewing = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("pastSummaryClose")) { Text("Close") }
                 }
             }
         }
@@ -115,7 +140,7 @@ fun SessionHistoryScreen(
 }
 
 @Composable
-private fun HistoryRow(item: HistoryItem, open: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun HistoryRow(item: HistoryItem, open: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onView: () -> Unit) {
     Card(Modifier.fillMaxWidth().testTag("history_${item.key}")) {
         Column(Modifier.clickable(onClick = onToggle).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when (item) {
@@ -130,6 +155,7 @@ private fun HistoryRow(item: HistoryItem, open: Boolean, onToggle: () -> Unit, o
                         if (r.painEvents.isNotEmpty()) {
                             Text("Pain reported: " + r.painEvents.joinToString { "level ${it.level} at rep ${it.atRep}" }, style = MaterialTheme.typography.bodyMedium)
                         }
+                        TextButton(onClick = onView, modifier = Modifier.heightIn(min = 48.dp).testTag("view_${item.key}")) { Text("View summary") }
                         if (!r.synced) {
                             val note = if (SeedExerciseIndex.isDemoId(r.exerciseId)) "Demo exercise: kept on this phone only."
                             else "Saved on this phone, not uploaded yet."

@@ -110,8 +110,15 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
   }
 
   if (shared.sessionHistory === true) {
-    out.recentSessions = recent.slice(0, MAX_RECENT)
-      .map((s) => ({ date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 }));
+    out.recentSessions = recent.slice(0, MAX_RECENT).map((s) => {
+      const row = { date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 };
+      // How it was done, how long it took and the range of motion are numbers about the session itself: they let the
+      // physiotherapist open the same summary the patient sees (spec 001 T196). Never pain events, notes or ids.
+      if (["live", "timer", "manual"].includes(s.mode)) row.mode = s.mode;
+      if (Number.isFinite(s.durationMs) && s.durationMs >= 0) row.durationSec = Math.round(s.durationMs / 1000);
+      if (Number.isFinite(s.romDegrees)) row.romDegrees = Math.round(s.romDegrees);
+      return row;
+    });
   }
   return out;
 }

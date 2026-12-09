@@ -85,7 +85,11 @@ data class InvitePreview(val code: String, val therapistUsername: String?)
 data class AdherenceSummary(val plannedDays: Int, val completedDays: Int, val streak: Int)
 data class PainPoint(val date: String, val level: Int)
 data class FormPoint(val date: String, val goodRepRate: Double)
-data class SessionRow(val date: String, val exerciseId: String, val repsGood: Int, val repsTotal: Int)
+/** [mode], [durationSec] and [romDegrees] are null in a summary made before they were included. */
+data class SessionRow(
+    val date: String, val exerciseId: String, val repsGood: Int, val repsTotal: Int,
+    val mode: String? = null, val durationSec: Int? = null, val romDegrees: Double? = null
+)
 
 /**
  * What a therapist sees of a patient: only the categories the patient shares. A null field means
@@ -195,7 +199,8 @@ object LinkMapper {
             recentSessions = list("recentSessions")?.mapNotNull { r ->
                 SessionRow(
                     r["date"] as? String ?: return@mapNotNull null, r["exerciseId"] as? String ?: return@mapNotNull null,
-                    int(r["repsGood"]) ?: 0, int(r["repsTotal"]) ?: 0
+                    int(r["repsGood"]) ?: 0, int(r["repsTotal"]) ?: 0,
+                    r["mode"] as? String, int(r["durationSec"]), (r["romDegrees"] as? Number)?.toDouble()
                 )
             },
             updatedAt = long(m["updatedAt"]) ?: 0L

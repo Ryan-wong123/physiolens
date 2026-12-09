@@ -30,7 +30,8 @@ fun ProgressRoute(uid: String, vm: ProgressViewModel = hiltViewModel(), consiste
             onBack = { history = false },
             onDeleteSession = vm::deleteSession,
             onDeleteLog = vm::deleteLog,
-            onClearMessage = vm::clearMessage
+            onClearMessage = vm::clearMessage,
+            exerciseNames = names
         )
     } else {
         ProgressScreen(

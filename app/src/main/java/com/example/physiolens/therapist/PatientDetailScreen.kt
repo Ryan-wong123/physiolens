@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.physiolens.exercise.SessionMode
+import com.example.physiolens.exercise.SessionResult
+import com.example.physiolens.exercise.SessionResultView
 import kotlin.math.roundToInt
 
 /**
@@ -172,6 +179,7 @@ private fun AssignmentCard(
 
 @Composable
 private fun SummaryBody(shared: SharedCategories, s: PatientSummary, titles: Map<String, String>) {
+    var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("summaryBody")) {
         if (shared.adherence) {
             Section("Adherence, last 30 days", "summaryAdherence") {
@@ -200,13 +208,46 @@ private fun SummaryBody(shared: SharedCategories, s: PatientSummary, titles: Map
             Section("Recent sessions", "summarySessions") {
                 val r = s.recentSessions.orEmpty()
                 if (r.isEmpty()) Text("No sessions in the last 30 days.")
-                r.take(15).forEach {
-                    Text("${shortDate(it.date)}: ${titles[it.exerciseId] ?: "Exercise"}, ${it.repsGood} of ${it.repsTotal} reps with good form")
+                r.take(15).forEachIndexed { i, row ->
+                    TextButton(
+                        onClick = { viewing = i },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("session_$i")
+                    ) {
+                        Text(sessionLine(row, titles), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    }
+                }
+            }
+        }
+    }
+    s.recentSessions?.take(15)?.getOrNull(viewing ?: -1)?.let { row ->
+        Dialog(onDismissRequest = { viewing = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize().testTag("sessionDetail")) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SessionResultView(row.toResult(titles[row.exerciseId] ?: "Exercise"))
+                    Button(onClick = { viewing = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("sessionDetailClose")) { Text("Close") }
                 }
             }
         }
     }
 }
+
+/** One line of the recent sessions; a timer or logged session is not described as having "good form". */
+private fun sessionLine(row: SessionRow, titles: Map<String, String>): String {
+    val title = titles[row.exerciseId] ?: "Exercise"
+    val mode = SessionMode.fromWire(row.mode)
+    return if (mode == null || mode == SessionMode.LIVE) "${shortDate(row.date)}: $title, ${row.repsGood} of ${row.repsTotal} reps with good form"
+    else "${shortDate(row.date)}: $title, ${row.repsTotal} reps"
+}
+
+/** The shared row in the same summary view the patient sees; no pain or note is part of it. */
+private fun SessionRow.toResult(title: String) = SessionResult(
+    title = title, whenLabel = shortDate(date), mode = SessionMode.fromWire(mode), repsTotal = repsTotal, repsGood = repsGood,
+    durationMs = durationSec?.let { it * 1000L }, romDegrees = romDegrees,
+    extraNote = if (mode == null) "Time and range of motion appear after the patient's next session." else null
+)
 
 @Composable
 private fun Section(title: String, tag: String, content: @Composable () -> Unit) {

@@ -270,6 +270,18 @@ class UserProfileScreenTest {
     }
 
     @Test
+    fun patient_aSessionInTheActivityTabOpensItsSummary() {
+        setScreen(state = ProfileUiState(recentSessions = listOf(sessionAt("s1"))))
+
+        composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
+        composeRule.onNodeWithTag("profileSessionRow").performClick()
+        composeRule.onNodeWithTag("activitySummary").assertIsDisplayed()
+        composeRule.onNodeWithTag("resultLabel").assertIsDisplayed()
+        composeRule.onNodeWithTag("activitySummaryClose").performClick()
+        composeRule.onAllNodesWithTag("activitySummary").assertCountEquals(0)
+    }
+
+    @Test
     fun therapist_seesOnlyTheirExercisesGrid_withNoTabRow() {
         val exercises = listOf(
             exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED, likes = 2, comments = 1),

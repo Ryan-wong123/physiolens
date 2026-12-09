@@ -1,7 +1,9 @@
 package com.example.physiolens.firebase
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,6 +116,8 @@ fun UserProfileScreen(
     onEditExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDeleteExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDismissMessage: () -> Unit = {},
+    /** Exercise titles by id, for the summary of a session opened from the Activity tab. */
+    exerciseNames: Map<String, String> = emptyMap(),
 ) {
     val accent = PhysioLensTheme.colors.accent
     val secondaryTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -124,6 +128,7 @@ fun UserProfileScreen(
     val email = profile.email ?: "-"
     var previewing by remember { mutableStateOf<com.example.physiolens.exercise.Exercise?>(null) }
     var audience by remember { mutableStateOf(ExerciseAudience.EVERYONE) }
+    var viewingSession by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -283,7 +288,7 @@ fun UserProfileScreen(
                 if (state.recentSessions.isEmpty()) {
                     item { EmptyNote("No sessions yet. Do an exercise and it will appear here.", "profileActivityEmpty") }
                 } else {
-                    items(state.recentSessions, key = { it.sessionId }) { SessionLine(it) }
+                    items(state.recentSessions, key = { it.sessionId }) { SessionLine(it, onClick = { viewingSession = it.sessionId }) }
                 }
             }
             ProfileTab.PAIN -> {
@@ -330,6 +335,28 @@ fun UserProfileScreen(
         }
     }
 
+    state.recentSessions.firstOrNull { it.sessionId == viewingSession }?.let { r ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { viewingSession = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize().testTag("activitySummary")) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    com.example.physiolens.exercise.SessionResultView(
+                        com.example.physiolens.exercise.SessionResult.fromRecord(r, exerciseNames[r.exerciseId] ?: "Exercise", dateText(r.startedAt))
+                    )
+                    androidx.compose.material3.Button(
+                        onClick = { viewingSession = null },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("activitySummaryClose")
+                    ) { Text("Close") }
+                }
+            }
+        }
+    }
+
     previewing?.let { ex ->
         ExercisePreviewDialog(
             exercise = ex,
@@ -347,7 +374,7 @@ private fun dateText(epochMillis: Long): String =
     dayFormat.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
 @Composable
-private fun SessionLine(s: ExerciseSessionRecord) {
+private fun SessionLine(s: ExerciseSessionRecord, onClick: () -> Unit = {}) {
     val detail = if (s.repsTotal > 0) {
         "${s.repsGood} of ${s.repsTotal} good reps, form ${(s.formScore * 100).roundToInt()}%"
     } else {
@@ -356,7 +383,7 @@ private fun SessionLine(s: ExerciseSessionRecord) {
     ListItem(
         headlineContent = { Text("Session on ${dateText(s.startedAt)}") },
         supportingContent = { Text(detail) },
-        modifier = Modifier.testTag("profileSessionRow")
+        modifier = Modifier.clickable(onClickLabel = "View summary", onClick = onClick).testTag("profileSessionRow")
     )
 }
 
