@@ -79,6 +79,11 @@ fun ExercisesRoute(
     var saved by remember { mutableStateOf<SavedSession?>(null) }
     val changeNotice by listVm.changeNotice.collectAsStateWithLifecycle()
     val demo by listVm.demo.collectAsStateWithLifecycle()
+    val feedUrls by listVm.feedUrls.collectAsStateWithLifecycle()
+    // The feed's drop-downs live here so they survive opening an exercise and coming back.
+    var areaFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var goalFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var difficultyFilter by rememberSaveable { mutableStateOf<Int?>(null) }
     // The exercise a session started with. A newer version arriving in the list does not
     // change a session in progress (FR-095); it is used the next time the exercise is opened.
     var pinned by remember { mutableStateOf<Exercise?>(null) }
@@ -132,13 +137,31 @@ fun ExercisesRoute(
     }
 
     when (pane) {
-        ExercisePane.LIST -> ExerciseLibraryScreen(
-            state = list,
-            audioOn = audioOn,
-            onAudio = listVm::setAudio,
-            onRetry = listVm::load,
-            onOpen = { selectedId = it.id; listVm.opened(uid, it); pane = ExercisePane.DETAIL }
-        )
+        ExercisePane.LIST -> {
+            val feedSocial by socialVm.state.collectAsStateWithLifecycle()
+            ExerciseLibraryScreen(
+                state = list,
+                audioOn = audioOn,
+                onAudio = listVm::setAudio,
+                onRetry = listVm::load,
+                onOpen = { selectedId = it.id; listVm.opened(uid, it); pane = ExercisePane.DETAIL },
+                filter = LibraryFilter(bodyArea = areaFilter, goal = goalFilter, difficulty = difficultyFilter),
+                onArea = { areaFilter = it },
+                onGoal = { goalFilter = it },
+                onDifficulty = { difficultyFilter = it },
+                startId = selectedId,
+                demoUrls = feedUrls,
+                onNeedDemo = listVm::prefetchFeedDemo,
+                social = feedSocial,
+                myUid = uid,
+                onBind = { socialVm.bind(uid, "exercises", it.id, it.likeCount) },
+                onLike = socialVm::toggleLike,
+                onDraft = socialVm::onDraft,
+                onSend = socialVm::send,
+                onDelete = socialVm::deleteComment,
+                onReport = socialVm::report
+            )
+        }
 
         ExercisePane.DETAIL -> exercise?.let { ex ->
             ExerciseDetail(

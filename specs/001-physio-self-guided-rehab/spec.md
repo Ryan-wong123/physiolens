@@ -265,7 +265,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 
 **Exercise library**
 
-- **FR-010**: Users MUST be able to browse exercises by body area and goal (for example mobility, strength, balance) and search by name.
+- **FR-010**: Users MUST be able to browse exercises by body area, goal (for example mobility, strength, balance) and difficulty, each chosen from a drop-down, with the three drop-downs side by side at the top of the Exercises tab. Exercises are shown as a full-screen vertical feed (swipe for the next one) that plays the demonstration video and offers like, comment and share, with a button to open the exercise. *(Amended 2026-12-09, owner request: drop-down filters and the feed layout replace the chips, list and name search.)*
 - **FR-011**: Each exercise MUST have a demonstration, numbered instructions, purpose, common mistakes, precautions and a difficulty level.
 - **FR-012**: Demonstrations MUST be playable at reduced speed and replayable.
 - **FR-013**: Exercise content MUST show who authored or reviewed it and when.

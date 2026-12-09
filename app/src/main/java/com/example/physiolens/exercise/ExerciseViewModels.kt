@@ -63,6 +63,21 @@ class ExerciseListViewModel @Inject constructor(
         }
     }
 
+    private val _feedUrls = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val feedRequested = mutableSetOf<String>()
+
+    /** Demo video addresses already looked up for the feed, by exercise id. */
+    val feedUrls: StateFlow<Map<String, String>> = _feedUrls.asStateFlow()
+
+    /** Looks up [exercise]'s demo address once, for the feed page that plays it. */
+    fun prefetchFeedDemo(exercise: Exercise) {
+        if (exercise.demoVideoPath.isNullOrBlank() || !feedRequested.add(exercise.id)) return
+        viewModelScope.launch {
+            val url = runCatching { catalog.demoUrl(exercise) }.getOrNull()
+            if (url != null) _feedUrls.update { it + (exercise.id to url) } else feedRequested.remove(exercise.id)
+        }
+    }
+
     private val _demoUrl = MutableStateFlow<DemoState>(DemoState.None)
 
     /** The open exercise's demo video, once looked up (FR-011, FR-012). */

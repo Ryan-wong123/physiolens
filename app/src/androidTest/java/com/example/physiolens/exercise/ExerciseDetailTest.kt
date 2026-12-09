@@ -1,6 +1,8 @@
 package com.example.physiolens.exercise
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,46 +99,64 @@ class ExerciseDetailTest {
     private fun showLibrary() {
         rule.setContent {
             PhysioLensTheme {
+                var area by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                var goal by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                var difficulty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
                 ExerciseLibraryScreen(
                     state = ExerciseListState(loading = false, exercises = library),
-                    audioOn = true, onAudio = {}, onRetry = {}, onOpen = {}
+                    audioOn = true, onAudio = {}, onRetry = {}, onOpen = {},
+                    filter = LibraryFilter(bodyArea = area, goal = goal, difficulty = difficulty),
+                    onArea = { area = it }, onGoal = { goal = it }, onDifficulty = { difficulty = it }
                 )
             }
         }
     }
 
-    @Test
-    fun libraryNarrowsByAreaGoalDifficultyAndName() {
-        showLibrary()
-        rule.onNodeWithTag("libraryCount").assertTextContains("3 exercises")
+    private fun pick(dropdown: String, option: String) {
+        rule.onNodeWithTag("${dropdown}Dropdown").performClick()
+        rule.onNodeWithTag("${dropdown}Option_$option").performClick()
+        rule.waitForIdle()
+    }
 
-        rule.onNodeWithTag("areaChip_KNEE").performClick()
-        rule.onNodeWithTag("libraryCount").assertTextContains("2 exercises")
-        rule.onAllNodesWithTag("exercise_e2").assertCountEquals(0)
-
-        rule.onNodeWithTag("goalChip_mobility").performClick()
-        rule.onNodeWithTag("libraryCount").assertTextContains("1 exercise")
-        rule.onNodeWithTag("exercise_e3").assertIsDisplayed()
-
-        rule.onNodeWithTag("libraryClear").performClick()
-        rule.onNodeWithTag("libraryCount").assertTextContains("3 exercises")
-
-        rule.onNodeWithTag("difficultyChip_2").performClick()
-        rule.onNodeWithTag("exercise_e1").assertIsDisplayed()
-        rule.onNodeWithTag("libraryCount").assertTextContains("1 exercise")
-        rule.onNodeWithTag("libraryClear").performClick()
-
-        rule.onNodeWithTag("librarySearch").performTextInput("bridge")
-        rule.onNodeWithTag("exercise_e2").assertIsDisplayed()
-        rule.onNodeWithTag("libraryCount").assertTextContains("1 exercise")
+    private fun nextPage() {
+        rule.onNodeWithTag("exercisePager").performTouchInput { swipeUp() }
+        rule.waitForIdle()
     }
 
     @Test
-    fun libraryExplainsAnEmptyResultAndShowsTheEducationCards() {
+    fun libraryNarrowsByAreaGoalAndDifficultyDropdowns() {
         showLibrary()
-        rule.onNodeWithTag("librarySearch").performTextInput("shoulder")
+        rule.onNodeWithTag("exercise_e1").assertIsDisplayed()
+
+        pick("area", "HIP")
+        rule.onNodeWithTag("exercise_e2").assertIsDisplayed()
+        rule.onAllNodesWithTag("exercise_e1").assertCountEquals(0)
+
+        pick("area", "KNEE")
+        pick("goal", "mobility")
+        rule.onNodeWithTag("exercise_e3").assertIsDisplayed()
+        rule.onAllNodesWithTag("exercise_e1").assertCountEquals(0)
+
+        pick("goal", "all")
+        pick("area", "all")
+        rule.onNodeWithTag("exercise_e1").assertIsDisplayed()
+
+        pick("difficulty", "2")
+        rule.onNodeWithTag("exercise_e1").assertIsDisplayed()
+        rule.onAllNodesWithTag("exercise_e2").assertCountEquals(0)
+    }
+
+    @Test
+    fun libraryExplainsAnEmptyResult_andTheFeedEndsWithTheEducationCards() {
+        showLibrary()
+        pick("area", "HIP")
+        pick("difficulty", "2")
         rule.onNodeWithTag("libraryNoMatch").assertIsDisplayed()
-        rule.onNodeWithTag("educationCards").performScrollTo().assertIsDisplayed()
+
+        pick("difficulty", "all")
+        pick("area", "all")
+        repeat(library.size) { nextPage() }
+        rule.onNodeWithTag("educationCards").assertIsDisplayed()
         rule.onNodeWithTag("educationCard_pain").assertIsDisplayed()
         rule.onNodeWithTag("educationFooter").assertTextContains("does not replace advice", substring = true)
     }

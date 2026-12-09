@@ -25,6 +25,9 @@ object ShareLinks {
      */
     fun groupInviteLink(code: String): String = "https://$WEB_HOST/join/$code"
 
+    /** Link to one exercise; the Hosting page puts its title into the preview and opens the app. */
+    fun exerciseLink(exerciseId: String): String = "https://$WEB_HOST/exercise/$exerciseId"
+
     /** The invite code in a group invite link (https or chorevo://join/), or null. */
     fun parseInviteCode(uri: Uri): String? = inviteCodeFromText(uri.toString())
 }

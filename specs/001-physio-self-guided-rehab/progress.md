@@ -954,3 +954,9 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - **Verified:** unit suite 886 tests, 0 failures; on the phone `ConsistencyBoardScreenTest` 7 (new: no way to leave, username note), `UserProfileScreenTest` 20 (consistency test now asserts the card is absent and the weekly streak present), `GroupsScreenTest` 28, `AppRouterTest` 26; Board tab and profile seen on the phone.
 - **Not verified:** the username note on a real account without a username.
 
+### T171 Exercises tab as a video feed with drop-down filters (2026-12-09, owner request)
+- Body area, goal and difficulty are now three drop-downs side by side at the top (first entry clears each). Below them the exercises are a full-screen vertical feed like the original dance feed, without dance wording: demo video plays, double-tap or the heart likes, comments open in a sheet, share sends the exercise link, and "Open exercise" opens the detail (precautions first, unchanged). The education cards are the last page. The name search box is gone.
+- Filters and the feed position are kept when an exercise is opened and closed. Exercises without a demo video show a note instead of a player; the feed stays above the floating bar as before (no change to the navigation layout).
+- **Verified:** unit suite passes; on the phone `ExerciseLibraryScreenTest` 8, `ExerciseDetailTest` 6 (two old library tests rewritten), `AppRouterTest` 26; the feed and an open drop-down seen on the phone with a demo video playing.
+- **Not verified:** swiping through several videos and the comment and share sheets by hand on the phone (the comment sheet reuses the existing social section); only one exercise with a demo exists in the test data; the share link opens the exercise page only once `functions` and hosting are deployed.
+
