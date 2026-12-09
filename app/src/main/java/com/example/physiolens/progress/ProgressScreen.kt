@@ -45,7 +45,8 @@ fun ProgressScreen(
     onLogPain: () -> Unit,
     onOpenHistory: () -> Unit,
     onClearMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onShareSummary: () -> Unit = {}
 ) {
     Surface(modifier = modifier.fillMaxSize().testTag("progressScreen")) {
         Column(
@@ -104,6 +105,9 @@ fun ProgressScreen(
 
             Button(onClick = onLogPain, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logPain")) { Text("Log pain") }
             OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("openHistory")) { Text("History") }
+            if (!state.isEmpty) {
+                OutlinedButton(onClick = onShareSummary, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("shareSummary")) { Text("Share a summary") }
+            }
         }
     }
 }

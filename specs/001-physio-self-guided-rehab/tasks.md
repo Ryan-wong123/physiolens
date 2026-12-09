@@ -285,12 +285,12 @@
 
 **Independent Test**: Generate a summary for a date range and share it; nothing leaves the account otherwise.
 
-- [ ] T111 [P] [US7] Unit tests for summary generation and full data export contents in `TEST/progress/SummaryExportTest.kt` (FR-060, FR-061)
-- [ ] T112 [US7] Implement recovery summary generation (date range, readable text or PDF-free formatted file) in `APP/progress/RecoverySummary.kt`
-- [ ] T113 [US7] Implement system share-sheet action with an explicit confirm step in `APP/progress/ShareSummaryDialog.kt` (FR-060)
-- [ ] T114 [US7] Implement on-device full data export (own Firestore documents plus Room) to one JSON file in `APP/progress/DataExport.kt` and a settings entry (FR-061, R14)
+- [x] T111 [P] [US7] Unit tests for summary generation and full data export contents in `TEST/progress/SummaryExportTest.kt` (FR-060, FR-061) **Done 2026-12-09: `SummaryExportTest` (19) and `DataExportRepositoryTest` (4) pass.**
+- [x] T112 [US7] Implement recovery summary generation (date range, readable text or PDF-free formatted file) in `APP/progress/RecoverySummary.kt` **Done 2026-12-09: `RecoverySummary.kt`; plain text, notes opt-in, no ids.**
+- [x] T113 [US7] Implement system share-sheet action with an explicit confirm step in `APP/progress/ShareSummaryDialog.kt` (FR-060) **Done 2026-12-09: `ShareSummaryDialog.kt`, button on Progress; `ShareSummaryDialogTest` (6) pass; on the phone the dialog previews the summary and Share opens the system share sheet.**
+- [x] T114 [US7] Implement on-device full data export (own Firestore documents plus Room) to one JSON file in `APP/progress/DataExport.kt` and a settings entry (FR-061, R14) **Done 2026-12-09: `DataExport.kt`, `DataExportRepository.kt`, `DataExportCard.kt` in Settings; on the phone it asks first, writes a valid JSON file and offers Share. Limit: cloud part is profile, enrollments, consistency only (account deletion of new data is T133).**
 
-**Checkpoint**: US7 verified.
+**Checkpoint**: US7 verified (2026-12-09).
 
 ---
 

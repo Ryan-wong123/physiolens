@@ -255,6 +255,10 @@ fun SettingsScreen(
                 cardColor = cardBg
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            com.example.physiolens.progress.DataExportCard(uid = profile.uid, cardColor = cardBg)
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
