@@ -132,6 +132,9 @@ class ExerciseSessionViewModel @Inject constructor(
             return
         }
         if (controller != null || detectorJob?.isActive == true) return
+        // Loading the model can take a long while the first time after an install (the GPU compiles
+        // its kernels once); show progress instead of the permission screen that looks unresponsive.
+        _state.update { it.copy(stage = LiveStage.LOADING) }
         detectorJob = viewModelScope.launch {
             var loaded: ExercisePoseDetector? = null
             try {
@@ -153,7 +156,7 @@ class ExerciseSessionViewModel @Inject constructor(
         audio = cues
         val c = ExerciseSessionController(
             reference = ref,
-            gpuAvailable = GpuSupport.canUseGpu(true),
+            gpuAvailable = false, // the detector runs on the CPU (see ExercisePoseDetector)
             onSpeak = { cue -> cues.speak(cue) }
         )
         wallStartMs = System.currentTimeMillis()

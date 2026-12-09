@@ -24,7 +24,7 @@ class ExercisePoseDetector(context: Context) : AutoCloseable {
         minPoseDetectionConfidence = MIN_CONFIDENCE,
         minPosePresenceConfidence = MIN_CONFIDENCE,
         minTrackingConfidence = MIN_CONFIDENCE,
-        useGpu = true
+        useGpu = false // the GPU delegate took about 50 s to start on every launch (SM-A576B); the CPU starts at once and keeps up (34 ms per frame)
     )
     private var closed = false
 
