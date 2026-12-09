@@ -155,12 +155,18 @@ class TherapistContentUiTest {
         }
         rule.onNodeWithText("Version 2").assertIsDisplayed()
         rule.onNodeWithText("Hidden: account suspended").assertIsDisplayed()
-        rule.onNodeWithTag("newProgram").assertIsEnabled()
+        rule.onNodeWithTag("contentSummary").assertIsDisplayed()
         shot("t065_my_content")
-        rule.onAllNodesWithText("Delete")[0].performClick()
+        rule.onNodeWithTag("moreMenu_exerciseCard_e1").performClick()
+        rule.onNodeWithTag("delete_exerciseCard_e1").performClick()
         rule.onNodeWithText("Delete \"Sit to stand\"?").assertIsDisplayed()
         rule.onNodeWithTag("confirmDelete").performClick()
         rule.runOnIdle { assertEquals("e1", deleted) }
+        rule.onNodeWithTag("contentTab_PROGRAMS").performClick()
+        rule.onNodeWithTag("newProgram").assertIsEnabled()
+        rule.onNodeWithTag("programCard_p1").assertIsDisplayed()
+        rule.onNodeWithTag("newExercise").assertDoesNotExist()
+        shot("t065_my_content_programs")
     }
 
     @Test
@@ -173,6 +179,7 @@ class TherapistContentUiTest {
                 onDeleteProgram = {}, onRetry = {}, onDismissMessage = {}
             )
         }
+        rule.onNodeWithTag("contentTab_PROGRAMS").performClick()
         rule.onNodeWithTag("newProgram").assertIsNotEnabled()
         rule.onNodeWithText("Verification pending", substring = true).assertIsDisplayed()
         shot("t065_my_content_unverified")

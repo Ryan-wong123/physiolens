@@ -1009,3 +1009,9 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - Read as the physiotherapist's Patients tab; if "patient section" meant something else, it is not what was changed.
 - **Verified:** unit suite passes; on the phone `UserProfileScreenTest` and `AppRouterTest` 26 pass (profile count in the next line).
 - **Not verified:** on a real physiotherapist account.
+
+### T180 My Content page redesign for physiotherapists (2026-12-09, owner request)
+- Visual and layout change only: header with a subtitle, three summary tiles, Exercises / Programs pill tabs (one list at a time), rounded cards with an icon and status pills, Edit and Publish/Unpublish as buttons on the card, and a three-dot menu for Live feedback and Delete (Delete still asks first). The verification banner keeps its states; the New program button stays disabled until verified, with the same explanation. No data, rules or permission changes.
+- Tests changed to match: Delete is reached through the card menu; the Programs tab is opened before checking New program.
+- **Verified:** unit suite passes; on the phone `TherapistContentUiTest` 10 and `AppRouterTest` 26; looked at the screenshots the tests save (verified list, programs tab, unverified).
+- **Not verified:** on a real physiotherapist account; large-font and screen-reader passes by hand (status is text plus icon, the menu button has a content description).
