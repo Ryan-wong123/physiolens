@@ -113,7 +113,7 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
     out.recentSessions = recent.slice(0, MAX_RECENT).map((s) => {
       const row = { date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 };
       // How it was done, how long it took and the range of motion are numbers about the session itself: they let the
-      // physiotherapist open the same summary the patient sees (spec 001 T196). Never pain events, notes or ids.
+      // physiotherapist open the same summary the patient sees (spec 001 T196). Pain events only with the pain trend (below), never notes or ids.
       if (["live", "timer", "manual"].includes(s.mode)) row.mode = s.mode;
       if (Number.isFinite(s.durationMs) && s.durationMs >= 0) row.durationSec = Math.round(s.durationMs / 1000);
       if (Number.isFinite(s.romDegrees)) row.romDegrees = Math.round(s.romDegrees);
@@ -130,6 +130,14 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
             .slice(0, 20)
             .map((c) => ({ tMs: Math.round(c.tMs), text: c.text.trim().slice(0, 60) }));
           if (cues.length > 0) row.cues = cues;
+          // Where pain was logged is only added when the patient also shares the pain trend (spec 001 T199).
+          if (shared.painTrend === true) {
+            const pain = (Array.isArray(s.painEvents) ? s.painEvents : [])
+              .filter((e) => e && Number.isFinite(e.atRep) && e.atRep >= 0 && Number.isFinite(e.level) && e.level >= 0 && e.level <= 10)
+              .slice(0, 20)
+              .map((e) => ({ atRep: Math.round(e.atRep), level: Math.round(e.level) }));
+            if (pain.length > 0) row.pain = pain;
+          }
         }
       }
       return row;

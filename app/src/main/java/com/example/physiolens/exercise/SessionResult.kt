@@ -39,7 +39,9 @@ data class SessionResult(
     /** An explanation shown under the numbers, for example when detail is missing. */
     val extraNote: String? = null,
     /** The breakdown over time of a camera session (T197); empty when there is none. */
-    val timeline: SessionTimeline = SessionTimeline.EMPTY
+    val timeline: SessionTimeline = SessionTimeline.EMPTY,
+    /** Where on the timeline the patient logged pain (their own phone only; a physiotherapist's view has none). */
+    val pain: List<PainMark> = emptyList()
 ) {
     /** 0-100: the share of counted reps with good form. Only camera sessions are judged; typed-in reps are not. */
     val formPercent: Int? get() = percentOf(mode, repsGood, repsTotal)
@@ -59,7 +61,8 @@ data class SessionResult(
             return SessionResult(
                 title = title, whenLabel = null, mode = r.mode, repsTotal = r.repsTotal, repsGood = r.repsGood,
                 durationMs = r.durationMs, romDegrees = r.romDegrees, isPersonalBest = isPersonalBest,
-                headline = rows.headline, painNote = rows.painNote, savedNote = rows.savedNote, timeline = r.timeline
+                headline = rows.headline, painNote = rows.painNote, savedNote = rows.savedNote, timeline = r.timeline,
+                pain = TimelineBuilder.painMarks(r.timeline, r.painEvents)
             )
         }
 
@@ -69,7 +72,7 @@ data class SessionResult(
             return SessionResult(
                 title = title, whenLabel = whenLabel, mode = r.mode, repsTotal = r.repsTotal, repsGood = r.repsGood,
                 durationMs = r.durationMs, romDegrees = r.romDegrees, painNote = rows.painNote, savedNote = rows.savedNote,
-                timeline = r.timeline
+                timeline = r.timeline, pain = TimelineBuilder.painMarks(r.timeline, r.painEvents)
             )
         }
     }

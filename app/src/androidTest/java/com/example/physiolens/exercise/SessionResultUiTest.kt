@@ -182,4 +182,42 @@ class SessionResultUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("timelineBreakdown").assertDoesNotExist()
     }
+
+    @Test
+    fun theTimelineShowsWhenPainWasLogged() {
+        composeRule.setContent {
+            PhysioLensTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SessionResultView(live().copy(timeline = timeline, pain = listOf(PainMark(12_000, 4, 3))))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("painMarks").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("painRow_0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pain 4/10").assertIsDisplayed()
+        composeRule.onNodeWithText("after rep 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutPainThereIsNoPainCard() {
+        composeRule.setContent { PhysioLensTheme { SessionResultView(live().copy(timeline = timeline)) } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("painCard").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPhysiotherapistSeesWhereThePatientLoggedPain() {
+        showPhysio(
+            listOf(
+                SessionRow(
+                    "2026-12-08", "e1", 8, 10, mode = "live", durationSec = 33, romDegrees = 74.0,
+                    segments = timeline.segments, cues = timeline.cues, pain = listOf(PainEvent(3, 5))
+                )
+            )
+        )
+        composeRule.onNodeWithTag("session_0").performScrollTo().performClick()
+        composeRule.onNodeWithTag("painCard").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Pain 5/10").assertIsDisplayed()
+    }
 }

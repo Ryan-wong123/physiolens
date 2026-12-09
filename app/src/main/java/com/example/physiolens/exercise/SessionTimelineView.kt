@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 private val GoodColor = Color(0xFF4CC38A)
 private val OkColor = Color(0xFFF2B84B)
 private val BadColor = Color(0xFFE5645C)
+private val PainColor = Color(0xFFB04AD8)
 
 private fun SegmentLabel.color(): Color = when (this) {
     SegmentLabel.GOOD -> GoodColor
@@ -61,12 +62,13 @@ private fun SegmentLabel.text(): String = when (this) {
  * A segment is a few reps in a row, coloured by the share of them with good form.
  */
 @Composable
-fun SessionTimelineView(timeline: SessionTimeline, modifier: Modifier = Modifier) {
+fun SessionTimelineView(timeline: SessionTimeline, modifier: Modifier = Modifier, pain: List<PainMark> = emptyList()) {
     if (timeline.isEmpty) return
     Column(modifier.fillMaxWidth().testTag("timelineBreakdown"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SegmentsCard(timeline)
-        BreakdownCard(timeline)
+        BreakdownCard(timeline, pain)
         FormLineCard(timeline)
+        if (pain.isNotEmpty()) PainCard(pain)
         if (timeline.cues.isNotEmpty()) CuesCard(timeline)
     }
 }
@@ -123,7 +125,7 @@ private fun SegmentsCard(t: SessionTimeline) {
 }
 
 @Composable
-private fun BreakdownCard(t: SessionTimeline) {
+private fun BreakdownCard(t: SessionTimeline, pain: List<PainMark>) {
     val span = t.spanMs
     val tick = MaterialTheme.colorScheme.onSurfaceVariant
     SectionCard("Timeline breakdown", "breakdownCard") {
@@ -140,6 +142,14 @@ private fun BreakdownCard(t: SessionTimeline) {
                 t.cues.forEach { c ->
                     val x = size.width * (c.tMs.toFloat() / span).coerceIn(0f, 1f)
                     drawLine(tick, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                }
+            }
+        }
+        if (pain.isNotEmpty() && span > 0) {
+            Canvas(Modifier.fillMaxWidth().height(16.dp).testTag("painMarks")) {
+                pain.forEach { p ->
+                    val x = size.width * (p.tMs.toFloat() / span).coerceIn(0f, 1f)
+                    drawCircle(PainColor, radius = 6.dp.toPx(), center = Offset(x.coerceIn(6.dp.toPx(), size.width - 6.dp.toPx()), size.height / 2))
                 }
             }
         }
@@ -217,6 +227,20 @@ private fun CuesCard(t: SessionTimeline) {
             Row(Modifier.fillMaxWidth().testTag("cueRow_$i"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(TimerSession.format(c.tMs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(44.dp))
                 Text(c.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PainCard(pain: List<PainMark>) {
+    SectionCard("Pain logged", "painCard") {
+        pain.forEachIndexed { i, p ->
+            Row(Modifier.fillMaxWidth().testTag("painRow_$i"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(PainColor))
+                Text(TimerSession.format(p.tMs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(44.dp))
+                Text("Pain ${p.level}/10", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(if (p.atRep <= 0) "before the first rep" else "after rep ${p.atRep}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

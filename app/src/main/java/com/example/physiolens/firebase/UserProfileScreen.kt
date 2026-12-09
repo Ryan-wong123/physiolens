@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
@@ -65,7 +64,6 @@ import com.example.physiolens.exercise.ExerciseSessionRecord
 import com.example.physiolens.firebase.viewmodel.ProfileUiState
 import com.example.physiolens.progress.ALL_BADGES
 import com.example.physiolens.progress.AchievementLevel
-import com.example.physiolens.progress.PainLogRecord
 import com.example.physiolens.progress.levelForPoints
 import com.example.physiolens.progress.nextLevelForPoints
 import com.example.physiolens.ui.theme.PhysioLensTheme
@@ -78,19 +76,18 @@ import kotlin.math.roundToInt
 /**
  * The sections under the stats. They are the old profile's tabs with exercise wording: a
  * physiotherapist's exercises (was Uploads), private ones, liked exercises, activity and patients
- * (was Learners); a patient has liked exercises, activity and pain entries.
+ * (was Learners); a patient has liked exercises, activity and the link to a therapist.
  */
 private enum class ProfileTab(val title: String, val icon: ImageVector) {
     PUBLIC("Exercises", Icons.Outlined.GridView),
     LIKED("Liked", Icons.Outlined.FavoriteBorder),
     ACTIVITY("Activity", Icons.Outlined.Insights),
-    PAIN("Pain", Icons.Outlined.Healing),
     THERAPIST("Therapist", Icons.Outlined.Person);
 
     companion object {
         fun forRole(role: UserRole): List<ProfileTab> =
             if (role == UserRole.THERAPIST) listOf(PUBLIC)
-            else listOf(LIKED, ACTIVITY, PAIN, THERAPIST)
+            else listOf(LIKED, ACTIVITY, THERAPIST)
     }
 }
 
@@ -100,7 +97,7 @@ private enum class ProfileTab(val title: String, val icon: ImageVector) {
  * with a physiotherapist (US9). The consistency board is in Community, not here. Settings and sign-out
  * are in the header.
  *
- * A patient sees their sessions, streak and pain entries; a physiotherapist sees their exercises,
+ * A patient sees their sessions and streak; a physiotherapist sees their exercises,
  * programs and linked patients. [state] holds those numbers and lists.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -291,13 +288,6 @@ fun UserProfileScreen(
                     items(state.recentSessions, key = { it.sessionId }) { SessionLine(it, onClick = { viewingSession = it.sessionId }) }
                 }
             }
-            ProfileTab.PAIN -> {
-                if (state.recentPain.isEmpty()) {
-                    item { EmptyNote("No pain entries yet. You can log how you feel after an exercise.", "profilePainEmpty") }
-                } else {
-                    items(state.recentPain, key = { it.painId }) { PainLine(it) }
-                }
-            }
             ProfileTab.THERAPIST -> item { therapist() }
             ProfileTab.PUBLIC -> {
                 item(key = "audience") {
@@ -384,21 +374,6 @@ private fun SessionLine(s: ExerciseSessionRecord, onClick: () -> Unit = {}) {
         headlineContent = { Text("Session on ${dateText(s.startedAt)}") },
         supportingContent = { Text(detail) },
         modifier = Modifier.clickable(onClickLabel = "View summary", onClick = onClick).testTag("profileSessionRow")
-    )
-}
-
-@Composable
-private fun PainLine(p: PainLogRecord) {
-    ListItem(
-        headlineContent = { Text("Pain ${p.level}/10") },
-        supportingContent = {
-            Text(
-                listOfNotNull(dateText(p.createdAt), p.note?.takeIf { it.isNotBlank() }).joinToString(" - "),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        modifier = Modifier.testTag("profilePainRow")
     )
 }
 

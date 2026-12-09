@@ -11,8 +11,6 @@ import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.Visibility
 import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.progress.ConsistencyRepository
-import com.example.physiolens.progress.PainLogRecord
-import com.example.physiolens.progress.PainLogRepository
 import com.example.physiolens.progress.RewardsRecord
 import com.example.physiolens.progress.RewardsRepository
 import com.example.physiolens.therapist.ContentResult
@@ -34,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What the profile shows about the signed-in person. A patient sees their own activity: sessions,
- * streak and pain entries. A physiotherapist sees their own content and linked patients.
+ * streak. A physiotherapist sees their own content and linked patients.
  * Nothing here is dance data (FR-070) and nothing compares people with each other.
  */
 data class ProfileUiState(
@@ -51,7 +49,6 @@ data class ProfileUiState(
     val weekPlanned: Int = 0,
     val weekCompleted: Int = 0,
     val recentSessions: List<ExerciseSessionRecord> = emptyList(),
-    val recentPain: List<PainLogRecord> = emptyList(),
     // Physiotherapist.
     val exercises: List<Exercise> = emptyList(),
     val programCount: Int = 0,
@@ -72,7 +69,6 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val sessions: ExerciseSessionRepository,
-    private val pain: PainLogRepository,
     private val consistency: ConsistencyRepository,
     private val exercises: ExerciseRepository,
     private val programs: ProgramRepository,
@@ -120,11 +116,6 @@ class ProfileViewModel @Inject constructor(
                                 recentSessions = list.sortedByDescending { s -> s.startedAt }.take(RECENT)
                             )
                         }
-                    }
-                },
-                viewModelScope.launch {
-                    pain.logs(uid).catch { }.collect { list ->
-                        _state.update { it.copy(recentPain = list.sortedByDescending { p -> p.createdAt }.take(RECENT)) }
                     }
                 },
                 viewModelScope.launch {

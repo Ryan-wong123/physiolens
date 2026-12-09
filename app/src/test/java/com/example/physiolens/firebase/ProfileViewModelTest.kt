@@ -11,8 +11,6 @@ import com.example.physiolens.firebase.viewmodel.ProfileViewModel
 import com.example.physiolens.program.Program
 import com.example.physiolens.progress.ConsistencyRecord
 import com.example.physiolens.progress.ConsistencyRepository
-import com.example.physiolens.progress.PainLogRecord
-import com.example.physiolens.progress.PainLogRepository
 import com.example.physiolens.progress.RewardsRecord
 import com.example.physiolens.progress.RewardsRepository
 import com.example.physiolens.therapist.ContentResult
@@ -43,7 +41,7 @@ import org.junit.Test
 
 /**
  * The profile keeps its activity numbers and lists, now from physiotherapy data only (FR-070):
- * a patient's sessions, streak and pain entries; a physiotherapist's exercises, programs and patients.
+ * a patient's sessions, streak; a physiotherapist's exercises, programs and patients.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
@@ -54,7 +52,6 @@ class ProfileViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private val sessions = mockk<ExerciseSessionRepository>()
-    private val pain = mockk<PainLogRepository>()
     private val consistency = mockk<ConsistencyRepository>()
     private val exercises = mockk<ExerciseRepository>()
     private val programs = mockk<ProgramRepository>()
@@ -72,7 +69,7 @@ class ProfileViewModelTest {
         coEvery { catalog.demoUrl(any()) } returns null
     }
 
-    private fun vm() = ProfileViewModel(sessions, pain, consistency, exercises, programs, links, rewards, liked, claims, catalog)
+    private fun vm() = ProfileViewModel(sessions, consistency, exercises, programs, links, rewards, liked, claims, catalog)
 
     private fun session(id: String, at: Long) = ExerciseSessionRecord(
         sessionId = id, ownerUid = "u1", exerciseId = "e1", exerciseVersion = 1, startedAt = at,
@@ -88,11 +85,8 @@ class ProfileViewModelTest {
     )
 
     @Test
-    fun patient_getsSessionCountNewestFirstStreakAndPain() = runTest(dispatcher) {
+    fun patient_getsSessionCountNewestFirstAndStreak() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow(listOf(session("a", 100), session("b", 300), session("c", 200)))
-        every { pain.logs("u1") } returns MutableStateFlow(
-            listOf(PainLogRecord("p1", "u1", 3, "sore", null, 10), PainLogRecord("p2", "u1", 5, null, null, 20))
-        )
         every { consistency.record("u1") } returns MutableStateFlow(ConsistencyRecord(4, 9, 5, 3, emptyList()))
 
         val vm = vm()
@@ -103,7 +97,6 @@ class ProfileViewModelTest {
         assertFalse(s.loading)
         assertEquals(3, s.sessionCount)
         assertEquals(listOf("b", "c", "a"), s.recentSessions.map { it.sessionId })
-        assertEquals(listOf("p2", "p1"), s.recentPain.map { it.painId })
         assertEquals(4, s.streak)
         assertEquals(3, s.weekCompleted)
         assertEquals(5, s.weekPlanned)
@@ -112,7 +105,6 @@ class ProfileViewModelTest {
     @Test
     fun patient_onlyShowsTheLatestTen() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow((1..25).map { session("s$it", it.toLong()) })
-        every { pain.logs("u1") } returns MutableStateFlow(emptyList())
         every { consistency.record("u1") } returns MutableStateFlow(null)
 
         val vm = vm()
@@ -190,7 +182,6 @@ class ProfileViewModelTest {
     @Test
     fun everyone_getsPointsBadgesAndTheWeekFromTheServerRecord() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow(emptyList())
-        every { pain.logs("u1") } returns MutableStateFlow(emptyList())
         every { consistency.record("u1") } returns MutableStateFlow(null)
         every { rewards.record("u1") } returns MutableStateFlow(RewardsRecord(620, 8, 6, 0b0001011, listOf("FIRST_SESSION", "DEDICATED")))
 
@@ -207,7 +198,6 @@ class ProfileViewModelTest {
     @Test
     fun likedExercises_areLoadedNewestFirst_andOnesThatCannotBeOpenedAreSkipped() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow(emptyList())
-        every { pain.logs("u1") } returns MutableStateFlow(emptyList())
         every { consistency.record("u1") } returns MutableStateFlow(null)
         coEvery { liked.idsFor("u1") } returns listOf("b", "gone", "a", "hid")
         coEvery { exercises.get("a") } returns ContentResult.Ok(exercise("a", Visibility.PUBLIC, PublishStatus.PUBLISHED))
@@ -225,7 +215,6 @@ class ProfileViewModelTest {
     @Test
     fun likedExercises_aFailedQueryLeavesTheListEmptyWithoutCrashing() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow(emptyList())
-        every { pain.logs("u1") } returns MutableStateFlow(emptyList())
         every { consistency.record("u1") } returns MutableStateFlow(null)
         coEvery { liked.idsFor("u1") } throws IllegalStateException("offline")
 

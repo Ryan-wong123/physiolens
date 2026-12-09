@@ -104,6 +104,25 @@ test("a camera session's segments and cues reach the summary, cleaned and capped
   assert.equal("segments" in rows[2] || "cues" in rows[2], false); // no valid segment: no cues either
 });
 
+test("where pain was logged reaches a camera session's row only when the pain trend is shared too", async (t) => {
+  const docs = {
+    "users/p1/exerciseSessions/a": session(0, {
+      segments: [{ startMs: 0, endMs: 9000, reps: 5, good: 4 }],
+      painEvents: [{ atRep: 3, level: 8 }, { atRep: -1, level: 4 }, { atRep: 2, level: 11 }, { nope: 1 }],
+    }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", painEvents: [{ atRep: 1, level: 5 }] }),
+    "users/p1/exerciseSessions/c": session(2, { segments: [{ startMs: 0, endMs: 9000, reps: 5, good: 4 }], painEvents: [] }),
+  };
+  const both = await run(t, { "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory", "painTrend") }), ...docs });
+  const rows = both.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.deepEqual(rows[0].pain, [{ atRep: 3, level: 8 }]); // invalid entries dropped
+  assert.equal("pain" in rows[1], false); // a timer session has no timeline, so no pain markers
+  assert.equal("pain" in rows[2], false); // none logged
+  const historyOnly = await run(t, { "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }), ...docs });
+  assert.equal(JSON.stringify(historyOnly.db.data("patientSummaries/t1_p1")).includes("painEvents"), false);
+  assert.equal(historyOnly.db.data("patientSummaries/t1_p1").recentSessions.some((r) => "pain" in r), false);
+});
+
 test("the date of a session uses the time zone it was done in", async (t) => {
   const c = await run(t, {
     "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),

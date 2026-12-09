@@ -50,6 +50,9 @@ data class SessionTimeline(val segments: List<TimelineSegment> = emptyList(), va
     }
 }
 
+/** Where the patient logged pain in a session: [tMs] on the timeline, [level] 0-10, after repetition [atRep]. */
+data class PainMark(val tMs: Long, val level: Int, val atRep: Int)
+
 /** One counted repetition: when it ended (active time) and whether its form was good. */
 data class RepMark(val atMs: Long, val good: Boolean)
 
@@ -87,6 +90,27 @@ object TimelineBuilder {
         val sameBefore = log.lastOrNull { it.text == clean }
         if (sameBefore != null && atMs - sameBefore.tMs < SAME_CUE_GAP_MS) return
         log += TimelineCue(atMs.coerceAtLeast(0L), clean)
+    }
+
+    /**
+     * Places each pain entry on the timeline: the segments say how many reps ended in which stretch, so a rep count is turned
+     * into a time inside its segment. Rep 0 is the start; a count past the last rep is the end. Nothing without segments.
+     */
+    fun painMarks(timeline: SessionTimeline, events: List<PainEvent>): List<PainMark> {
+        if (timeline.isEmpty) return emptyList()
+        return events.map { e ->
+            var before = 0
+            var time = timeline.spanMs
+            if (e.atRep <= 0) time = 0L
+            else for (s in timeline.segments) {
+                if (e.atRep <= before + s.reps) {
+                    time = s.startMs + ((e.atRep - before).toDouble() / s.reps * (s.endMs - s.startMs)).toLong()
+                    break
+                }
+                before += s.reps
+            }
+            PainMark(time, e.level, e.atRep)
+        }.sortedBy { it.tMs }
     }
 
     fun build(reps: List<RepMark>, cues: List<TimelineCue>): SessionTimeline =

@@ -21,7 +21,6 @@ import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.SessionMode
 import com.example.physiolens.exercise.Visibility
 import com.example.physiolens.firebase.viewmodel.ProfileUiState
-import com.example.physiolens.progress.PainLogRecord
 import com.example.physiolens.progress.RewardsRecord
 import com.example.physiolens.therapist.LinkStatus
 import com.example.physiolens.therapist.SharedCategories
@@ -236,27 +235,24 @@ class UserProfileScreenTest {
     }
 
     @Test
-    fun patient_tabsAreLikedActivityAndPainAndTherapist_withEmptyNotesFirst() {
+    fun patient_tabsAreLikedActivityAndTherapist_withEmptyNotesFirst() {
         setScreen()
 
         composeRule.onNodeWithTag("profileTab_LIKED").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_ACTIVITY").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("profileTab_PAIN").assertCountEquals(0)
         composeRule.onAllNodesWithTag("profileTab_PUBLIC").assertCountEquals(0)
         composeRule.onNodeWithTag("profileLikedEmpty").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
         composeRule.onNodeWithTag("profileActivityEmpty").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").performClick()
-        composeRule.onNodeWithTag("profilePainEmpty").assertIsDisplayed()
     }
 
     @Test
-    fun patient_likedActivityAndPainTabsListTheirOwnEntries() {
+    fun patient_likedAndActivityTabsListTheirOwnEntries() {
         setScreen(
             state = ProfileUiState(
                 likedExercises = listOf(exercise("x", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED)),
-                recentSessions = listOf(sessionAt("s1")),
-                recentPain = listOf(PainLogRecord("p1", "u1", 4, "tight calf", null, 1_700_000_000_000L))
+                recentSessions = listOf(sessionAt("s1"))
             )
         )
 
@@ -264,9 +260,6 @@ class UserProfileScreenTest {
         composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
         composeRule.onAllNodesWithTag("profileSessionRow").assertCountEquals(1)
         composeRule.onNodeWithText("8 of 10 good reps, form 80%").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").performClick()
-        composeRule.onNodeWithText("Pain 4/10").assertIsDisplayed()
-        composeRule.onNodeWithText("tight calf", substring = true).assertIsDisplayed()
     }
 
     @Test

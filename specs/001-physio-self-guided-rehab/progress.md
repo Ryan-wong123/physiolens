@@ -1099,3 +1099,17 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - **Not verified:** a real camera session ending on the new screen; the physiotherapist's dialog with live data.
 - **Deploy order:** `firestore.rules` must be deployed before phones with this build sync a session that carries segments, otherwise that session's upload is refused; then `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink`.
 - **Deployed 2026-12-10 (owner request):** `firestore.rules` (`firebase deploy --only firestore:rules`), then `functions:summaryFromSession,summaryFromPainLog,summaryFromLink`, project `chorevo-dea05`, from the `session-summary` working tree; all reported successful. Not exercised end to end with a real session.
+
+## T198: Pain tab removed from the profile; pain shown on the session timeline (2026-12-10)
+
+- **Why:** the owner asked for the patient profile's Pain section to go and for the session summary to show at which point the patient logged pain.
+- **What:** Profile tabs for a patient are Liked, Activity, Therapist. `ProfileUiState.recentPain` and the pain repository dependency of `ProfileViewModel` are gone. `SessionResult.pain` (from `TimelineBuilder.painMarks`) feeds `SessionTimelineView`: purple markers under the timeline bar and a "Pain logged" card. A pain entry's rep number is placed by walking the segments' rep counts; rep 0 is the start, past the last rep is the end.
+- **Limits:** the placement inside a segment is an estimate (reps are evenly spread in a segment); sessions without a camera timeline show the existing pain note only; the physiotherapist's dialog has no pain markers because pain is a separate sharing category and the summary carries no pain entries.
+- **Verified:** unit suite passes (3 new `SessionTimelineTest` cases); on the owner's phone `SessionResultUiTest` 12 and `UserProfileScreenTest` 33 pass. **Not verified:** a real session with pain logged mid-exercise. Not committed or pushed.
+
+## T199: pain markers in the physiotherapist's session dialog (2026-12-10)
+
+- **What:** `summaries.js` adds `pain` [{atRep, level}] to a camera session's row only when the link shares both session history and pain trend; the app reads it into `SessionRow.pain` and places it with `TimelineBuilder.painMarks`, so the physio's dialog shows the same markers and "Pain logged" card as the patient. With session history alone nothing about pain is sent (tested).
+- **Verified:** functions suite 451 tests, only the known #66 failure; unit suite passes; `SessionResultUiTest` 13 pass on the owner's phone.
+- **Not deployed:** `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink` need deploying before a physio sees pain markers; existing summaries gain them when rebuilt. Not committed.
+- **Deployed 2026-12-10 (owner request):** `firebase deploy --only functions:summaryFromSession,functions:summaryFromPainLog,functions:summaryFromLink --project chorevo-dea05`, from the `session-summary` working tree. Not exercised end to end with a real shared session.

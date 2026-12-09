@@ -91,7 +91,9 @@ data class SessionRow(
     val mode: String? = null, val durationSec: Int? = null, val romDegrees: Double? = null,
     /** The camera session's breakdown over time, when the patient's phone recorded one (T197). */
     val segments: List<com.example.physiolens.exercise.TimelineSegment>? = null,
-    val cues: List<com.example.physiolens.exercise.TimelineCue>? = null
+    val cues: List<com.example.physiolens.exercise.TimelineCue>? = null,
+    /** Where the patient logged pain in the session; only present when the patient shares the pain trend too (T199). */
+    val pain: List<com.example.physiolens.exercise.PainEvent>? = null
 )
 
 /**
@@ -205,7 +207,14 @@ object LinkMapper {
                     int(r["repsGood"]) ?: 0, int(r["repsTotal"]) ?: 0,
                     r["mode"] as? String, int(r["durationSec"]), (r["romDegrees"] as? Number)?.toDouble(),
                     com.example.physiolens.exercise.TimelineBuilder.segmentsFromList(r["segments"] as? List<*>).takeIf { it.isNotEmpty() },
-                    com.example.physiolens.exercise.TimelineBuilder.cuesFromList(r["cues"] as? List<*>).takeIf { it.isNotEmpty() }
+                    com.example.physiolens.exercise.TimelineBuilder.cuesFromList(r["cues"] as? List<*>).takeIf { it.isNotEmpty() },
+                    (r["pain"] as? List<*>).orEmpty().mapNotNull { e ->
+                        val m = e as? Map<*, *> ?: return@mapNotNull null
+                        com.example.physiolens.exercise.PainEvent(
+                            (m["atRep"] as? Number)?.toInt() ?: return@mapNotNull null,
+                            (m["level"] as? Number)?.toInt() ?: return@mapNotNull null
+                        )
+                    }.takeIf { it.isNotEmpty() }
                 )
             },
             updatedAt = long(m["updatedAt"]) ?: 0L

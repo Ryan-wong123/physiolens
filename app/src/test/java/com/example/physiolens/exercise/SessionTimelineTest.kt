@@ -176,4 +176,30 @@ class SessionTimelineTest {
         assertTrue(text.contains("\"columnName\": \"cuesJson\""))
         assertTrue(text.contains("\"defaultValue\": \"'[]'\""))
     }
+
+    // ---- pain on the timeline ----
+
+    private val painTimeline = SessionTimeline(
+        listOf(TimelineSegment(0, 10_000, 2, 2), TimelineSegment(10_000, 40_000, 3, 1)) // reps 1-2, then 3-5
+    )
+
+    @Test
+    fun `a pain entry is placed inside the segment its rep belongs to`() {
+        val marks = TimelineBuilder.painMarks(painTimeline, listOf(PainEvent(2, 3), PainEvent(4, 6)))
+        assertEquals(listOf(10_000L, 30_000L), marks.map { it.tMs }) // rep 2 ends segment 1; rep 4 is 2/3 into segment 2 (10 s + 20 s)
+        assertEquals(listOf(3, 6), marks.map { it.level })
+    }
+
+    @Test
+    fun `pain before the first rep is the start and pain past the last rep is the end, sorted by time`() {
+        val marks = TimelineBuilder.painMarks(painTimeline, listOf(PainEvent(9, 5), PainEvent(0, 2)))
+        assertEquals(listOf(0L, 40_000L), marks.map { it.tMs })
+        assertEquals(listOf(0, 9), marks.map { it.atRep })
+    }
+
+    @Test
+    fun `no timeline or no pain gives no marks`() {
+        assertTrue(TimelineBuilder.painMarks(SessionTimeline.EMPTY, listOf(PainEvent(1, 4))).isEmpty())
+        assertTrue(TimelineBuilder.painMarks(painTimeline, emptyList()).isEmpty())
+    }
 }
