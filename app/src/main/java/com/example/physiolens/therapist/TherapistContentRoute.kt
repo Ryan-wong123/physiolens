@@ -23,10 +23,14 @@ fun TherapistContentRoute(
     listVm: MyContentViewModel = hiltViewModel(),
     editorVm: ExerciseEditorViewModel = hiltViewModel(),
     reviewVm: ReferenceReviewViewModel = hiltViewModel(),
-    programVm: ProgramBuilderViewModel = hiltViewModel()
+    programVm: ProgramBuilderViewModel = hiltViewModel(),
+    /** Opens this exercise's editor straight away, as when it is edited from the profile. */
+    startExerciseId: String? = null,
+    /** Called instead of showing the list when the editor is closed; null keeps the normal list. */
+    onExit: (() -> Unit)? = null
 ) {
-    var pane by rememberSaveable { mutableStateOf(ContentPane.LIST) }
-    var exerciseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pane by rememberSaveable { mutableStateOf(if (startExerciseId != null) ContentPane.EXERCISE else ContentPane.LIST) }
+    var exerciseId by rememberSaveable { mutableStateOf<String?>(startExerciseId) }
     var exerciseTitle by rememberSaveable { mutableStateOf("") }
     var programId by rememberSaveable { mutableStateOf<String?>(null) }
     // One value per tap on "New exercise" / "New program", so each starts blank (survives rotation).
@@ -35,6 +39,10 @@ fun TherapistContentRoute(
     LaunchedEffect(uid) { listVm.bind(uid) }
 
     fun backToList() {
+        if (onExit != null) {
+            onExit()
+            return
+        }
         pane = ContentPane.LIST
         listVm.reload()
     }

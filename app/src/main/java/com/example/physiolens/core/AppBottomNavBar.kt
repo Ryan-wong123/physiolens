@@ -74,7 +74,7 @@ enum class BottomNavItem(val label: String, val contentDescription: String) {
     companion object {
         /** The tabs shown for [role], in display order. */
         fun forRole(role: UserRole): List<BottomNavItem> =
-            if (role == UserRole.THERAPIST) listOf(MY_CONTENT, MY_PATIENTS, COMMUNITY, PROFILE)
+            if (role == UserRole.THERAPIST) listOf(MY_CONTENT, MY_PATIENTS, PROFILE)
             else listOf(HOME, EXERCISES, PROGRESS, COMMUNITY, PROFILE)
 
         /** The tab that appears selected on [screen]. */

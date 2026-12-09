@@ -100,7 +100,8 @@ fun MyContentScreen(
         item {
             Text("My Content", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
-        item { VerificationBanner(state, onVerify) }
+        // Once verified, the tick beside the username in the profile says so; the banner is for the other states.
+        if (!state.verifiedClaim) item { VerificationBanner(state, onVerify) }
         state.message?.let { msg ->
             item {
                 Row(

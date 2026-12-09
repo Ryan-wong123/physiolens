@@ -19,9 +19,9 @@ class NavigationDestinationsTest {
     }
 
     @Test
-    fun therapistSetIsMyContentMyPatientsCommunityProfile() {
+    fun therapistSetIsMyContentMyPatientsProfile_withNoCommunity() {
         assertEquals(
-            listOf("My Content", "My Patients", "Community", "Profile"),
+            listOf("My Content", "My Patients", "Profile"),
             BottomNavItem.forRole(UserRole.THERAPIST).map { it.label }
         )
     }

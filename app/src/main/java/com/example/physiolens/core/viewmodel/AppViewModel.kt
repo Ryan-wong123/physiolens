@@ -177,6 +177,8 @@ class AppViewModel @Inject constructor(
             if (state.didAuthCheck) _uiState.update { it.copy(screen = Screen.AUTH) }
             return
         }
+        // Physiotherapists have no Community; the invite is dropped.
+        if (state.profile.role == UserRole.THERAPIST) return
         _uiState.update { it.copy(screen = Screen.COMMUNITY, pendingGroupInvite = code) }
     }
 
@@ -194,10 +196,17 @@ class AppViewModel @Inject constructor(
             pendingOpenGroups = true
             return
         }
+        if (state.profile.role == UserRole.THERAPIST) return
         _uiState.update { it.copy(screen = Screen.COMMUNITY) }
     }
 
     private fun consumePendingInvite() {
+        if (_uiState.value.profile?.role == UserRole.THERAPIST) {
+            // No Community for physiotherapists: forget anything that was waiting for it.
+            pendingOpenGroups = false
+            pendingInviteCode = null
+            return
+        }
         if (pendingOpenGroups) {
             pendingOpenGroups = false
             _uiState.update { it.copy(screen = Screen.COMMUNITY) }
@@ -283,7 +292,10 @@ class AppViewModel @Inject constructor(
     }
 
     /** Opens the shared community discussion screen. */
-    fun openCommunity() = _uiState.update { it.copy(screen = Screen.COMMUNITY) }
+    fun openCommunity() {
+        if (_uiState.value.profile?.role == UserRole.THERAPIST) return
+        _uiState.update { it.copy(screen = Screen.COMMUNITY) }
+    }
 
     /** Opens the profile: account details, consistency, board and therapist links. */
     fun openProfile() = _uiState.update { it.copy(screen = Screen.PROFILE) }

@@ -177,12 +177,13 @@ class AppRouterTest {
     }
 
     @Test
-    fun therapistBar_showsMyContentMyPatientsCommunityProfile() {
+    fun therapistBar_showsMyContentMyPatientsProfile_andNoCommunity() {
         setNavigation(start = Screen.MY_CONTENT, role = UserRole.THERAPIST)
 
-        listOf("MY_CONTENT", "MY_PATIENTS", "COMMUNITY", "PROFILE").forEach {
+        listOf("MY_CONTENT", "MY_PATIENTS", "PROFILE").forEach {
             composeRule.onNodeWithTag("bottomNav_$it").assertIsDisplayed()
         }
+        composeRule.onAllNodesWithTag("bottomNav_COMMUNITY").assertCountEquals(0)
         composeRule.onAllNodesWithTag("bottomNav_HOME").assertCountEquals(0)
         composeRule.onAllNodesWithTag("bottomNav_EXERCISES").assertCountEquals(0)
     }
@@ -202,7 +203,7 @@ class AppRouterTest {
     fun clickingEachTherapistTab_switchesTheCurrentScreen() {
         setNavigation(start = Screen.MY_CONTENT, role = UserRole.THERAPIST)
 
-        listOf("MY_PATIENTS", "COMMUNITY", "PROFILE", "MY_CONTENT").forEach { tab ->
+        listOf("MY_PATIENTS", "PROFILE", "MY_CONTENT").forEach { tab ->
             composeRule.onNodeWithTag("bottomNav_$tab").performClick()
             composeRule.onNodeWithText("current:$tab").assertIsDisplayed()
         }

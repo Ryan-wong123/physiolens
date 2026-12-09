@@ -294,7 +294,7 @@ class AppViewModelTest {
     @Test
     fun therapistTabs_goBackToMyContent_andMyContentLeavesTheApp() {
         vm.onAuthed(makeProfile().copy(role = UserRole.THERAPIST))
-        listOf<() -> Unit>(vm::openMyPatients, vm::openCommunity, vm::openProfile).forEach { open ->
+        listOf<() -> Unit>(vm::openMyPatients, vm::openProfile).forEach { open ->
             open()
             assertTrue(vm.navigateBack())
             assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
@@ -375,4 +375,18 @@ class AppViewModelTest {
         assertEquals(true, vm.uiState.value.onboardingSeen)
         coVerify { settings.setOnboardingSeen() }
     }
+
+    @Test
+    fun physiotherapist_cannotOpenCommunity_byTabInviteOrNotification() = runTest {
+        vm.onAuthed(makeProfile().copy(role = UserRole.THERAPIST))
+
+        vm.openCommunity()
+        assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
+        vm.openGroupInvite("ABCD2345")
+        assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
+        assertNull(vm.uiState.value.pendingGroupInvite)
+        vm.openGroupInvitations()
+        assertEquals(Screen.MY_CONTENT, vm.uiState.value.screen)
+    }
 }
+

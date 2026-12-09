@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,7 +52,9 @@ class UserProfileScreenTest {
         onLogout: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
         state: ProfileUiState = ProfileUiState(role = profile.role),
-        therapist: @androidx.compose.runtime.Composable () -> Unit = { Text("therapist content") }
+        therapist: @androidx.compose.runtime.Composable () -> Unit = { Text("therapist content") },
+        onEdit: (Exercise) -> Unit = {},
+        onDelete: (Exercise) -> Unit = {}
     ) {
         composeRule.setContent {
             UserProfileScreen(
@@ -59,7 +62,9 @@ class UserProfileScreenTest {
                 onLogout = onLogout,
                 onOpenSettings = onOpenSettings,
                 state = state,
-                therapist = therapist
+                therapist = therapist,
+                onEditExercise = onEdit,
+                onDeleteExercise = onDelete
             )
         }
     }
@@ -281,10 +286,7 @@ class UserProfileScreenTest {
         // Exercises tab first: the published ones only.
         composeRule.onNodeWithText("Heel slide").assertIsDisplayed()
         composeRule.onAllNodesWithText("Wall squat").assertCountEquals(0)
-        composeRule.onNodeWithTag("profileTab_PRIVATE").performClick()
-        composeRule.onNodeWithText("Wall squat").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
-        composeRule.onNodeWithText("2 likes, 1 comments").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("profileTab_PRIVATE").assertCountEquals(0)
         composeRule.onNodeWithTag("profileTab_PATIENTS").performClick()
         composeRule.onNodeWithText("@sam").assertIsDisplayed()
     }
@@ -294,10 +296,6 @@ class UserProfileScreenTest {
         setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
 
         composeRule.onNodeWithTag("profilePublicEmpty").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_LIKED").performClick()
-        composeRule.onNodeWithTag("profileLikedEmpty").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
-        composeRule.onNodeWithTag("profileActivityEmpty").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_PATIENTS").performClick()
         composeRule.onNodeWithTag("profilePatientsEmpty").assertIsDisplayed()
     }
@@ -309,4 +307,149 @@ class UserProfileScreenTest {
         composeRule.onNodeWithTag("profileLoadFailed").assertIsDisplayed()
         composeRule.onNodeWithTag("profileStats").assertIsDisplayed()
     }
+
+    @Test
+    fun verifiedPhysiotherapist_getsATickBesideTheUsername_othersDoNot() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, verified = true))
+        composeRule.onNodeWithTag("verifiedTick").assertIsDisplayed()
+    }
+
+    @Test
+    fun unverifiedPhysiotherapist_hasNoTick() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, verified = false))
+        composeRule.onAllNodesWithTag("verifiedTick").assertCountEquals(0)
+    }
+
+    @Test
+    fun physiotherapistExercises_areAGridOfVideoTiles_thatOpenAPreview() {
+        val exercises = listOf(
+            exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED),
+            exercise("b", "Wall squat", Visibility.PUBLIC, PublishStatus.PUBLISHED),
+            exercise("c", "Calf raise", Visibility.PUBLIC, PublishStatus.PUBLISHED),
+            exercise("d", "Hip bridge", Visibility.PUBLIC, PublishStatus.PUBLISHED)
+        )
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises))
+
+        listOf("a", "b", "c").forEach { composeRule.onNodeWithTag("exerciseTile_$it").assertIsDisplayed() }
+        val tops = listOf("a", "b", "c").map { composeRule.onNodeWithTag("exerciseTile_$it").fetchSemanticsNode().boundsInRoot.top }
+        org.junit.Assert.assertEquals("three to a row", tops[0], tops[1], 1f)
+        org.junit.Assert.assertEquals("three to a row", tops[1], tops[2], 1f)
+
+        composeRule.onNodeWithTag("exerciseTile_a").performClick()
+        composeRule.onNodeWithTag("exercisePreview").assertIsDisplayed()
+        composeRule.onNodeWithTag("closePreview").performClick()
+        composeRule.onAllNodesWithTag("exercisePreview").assertCountEquals(0)
+    }
+
+    @Test
+    fun physiotherapistProfile_hasNoWeeklyStreakOrAchievements_butAPatientStillDoes() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
+        composeRule.onAllNodesWithTag("weeklyStreakCard").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("achievementPanel").assertCountEquals(0)
+    }
+
+    @Test
+    fun audienceDropdown_switchesBetweenEveryoneAndMyPatientsOnly() {
+        val exercises = listOf(
+            exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED),
+            exercise("b", "Wall squat", Visibility.PRIVATE, PublishStatus.PUBLISHED)
+        )
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises))
+
+        composeRule.onNodeWithTag("exerciseTile_a").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("exerciseTile_b").assertCountEquals(0)
+
+        composeRule.onNodeWithTag("audienceDropdown").performClick()
+        composeRule.onNodeWithTag("audienceOption_PATIENTS").performClick()
+        composeRule.onNodeWithTag("exerciseTile_b").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("exerciseTile_a").assertCountEquals(0)
+
+        composeRule.onNodeWithTag("audienceDropdown").performClick()
+        composeRule.onNodeWithTag("audienceOption_EVERYONE").performClick()
+        composeRule.onNodeWithTag("exerciseTile_a").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyAudience_saysSo() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
+        composeRule.onNodeWithTag("audienceDropdown").performClick()
+        composeRule.onNodeWithTag("audienceOption_PATIENTS").performClick()
+        composeRule.onNodeWithTag("profilePatientsOnlyEmpty").assertIsDisplayed()
+    }
+
+    @Test
+    fun physiotherapistPreview_canEditOrDeleteTheExercise_deleteAsksFirst() {
+        var edited: String? = null
+        var deleted: String? = null
+        val exercises = listOf(exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED))
+        setScreen(
+            profile = therapist,
+            state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises),
+            onEdit = { edited = it.id },
+            onDelete = { deleted = it.id }
+        )
+
+        composeRule.onNodeWithTag("exerciseTile_a").performClick()
+        composeRule.onNodeWithTag("editExercise").assertIsDisplayed()
+        composeRule.onNodeWithTag("deleteExercise").performClick()
+        org.junit.Assert.assertNull("asks before deleting", deleted)
+        composeRule.onNodeWithTag("confirmDeleteExercise").performClick()
+        org.junit.Assert.assertEquals("a", deleted)
+
+        composeRule.onNodeWithTag("exerciseTile_a").performClick()
+        composeRule.onNodeWithTag("editExercise").performClick()
+        org.junit.Assert.assertEquals("a", edited)
+    }
+
+    @Test
+    fun draftAndPrivateTiles_areMarked() {
+        val exercises = listOf(exercise("d", "Heel slide", Visibility.PUBLIC, PublishStatus.DRAFT))
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises))
+        composeRule.onNodeWithText("Draft").assertIsDisplayed()
+    }
+
+    @Test
+    fun physiotherapistProfile_hasNoLikedTabOrStat() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
+        composeRule.onAllNodesWithTag("profileTab_LIKED").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Liked").assertCountEquals(0)
+    }
+
+    @Test
+    fun physiotherapistTiles_showTheirLikesAndComments() {
+        val exercises = listOf(
+            exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED, likes = 7, comments = 3)
+        )
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises))
+        composeRule.onNodeWithContentDescription("7 likes, 3 comments").assertIsDisplayed()
+    }
+
+    @Test
+    fun physiotherapistProfile_hasNoActivityTabAndNoStreakOrPointsFigures() {
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST))
+        composeRule.onAllNodesWithTag("profileTab_ACTIVITY").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Streak").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Points").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("streakBadge").assertCountEquals(0)
+    }
+
+    @Test
+    fun physiotherapistStats_showExercisesAndPatientsCounts() {
+        val exercises = listOf(
+            exercise("a", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED),
+            exercise("b", "Wall squat", Visibility.PRIVATE, PublishStatus.PUBLISHED)
+        )
+        val patients = listOf(
+            TherapistLink("l1", "u1", "p1", LinkStatus.ACTIVE, SharedCategories(), false, "alice", "sam", 1_700_000_000_000L),
+            TherapistLink("l2", "u1", "p2", LinkStatus.ACTIVE, SharedCategories(), false, "alice", "kim", 1_700_000_000_000L),
+            TherapistLink("l3", "u1", "p3", LinkStatus.ACTIVE, SharedCategories(), false, "alice", "lee", 1_700_000_000_000L)
+        )
+        setScreen(profile = therapist, state = ProfileUiState(role = UserRole.THERAPIST, exercises = exercises, patients = patients))
+
+        composeRule.onNodeWithTag("profileStats").assertIsDisplayed()
+        composeRule.onNodeWithText("2").assertIsDisplayed()
+        composeRule.onNodeWithText("3").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Patients").assertCountEquals(2) // stat label and tab title
+    }
 }
+

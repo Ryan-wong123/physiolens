@@ -3,6 +3,7 @@ package com.example.physiolens.firebase.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.physiolens.exercise.Exercise
+import com.example.physiolens.exercise.ExerciseCatalog
 import com.example.physiolens.exercise.ExerciseSessionRecord
 import com.example.physiolens.exercise.ExerciseSessionRepository
 import com.example.physiolens.exercise.LikedExercisesRepository
@@ -19,6 +20,7 @@ import com.example.physiolens.therapist.ExerciseRepository
 import com.example.physiolens.therapist.LinkRepository
 import com.example.physiolens.therapist.LinkResult
 import com.example.physiolens.therapist.ProgramRepository
+import com.example.physiolens.therapist.TherapistClaims
 import com.example.physiolens.therapist.TherapistLink
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -53,15 +55,18 @@ data class ProfileUiState(
     // Physiotherapist.
     val exercises: List<Exercise> = emptyList(),
     val programCount: Int = 0,
-    val patients: List<TherapistLink> = emptyList()
+    val patients: List<TherapistLink> = emptyList(),
+    /** The physiotherapist's account is verified; a tick shows beside the username. */
+    val verified: Boolean = false,
+    /** Why the last delete did not work, or null. */
+    val message: String? = null,
+    /** Demo video addresses for the exercise previews, by exercise id. */
+    val mediaUrls: Map<String, String> = emptyMap()
 ) {
     /** Published exercises that anyone can find. */
     val publicExercises: List<Exercise>
         get() = exercises.filter { it.visibility == Visibility.PUBLIC && it.status == PublishStatus.PUBLISHED }
 
-    /** Drafts and exercises kept private. */
-    val privateExercises: List<Exercise>
-        get() = exercises.filterNot { it.visibility == Visibility.PUBLIC && it.status == PublishStatus.PUBLISHED }
 }
 
 @HiltViewModel
@@ -73,7 +78,9 @@ class ProfileViewModel @Inject constructor(
     private val programs: ProgramRepository,
     private val links: LinkRepository,
     private val rewardsRepo: RewardsRepository,
-    private val likedRepo: LikedExercisesRepository
+    private val likedRepo: LikedExercisesRepository,
+    private val claims: TherapistClaims,
+    private val catalog: ExerciseCatalog
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
@@ -135,6 +142,19 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    fun dismissMessage() = _state.update { it.copy(message = null) }
+
+    /** Deletes one of this physiotherapist's own exercises, then reads their content again. */
+    fun deleteExercise(id: String) {
+        val (uid, role) = bound ?: return
+        if (role != UserRole.THERAPIST) return
+        viewModelScope.launch {
+            val result = exercises.delete(id, uid)
+            _state.update { it.copy(message = if (result is ContentResult.Ok) null else "The exercise could not be deleted. Try again.") }
+            loadTherapist(uid)
+        }
+    }
+
     /** Reads a physiotherapist's content and patients again, for example after coming back to the profile. */
     fun refresh() {
         val (uid, role) = bound ?: return
@@ -165,15 +185,27 @@ class ProfileViewModel @Inject constructor(
             is LinkResult.Ok -> r.value.filter { it.isActive }
             else -> { failed = true; null }
         }
+        val verified = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
         // A failed read keeps what was shown before instead of blanking the screen.
         _state.update {
             it.copy(
+                verified = verified,
                 loading = false,
                 loadFailed = failed,
                 exercises = mine ?: it.exercises,
                 programCount = programCount ?: it.programCount,
                 patients = linked ?: it.patients
             )
+        }
+        loadPreviews()
+    }
+
+    /** Looks up the demo video address of each published exercise, for the preview grid. */
+    private suspend fun loadPreviews() {
+        for (ex in _state.value.exercises) {
+            if (ex.demoVideoPath.isNullOrBlank() || _state.value.mediaUrls.containsKey(ex.id)) continue
+            val url = runCatching { catalog.demoUrl(ex) }.getOrNull() ?: continue
+            _state.update { it.copy(mediaUrls = it.mediaUrls + (ex.id to url)) }
         }
     }
 

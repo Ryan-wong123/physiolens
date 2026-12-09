@@ -61,14 +61,18 @@ class ProfileViewModelTest {
     private val links = mockk<LinkRepository>()
     private val rewards = mockk<RewardsRepository>()
     private val liked = mockk<LikedExercisesRepository>()
+    private val claims = mockk<com.example.physiolens.therapist.TherapistClaims>()
+    private val catalog = mockk<com.example.physiolens.exercise.ExerciseCatalog>()
 
     @Before fun stubs() {
         every { rewards.record(any()) } returns MutableStateFlow(null)
         coEvery { consistency.refresh() } returns Unit
         coEvery { liked.idsFor(any()) } returns emptyList()
+        coEvery { claims.isVerifiedTherapist(any()) } returns false
+        coEvery { catalog.demoUrl(any()) } returns null
     }
 
-    private fun vm() = ProfileViewModel(sessions, pain, consistency, exercises, programs, links, rewards, liked)
+    private fun vm() = ProfileViewModel(sessions, pain, consistency, exercises, programs, links, rewards, liked, claims, catalog)
 
     private fun session(id: String, at: Long) = ExerciseSessionRecord(
         sessionId = id, ownerUid = "u1", exerciseId = "e1", exerciseVersion = 1, startedAt = at,
@@ -144,7 +148,7 @@ class ProfileViewModelTest {
         assertFalse(s.loadFailed)
         assertEquals(3, s.exercises.size)
         assertEquals(listOf("pub"), s.publicExercises.map { it.id })
-        assertEquals(listOf("draft", "priv"), s.privateExercises.map { it.id })
+        assertFalse(s.verified)
         assertEquals(2, s.programCount)
         assertEquals(listOf("1"), s.patients.map { it.id })
     }
@@ -231,4 +235,50 @@ class ProfileViewModelTest {
 
         assertTrue(vm.state.value.likedExercises.isEmpty())
     }
+
+    @Test
+    fun therapist_verifiedAccountIsFlagged_andPublishedExercisesGetPreviewAddresses() = runTest(dispatcher) {
+        val withVideo = exercise("pub", Visibility.PUBLIC, PublishStatus.PUBLISHED).copy(demoVideoPath = "exerciseMedia/t1/pub/demo.mp4")
+        val noVideo = exercise("novid", Visibility.PUBLIC, PublishStatus.PUBLISHED)
+        val draft = exercise("draft", Visibility.PUBLIC, PublishStatus.DRAFT).copy(demoVideoPath = "exerciseMedia/t1/draft/demo.mp4")
+        coEvery { exercises.myExercises("t1") } returns ContentResult.Ok(listOf(withVideo, noVideo, draft))
+        coEvery { programs.myPrograms("t1") } returns ContentResult.Ok(emptyList())
+        coEvery { links.therapistLinks("t1") } returns LinkResult.Ok(emptyList())
+        coEvery { claims.isVerifiedTherapist(any()) } returns true
+        coEvery { catalog.demoUrl(withVideo) } returns "https://video/pub.mp4"
+
+        val vm = vm()
+        vm.bind("t1", UserRole.THERAPIST)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.verified)
+        assertEquals(mapOf("pub" to "https://video/pub.mp4"), vm.state.value.mediaUrls)
+    }
+
+    @Test
+    fun therapist_deleteRemovesTheExerciseAndReloads_aFailureShowsAMessage() = runTest(dispatcher) {
+        val first = exercise("a", Visibility.PUBLIC, PublishStatus.PUBLISHED)
+        coEvery { exercises.myExercises("t1") } returnsMany listOf(
+            ContentResult.Ok(listOf(first)), ContentResult.Ok(emptyList()), ContentResult.Ok(emptyList())
+        )
+        coEvery { programs.myPrograms("t1") } returns ContentResult.Ok(emptyList())
+        coEvery { links.therapistLinks("t1") } returns LinkResult.Ok(emptyList())
+        coEvery { exercises.delete("a", "t1") } returns ContentResult.Ok(Unit)
+        coEvery { exercises.delete("b", "t1") } returns ContentResult.NotFound
+
+        val vm = vm()
+        vm.bind("t1", UserRole.THERAPIST)
+        advanceUntilIdle()
+        vm.deleteExercise("a")
+        advanceUntilIdle()
+        assertTrue(vm.state.value.exercises.isEmpty())
+        org.junit.Assert.assertNull(vm.state.value.message)
+
+        vm.deleteExercise("b")
+        advanceUntilIdle()
+        org.junit.Assert.assertNotNull(vm.state.value.message)
+        vm.dismissMessage()
+        org.junit.Assert.assertNull(vm.state.value.message)
+    }
 }
+

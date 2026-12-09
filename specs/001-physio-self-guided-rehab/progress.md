@@ -970,3 +970,36 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - The session summary no longer shows "How does it feel now? / Log pain". Pain reported with the in-session "I'm in pain" button is already saved with the session and still appears in the summary's pain note; pain can still be logged any time from Progress. FR-040 amended; T095's post-session prompt is superseded.
 - **Verified:** unit suite passes; on the phone `PainLogTest` 7, `AppRouterTest` 26, `ExerciseDetailTest` 6, `ExerciseLibraryScreenTest` 8 (an earlier run failed only because adb dropped; rerun passed).
 - **Not verified:** the summary screen after a real session on the phone (no existing test covers `SessionSummaryScreen`).
+
+### T173 physiotherapist profile: verified tick, video grid, no Private tab (2026-12-09, owner request)
+- A verified physiotherapist now has a tick beside `@username` on the profile; the My Content page no longer shows the "Verified physiotherapist" banner (it still shows for pending, rejected, suspended and unverified accounts, with the Verify button).
+- The profile's Exercises tab is a three-column grid of video previews (frame from the demo video, play icon, title) as in the original profile; tapping one opens a full-screen preview with the video, title, purpose and chips. The Private tab is gone; drafts and private exercises are in My Content.
+- Exercises without an uploaded demo (bundled debug demos) show a plain tile with an exercise icon instead of a frame.
+- **Verified:** unit suite passes (new view-model test for the tick and preview addresses); on the phone `UserProfileScreenTest` 23 and `AppRouterTest` 26.
+- **Not verified:** the physiotherapist profile on a real device with uploaded videos (no physiotherapist account is signed in on the phone); video frames loading from Storage addresses.
+
+### T174 physiotherapist profile: audience drop-down, edit and delete, no streak or achievements (2026-12-09, owner request)
+- The Exercises tab has a "Show: Everyone / My patients only" drop-down: Everyone lists public exercises, My patients only lists private ones (the physiotherapist's own patients). Drafts and hidden ones carry a Draft or Hidden label.
+- Opening a tile shows the preview with Edit and Delete. Edit opens the existing exercise editor (and reference review) from the profile and returns to the profile when closed; Delete asks first, then removes the exercise and reloads; a failure shows a message.
+- The Weekly streak card and the Achievements panel are no longer shown on a physiotherapist's profile (patients keep them). The Streak and Points figures in the stats row are still there for physiotherapists; the owner did not ask to remove them.
+- **Verified:** unit suite passes (new delete test); on the phone `UserProfileScreenTest` 28 and `AppRouterTest` 26.
+- **Not verified:** editing, saving and deleting on a real physiotherapist account (none is signed in on the phone); that returning from the editor shows the changed exercise.
+
+
+### T175 physiotherapist profile: no Liked tab, likes and comments on tiles (2026-12-09, owner request)
+- A physiotherapist's profile no longer has the Liked tab or the Liked figure in the stats row (patients keep both). Each exercise tile in the Exercises tab shows its like and comment counts at the bottom right.
+- **Verified:** unit suite passes; on the phone `UserProfileScreenTest` 30 and `AppRouterTest` 26.
+- **Not verified:** the counts on a real physiotherapist account with live likes and comments.
+
+### T176 physiotherapist profile: no Activity tab, points or streaks (2026-12-09, owner request)
+- A physiotherapist's profile no longer has the Activity tab, the Streak and Points figures, or the streak badge on the avatar. Their tabs are Exercises and Patients; the stats row shows only the Exercises count. Patients are unchanged.
+- **Verified:** unit suite passes; on the phone `UserProfileScreenTest` 31 and `AppRouterTest` 26.
+- **Not verified:** the physiotherapist profile on a real account.
+
+### T177 Patients count on the physiotherapist profile (2026-12-09, owner request)
+- The stats row now shows Exercises and Patients (active linked patients). **Verified:** `UserProfileScreenTest` 32 and `AppRouterTest` 26 on the phone; unit suite passes. **Not verified:** on a real physiotherapist account.
+
+### T178 no Community for physiotherapists (2026-12-09, owner request)
+- A physiotherapist's bottom bar is My Content, My Patients and Profile. Community cannot be reached by the tab, by a group invite link or by a group invitation notification (all ignored for a physiotherapist). Patients are unchanged. Physiotherapist data already in groups (posts, memberships) is untouched; nothing was deleted.
+- **Verified:** unit suite passes; on the phone `AppRouterTest` 26, `UserProfileScreenTest` 32, `GroupsScreenTest` 28.
+- **Not verified:** on a real physiotherapist account; whether a physiotherapist can still be added to a group by a patient or an old invite (the server rules were not changed).

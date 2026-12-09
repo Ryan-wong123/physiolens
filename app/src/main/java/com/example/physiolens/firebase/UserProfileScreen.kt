@@ -20,12 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,7 +81,6 @@ import kotlin.math.roundToInt
  */
 private enum class ProfileTab(val title: String, val icon: ImageVector) {
     PUBLIC("Exercises", Icons.Outlined.GridView),
-    PRIVATE("Private", Icons.Outlined.Lock),
     LIKED("Liked", Icons.Outlined.FavoriteBorder),
     ACTIVITY("Activity", Icons.Outlined.Insights),
     PAIN("Pain", Icons.Outlined.Healing),
@@ -90,7 +89,7 @@ private enum class ProfileTab(val title: String, val icon: ImageVector) {
 
     companion object {
         fun forRole(role: UserRole): List<ProfileTab> =
-            if (role == UserRole.THERAPIST) listOf(PUBLIC, PRIVATE, LIKED, ACTIVITY, PATIENTS)
+            if (role == UserRole.THERAPIST) listOf(PUBLIC, PATIENTS)
             else listOf(LIKED, ACTIVITY, PAIN, THERAPIST)
     }
 }
@@ -113,6 +112,10 @@ fun UserProfileScreen(
     state: ProfileUiState = ProfileUiState(role = profile.role),
     /** The patient's link with a physiotherapist, shown in the Therapist tab. */
     therapist: @Composable () -> Unit = {},
+    /** A physiotherapist opens the editor for one of their own exercises from its preview. */
+    onEditExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
+    onDeleteExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
+    onDismissMessage: () -> Unit = {},
 ) {
     val accent = PhysioLensTheme.colors.accent
     val secondaryTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -121,6 +124,8 @@ fun UserProfileScreen(
     var selected by remember(profile.role) { mutableStateOf(tabs.first()) }
     val name = profile.displayName?.ifBlank { "User" } ?: "User"
     val email = profile.email ?: "-"
+    var previewing by remember { mutableStateOf<com.example.physiolens.exercise.Exercise?>(null) }
+    var audience by remember { mutableStateOf(ExerciseAudience.EVERYONE) }
 
     LazyColumn(
         modifier = Modifier
@@ -160,9 +165,19 @@ fun UserProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // The ring lights up when the person exercised this week; the badge counts those days.
-                ProfileAvatar(photoUrl = profile.photoUrl, activeDays = state.rewards.weekDays)
+                ProfileAvatar(photoUrl = profile.photoUrl, activeDays = if (isTherapist) 0 else state.rewards.weekDays)
                 profile.username?.takeIf { it.isNotBlank() }?.let {
-                    Text("@$it", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("@$it", style = MaterialTheme.typography.titleSmall)
+                        if (isTherapist && state.verified) {
+                            Icon(
+                                Icons.Filled.Verified,
+                                contentDescription = "Verified physiotherapist",
+                                tint = accent,
+                                modifier = Modifier.size(18.dp).testTag("verifiedTick")
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = email,
@@ -188,17 +203,20 @@ fun UserProfileScreen(
                 ) {
                     if (isTherapist) {
                         ProfileStat(value = state.exercises.size.toString(), label = "Exercises")
+                        ProfileStat(value = state.patients.size.toString(), label = "Patients")
                     } else {
                         ProfileStat(value = state.sessionCount.toString(), label = "Sessions")
                     }
-                    ProfileStat(value = state.likedExercises.size.toString(), label = "Liked")
-                    ProfileStat(value = "${state.rewards.weekDays}/7", label = "Streak")
-                    ProfileStat(value = state.rewards.totalPoints.toString(), label = "Points")
+                    if (!isTherapist) ProfileStat(value = state.likedExercises.size.toString(), label = "Liked")
+                    if (!isTherapist) {
+                        ProfileStat(value = "${state.rewards.weekDays}/7", label = "Streak")
+                        ProfileStat(value = state.rewards.totalPoints.toString(), label = "Points")
+                    }
                 }
             }
         }
 
-        item {
+        if (!isTherapist) item {
             WeeklyStreakCard(
                 daysMask = state.rewards.weekDaysMask,
                 totalActiveDays = state.rewards.totalActiveDays,
@@ -206,7 +224,7 @@ fun UserProfileScreen(
             )
         }
 
-        item {
+        if (!isTherapist) item {
             AchievementPanel(
                 currentLevel = levelForPoints(state.rewards.totalPoints),
                 nextLevel = nextLevelForPoints(state.rewards.totalPoints),
@@ -263,21 +281,7 @@ fun UserProfileScreen(
                     items(state.likedExercises, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
                 }
             }
-            ProfileTab.ACTIVITY -> if (isTherapist) {
-                // How people respond to a physiotherapist's published exercises.
-                val list = state.publicExercises
-                if (list.isEmpty()) {
-                    item { EmptyNote("Publish an exercise to see how people respond to it.", "profileActivityEmpty") }
-                } else {
-                    items(list, key = { it.id }) {
-                        ListItem(
-                            headlineContent = { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            supportingContent = { Text("${it.likeCount} likes, ${it.commentCount} comments") },
-                            modifier = Modifier.testTag("profileResponseRow")
-                        )
-                    }
-                }
-            } else {
+            ProfileTab.ACTIVITY -> {
                 if (state.recentSessions.isEmpty()) {
                     item { EmptyNote("No sessions yet. Do an exercise and it will appear here.", "profileActivityEmpty") }
                 } else {
@@ -293,21 +297,36 @@ fun UserProfileScreen(
             }
             ProfileTab.THERAPIST -> item { therapist() }
             ProfileTab.PUBLIC -> {
-                val list = state.publicExercises
-                if (list.isEmpty()) {
-                    item { EmptyNote("No published exercises yet.", "profilePublicEmpty") }
-                } else {
-                    items(list, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
+                item(key = "audience") {
+                    AudienceDropdown(
+                        selected = audience,
+                        onPick = { audience = it },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
                 }
-            }
-            ProfileTab.PRIVATE -> {
-                val list = state.privateExercises
-                if (list.isEmpty()) {
-                    item { EmptyNote("No drafts or private exercises.", "profilePrivateEmpty") }
-                } else {
-                    items(list, key = { it.id }) {
-                        ExerciseLine(it.title, it.bodyArea, it.difficulty, if (it.hidden) "Hidden" else "Draft or private")
+                state.message?.let { msg ->
+                    item(key = "profileMessage") {
+                        Text(
+                            msg,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("profileMessage")
+                        )
                     }
+                }
+                val wanted = if (audience == ExerciseAudience.EVERYONE) com.example.physiolens.exercise.Visibility.PUBLIC
+                else com.example.physiolens.exercise.Visibility.PRIVATE
+                val list = state.exercises.filter { it.visibility == wanted }
+                if (list.isEmpty()) {
+                    item(key = "empty_$audience") {
+                        if (audience == ExerciseAudience.EVERYONE) {
+                            EmptyNote("No public exercises yet.", "profilePublicEmpty")
+                        } else {
+                            EmptyNote("No exercises kept for your patients only.", "profilePatientsOnlyEmpty")
+                        }
+                    }
+                } else {
+                    exerciseGrid(list, state.mediaUrls) { previewing = it }
                 }
             }
             ProfileTab.PATIENTS -> {
@@ -324,6 +343,16 @@ fun UserProfileScreen(
                 }
             }
         }
+    }
+
+    previewing?.let { ex ->
+        ExercisePreviewDialog(
+            exercise = ex,
+            videoUrl = state.mediaUrls[ex.id],
+            onDismiss = { previewing = null },
+            onEdit = if (isTherapist) ({ previewing = null; onEditExercise(ex) }) else null,
+            onDelete = if (isTherapist) ({ previewing = null; onDismissMessage(); onDeleteExercise(ex) }) else null
+        )
     }
 }
 
