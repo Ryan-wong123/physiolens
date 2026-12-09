@@ -170,3 +170,9 @@ User Story 2 is complete: T031-T035 checked. All three user stories are built an
   - T039: the timing, figure-match and log answers for the live run.
   - T040: physiotherapist and legal review.
   - T041: pilot measurement.
+
+## 2026-12-10 - Copilot functions deployed to the live project (owner request, towards T039)
+- **Found:** a verified physiotherapist saw "The AI draft isn't available right now" because `draftExerciseText`, `draftProgressNote` and `copilotUsageCleanup` had never been deployed (a direct call returned 404; the already-deployed `submitTherapistVerification` returned 401).
+- **Done:** `firebase deploy --only functions:draftExerciseText,functions:draftProgressNote,functions:copilotUsageCleanup --project chorevo-dea05` from `main`; all three created in us-central1 (Node.js 22, 2nd gen). The Vertex AI API was already enabled; the compute service account has Editor, and `roles/aiplatform.user` was not added because it was not needed for this call. The six stale spec 001 functions were not touched. The functions read the model settings from the git-ignored `functions/.env.chorevo-dea05` (`gemini-3.8-flash`, `us`).
+- **Verified:** the endpoints now answer 401 instead of 404; on the owner's phone (verified physiotherapist, live project) "Draft with AI" with the notes "lie on back slide heel towards buttock to bend knee after surgery" returned a draft in Purpose, Steps, Common mistakes and Precautions with the "AI draft - check before use" label.
+- **Not verified:** the progress-note draft (`draftProgressNote`) on the live project, the timing and log answers T039 asks for, and the owner steps T003 5 and 6 (caching off, abuse-monitoring exception). T039 stays open.
