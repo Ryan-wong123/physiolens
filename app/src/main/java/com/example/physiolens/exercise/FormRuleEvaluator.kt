@@ -33,11 +33,17 @@ class FormRuleEvaluator(
     private val visibilityThreshold: Float = PoseSample.DEFAULT_VISIBILITY,
     private val debounceMs: Long = 300L,
     private val cooldownMs: Long = 4_000L,
-    private val stopDebounceMs: Long = 1_000L
+    private val stopDebounceMs: Long = 1_000L,
+    /** A broken rule colours the skeleton after this long, a little before its cue appears. */
+    private val colourDebounceMs: Long = 150L
 ) {
     private val violatedSince = mutableMapOf<String, Long>()
     private val lastCueAt = mutableMapOf<String, Long>()
     private val brokenThisRep = mutableSetOf<String>()
+
+    /** The joints that currently break a rule, for colouring the skeleton; updated by [evaluate]. */
+    var flaggedJoints: Map<LandmarkName, RuleSeverity> = emptyMap()
+        private set
 
     /** When true every joint is read on the other body side (the session chose the mirrored side). */
     var mirrored: Boolean = false
@@ -56,10 +62,15 @@ class FormRuleEvaluator(
     fun resetTimers() {
         violatedSince.clear()
         brokenThisRep.clear()
+        flaggedJoints = emptyMap()
     }
 
     fun evaluate(tMs: Long, sample: PoseSample, phase: RepPhase, aspectRatio: Float = 1f): List<FormCue> {
         val cues = mutableListOf<FormCue>()
+        val flagged = mutableMapOf<LandmarkName, RuleSeverity>()
+        fun flag(joints: List<LandmarkName>, severity: RuleSeverity) {
+            joints.forEach { j -> flagged[j] = flagged[j]?.let { maxOf(it, severity) } ?: severity }
+        }
         for (rule in rules) {
             val applies = when (rule.appliesTo) {
                 RulePhase.THROUGHOUT -> true
@@ -77,6 +88,7 @@ class FormRuleEvaluator(
                 continue
             }
             val since = violatedSince.getOrPut(rule.id) { tMs }
+            if (tMs - since >= colourDebounceMs) flag(rule.joints.side(), rule.severity)
             if (tMs - since < debounceMs) continue
             if (phase.inRep && rule.severity.spoilsRep) brokenThisRep += rule.id
             cueIfDue(rule.id, rule.cue, rule.severity, tMs)?.let { cues += it }
@@ -93,10 +105,12 @@ class FormRuleEvaluator(
                 continue
             }
             val since = violatedSince.getOrPut(key) { tMs }
+            if (tMs - since >= colourDebounceMs) flag(joints, RuleSeverity.STOP)
             if (tMs - since < stopDebounceMs) continue
             if (phase.inRep) brokenThisRep += key
             cueIfDue(key, UNEVEN_CUE, RuleSeverity.STOP, tMs)?.let { cues += it }
         }
+        flaggedJoints = flagged
         return cues
     }
 

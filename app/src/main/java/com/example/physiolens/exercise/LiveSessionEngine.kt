@@ -28,7 +28,9 @@ data class LiveSessionState(
     val lastCue: FormCue? = null,
     /** Time left in the current hold, or null when the exercise has no hold or the user is not holding. */
     val holdRemainingMs: Long? = null,
-    val smoothedAngleDeg: Double? = null
+    val smoothedAngleDeg: Double? = null,
+    /** What to draw over the camera: the followed person's joints and any that break a rule; null when nobody is in view. */
+    val overlay: PoseOverlay? = null
 )
 
 /** What happened on a frame that the screen or audio may announce. */
@@ -106,14 +108,14 @@ class LiveSessionEngine(
         if (firstFrameMs == null) firstFrameMs = tMs
         lastFrameMs = tMs
         return when (state.status) {
-            SessionStatus.FRAMING -> onFraming(tMs, people, holdMs = readyHoldMs, resumed = false)
-            SessionStatus.TRACKING_LOST -> onFraming(tMs, people, holdMs = resumeHoldMs, resumed = true)
+            SessionStatus.FRAMING -> onFraming(tMs, people, holdMs = readyHoldMs, resumed = false, aspectRatio = aspectRatio)
+            SessionStatus.TRACKING_LOST -> onFraming(tMs, people, holdMs = resumeHoldMs, resumed = true, aspectRatio = aspectRatio)
             SessionStatus.COUNTING -> onCounting(tMs, people, aspectRatio)
             else -> emptyList()
         }
     }
 
-    private fun onFraming(tMs: Long, people: List<List<Float>>, holdMs: Long, resumed: Boolean): List<SessionEvent> {
+    private fun onFraming(tMs: Long, people: List<List<Float>>, holdMs: Long, resumed: Boolean, aspectRatio: Float): List<SessionEvent> {
         var result = framing.check(people, mirrored)
         if (!sideLocked && result.sample != null) {
             val preferMirror = framing.preferMirror(result.sample!!, model.primaryJoints)
@@ -122,13 +124,14 @@ class LiveSessionEngine(
                 result = framing.check(people, mirrored)
             }
         }
+        val neutral = result.sample?.let { PoseOverlay(it.landmarks, aspectRatio) }
         if (!result.ready) {
             readySinceMs = null
-            state = state.copy(framingMessage = result.message, severalPeople = result.severalPeople)
+            state = state.copy(framingMessage = result.message, severalPeople = result.severalPeople, overlay = neutral)
             return emptyList()
         }
         val since = readySinceMs ?: tMs.also { readySinceMs = it }
-        state = state.copy(framingMessage = "", severalPeople = result.severalPeople)
+        state = state.copy(framingMessage = "", severalPeople = result.severalPeople, overlay = neutral)
         if (tMs - since < holdMs) return emptyList()
 
         readySinceMs = null
@@ -153,7 +156,8 @@ class LiveSessionEngine(
                 status = SessionStatus.TRACKING_LOST,
                 framingMessage = message,
                 phase = counter.phase,
-                holdRemainingMs = null
+                holdRemainingMs = null,
+                overlay = sample?.let { PoseOverlay(it.landmarks, aspectRatio) }
             )
             return listOf(SessionEvent.TrackingLost(message))
         }
@@ -208,7 +212,8 @@ class LiveSessionEngine(
             lastCue = lastCue,
             holdRemainingMs = holdRemaining,
             smoothedAngleDeg = counter.smoothedAngleDeg,
-            severalPeople = result.severalPeople
+            severalPeople = result.severalPeople,
+            overlay = PoseOverlay(sample.landmarks, aspectRatio, evaluator.flaggedJoints, judging = true)
         )
         return events
     }
@@ -222,7 +227,7 @@ class LiveSessionEngine(
         evaluator.resetTimers()
         readySinceMs = null
         lostSinceMs = null
-        state = state.copy(status = SessionStatus.PAUSED, phase = counter.phase, holdRemainingMs = null)
+        state = state.copy(status = SessionStatus.PAUSED, phase = counter.phase, holdRemainingMs = null, overlay = null)
     }
 
     /** Resumes after [pause]; the user must be in view again before counting continues. */

@@ -398,7 +398,7 @@
 ## Notes
 
 - Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
-- Preserve task IDs; append new tasks with unused IDs (next is T181).
+- Preserve task IDs; append new tasks with unused IDs (next is T182).
 - Do not commit, push or deploy without explicit authorization.
 
 ## Phase 15: Convergence
@@ -432,3 +432,4 @@
 - [x] T178 Physiotherapist accounts have no Community tab: `APP/core/AppBottomNavBar.kt` (`forRole`), `APP/core/viewmodel/AppViewModel.kt` (`openCommunity`, group invite links and invitation notifications are ignored for a physiotherapist); the bar is My Content, My Patients, Profile; owner request 2026-12-09. **Done 2026-12-09: unit suite passes (new guard test); on the phone `AppRouterTest` 26, `UserProfileScreenTest` 32 and `GroupsScreenTest` 28 pass.**
 - [x] T179 [US8] Physiotherapist profile: Patients tab removed (the list of linked patients stays in My Patients; the Patients count stays in the stats row) and the tab row hidden when only one tab is left: `APP/firebase/UserProfileScreen.kt`; FR-091 amended; owner request 2026-12-09. **Done 2026-12-09: see progress.md for test counts.**
 - [x] T180 [US8] Modern My Content page for physiotherapists: summary tiles (Published, Drafts, Programs), Exercises / Programs pill tabs, full-width New exercise / New program buttons, rounded cards with an icon, status pills (icon plus words, never colour alone), Edit and Publish or Unpublish buttons, and a more menu holding Live feedback and Delete (still confirms); behaviour, data and permissions unchanged (`APP/therapist/MyContentScreen.kt`); owner request 2026-12-09. **Done 2026-12-09: unit suite passes; on the phone `TherapistContentUiTest` 10 and `AppRouterTest` 26 pass.**
+- [x] T181 [US1] Live exercise screen draws a skeleton over the detected pose landmarks with colour feedback: white before counting, green while form is right, amber for a tip (info rule), red for a broken warn or stop rule on that rule's joints; mirrored and cropped to match the front-camera preview; hidden when paused or nobody is in view; the cue text and spoken cues remain (`APP/exercise/PoseSkeletonOverlay.kt`, `FormRuleEvaluator.kt` `flaggedJoints`, `LiveSessionEngine.kt` `overlay`, `ExerciseSessionScreen.kt`); owner request 2026-12-09. **Done 2026-12-09: unit suite passes (new `PoseSkeletonOverlayTest`); on the phone `LiveSessionTest` 5 pass.**

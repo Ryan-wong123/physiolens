@@ -251,6 +251,7 @@ private fun LiveLayer(
     val session = live.session
     Box(modifier = Modifier.fillMaxSize()) {
         camera()
+        live.session.overlay?.let { PoseSkeletonOverlay(it) }
 
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),

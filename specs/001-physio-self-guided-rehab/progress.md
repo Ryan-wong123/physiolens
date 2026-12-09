@@ -1015,3 +1015,8 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - Tests changed to match: Delete is reached through the card menu; the Programs tab is opened before checking New program.
 - **Verified:** unit suite passes; on the phone `TherapistContentUiTest` 10 and `AppRouterTest` 26; looked at the screenshots the tests save (verified list, programs tab, unverified).
 - **Not verified:** on a real physiotherapist account; large-font and screen-reader passes by hand (status is text plus icon, the menu button has a content description).
+
+### T181 Skeleton overlay with form colours on the live session (2026-12-09, owner request)
+- The live screen draws bones and joints from the detected landmarks (numbers only; no image is stored). Colour: white until counting starts; then green, amber for an `info` rule, red for a `warn` or `stop` rule, on that rule's three joints and the bones between them. A rule colours the skeleton after 150 ms, shortly before its cue (300 ms). Mirrored and cropped like the front-camera preview; not drawn while paused or when nobody is in view. The cue banner and spoken cues are unchanged, so colour is never the only signal.
+- **Verified:** unit suite passes (joint flagging, colours, mapping, incomplete frames); on the phone `LiveSessionTest` 5 pass (skeleton appears when counting starts and disappears on pause); looked at the screenshots of the neutral, green and red skeleton drawn from synthetic landmarks.
+- **Not verified:** with a real person moving in front of the camera (alignment, colour timing, frame rate impact); a hand-held check of the performance governor with the extra drawing.
