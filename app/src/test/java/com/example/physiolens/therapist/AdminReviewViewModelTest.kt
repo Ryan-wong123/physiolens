@@ -40,7 +40,7 @@ class AdminReviewViewModelTest {
     fun aNonAdministratorSeesNothingAndNothingIsLoaded() = runTest {
         val backend = FakeBackend(admin = false, waiting = mutableListOf(request("a")))
         val vm = AdminReviewViewModel(backend)
-        vm.start(); advanceUntilIdle()
+        vm.start("u1"); advanceUntilIdle()
         assertEquals(false, vm.state.value.isAdmin)
         assertEquals(0, backend.pendingCalls)
         assertTrue(vm.state.value.requests.isEmpty())
@@ -49,9 +49,23 @@ class AdminReviewViewModelTest {
     }
 
     @Test
+    fun theCheckIsRedoneWhenAnotherAccountSignsIn() = runTest {
+        val backend = FakeBackend(admin = true, waiting = mutableListOf(request("a")))
+        val vm = AdminReviewViewModel(backend)
+        vm.start("admin1"); advanceUntilIdle()
+        assertEquals(true, vm.state.value.isAdmin)
+        backend.admin = false
+        vm.start("admin1"); advanceUntilIdle() // same account: nothing is rechecked
+        assertEquals(true, vm.state.value.isAdmin)
+        vm.start("patient1"); advanceUntilIdle()
+        assertEquals(false, vm.state.value.isAdmin)
+        assertTrue(vm.state.value.requests.isEmpty())
+    }
+
+    @Test
     fun anAdministratorSeesTheWaitingRequests() = runTest {
         val vm = AdminReviewViewModel(FakeBackend(waiting = mutableListOf(request("a"), request("b"))))
-        vm.start(); advanceUntilIdle()
+        vm.start("u1"); advanceUntilIdle()
         assertEquals(true, vm.state.value.isAdmin)
         assertEquals(listOf("a", "b"), vm.state.value.requests.map { it.uid })
     }
@@ -60,7 +74,7 @@ class AdminReviewViewModelTest {
     fun verifyingSendsTheDecisionAndRemovesTheRequest() = runTest {
         val backend = FakeBackend(waiting = mutableListOf(request("a"), request("b")))
         val vm = AdminReviewViewModel(backend)
-        vm.start(); advanceUntilIdle()
+        vm.start("u1"); advanceUntilIdle()
         vm.decide("a", ReviewDecision.VERIFY, "checked the register"); advanceUntilIdle()
         assertEquals(listOf(Triple("a", ReviewDecision.VERIFY, "checked the register")), backend.decided)
         assertEquals(listOf("b"), vm.state.value.requests.map { it.uid })
@@ -72,7 +86,7 @@ class AdminReviewViewModelTest {
     fun aFailedDecisionKeepsTheRequestAndSaysWhy() = runTest {
         val backend = FakeBackend(waiting = mutableListOf(request("a")), failDecide = IllegalStateException("offline"))
         val vm = AdminReviewViewModel(backend)
-        vm.start(); advanceUntilIdle()
+        vm.start("u1"); advanceUntilIdle()
         vm.decide("a", ReviewDecision.REJECT, null); advanceUntilIdle()
         assertEquals(listOf("a"), vm.state.value.requests.map { it.uid })
         assertNotNull(vm.state.value.error)
@@ -82,7 +96,7 @@ class AdminReviewViewModelTest {
     @Test
     fun theDocumentLinkIsHandedToTheCaller() = runTest {
         val vm = AdminReviewViewModel(FakeBackend(waiting = mutableListOf(request("a"))))
-        vm.start(); advanceUntilIdle()
+        vm.start("u1"); advanceUntilIdle()
         var link: String? = null
         vm.openDocument("a") { link = it }; advanceUntilIdle()
         assertEquals("https://signed.example/a", link)

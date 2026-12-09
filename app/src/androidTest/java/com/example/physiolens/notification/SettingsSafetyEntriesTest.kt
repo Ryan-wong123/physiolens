@@ -56,7 +56,7 @@ class SettingsSafetyEntriesTest {
             reminderScheduler = mockk<ReminderScheduler>(relaxed = true),
             pushTokens = mockk<PushTokens>(relaxed = true)
         )
-        composeRule.setContent { PhysioLensTheme { SettingsScreen(appViewModel = vm, profile = profile, dataExport = {}, adminReview = {}) } }
+        composeRule.setContent { PhysioLensTheme { SettingsScreen(appViewModel = vm, profile = profile, dataExport = {}) } }
     }
 
     @After

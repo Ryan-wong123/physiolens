@@ -20,7 +20,7 @@ Find the uid in the Firebase console (Authentication). The administrator must si
 
 ## 1a. Reviewing in the app (no scripts needed)
 
-An administrator signed in to the Android app sees an **Administrator** card in **Settings** with **Review physiotherapist requests**. It lists each waiting request (name, registration body, licence number, when it was sent). **View document** opens the private document for five minutes in the phone's viewer. **Verify** and **Reject** (with an optional note) each ask for a confirmation first, then call the same `reviewTherapist` function as the scripts. Nobody without the `admin` claim sees the card, and the server refuses their calls.
+An administrator signed in to the Android app does not see the patient or physiotherapist app at all: no tabs, no safety notice, no username prompt. They land directly on a **Physiotherapist requests** page with **Reload** and **Sign out**. It lists each waiting request (name, registration body, licence number, when it was sent). **View document** opens the private document for five minutes in the phone's viewer. **Verify** and **Reject** (with an optional note) each ask for a confirmation first, then call the same `reviewTherapist` function as the scripts. Nobody without the `admin` claim sees the card, and the server refuses their calls.
 
 The administrator needs the claim once (section 1, the bootstrap script), then signs out and in. After that the scripts below are only a fallback. `suspend` and `restore` are not in the app yet; use the script for those.
 

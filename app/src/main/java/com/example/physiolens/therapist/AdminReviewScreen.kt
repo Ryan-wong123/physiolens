@@ -40,64 +40,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * The entry in Settings: shown only to an administrator, with the number of waiting requests.
- * Everyone else sees nothing, and the server refuses their calls anyway.
- */
-@Composable
-fun AdminReviewEntry(
-    cardColor: androidx.compose.ui.graphics.Color,
-    vm: AdminReviewViewModel = hiltViewModel()
-) {
-    val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.start() }
-    var open by rememberSaveable { mutableStateOf(false) }
-    if (state.isAdmin != true) return
-
-    Card(
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().testTag("adminReviewCard"),
-        colors = CardDefaults.cardColors(containerColor = cardColor)
-    ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Administrator", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            OutlinedButton(
-                onClick = { open = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("openAdminReview")
-            ) {
-                val n = state.requests.size
-                Text(if (n == 0) "Review physiotherapist requests" else "Review physiotherapist requests ($n waiting)")
-            }
-        }
-    }
-    if (open) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { open = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            val context = LocalContext.current
-            AdminReviewScreen(
-                state = state,
-                onRefresh = vm::refresh,
-                onOpenDocument = { uid ->
-                    vm.openDocument(uid) { url ->
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                    }
-                },
-                onDecide = vm::decide,
-                onClose = { open = false }
-            )
-        }
-    }
-}
-
 @Composable
 fun AdminReviewScreen(
     state: AdminReviewState,
     onRefresh: () -> Unit,
     onOpenDocument: (String) -> Unit,
     onDecide: (uid: String, decision: ReviewDecision, note: String?) -> Unit,
-    onClose: () -> Unit,
+    onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // The request a decision is being confirmed for, and which decision.
@@ -114,7 +63,7 @@ fun AdminReviewScreen(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onRefresh, enabled = !state.loading, modifier = Modifier.testTag("adminRefresh")) { Text("Reload") }
-                TextButton(onClick = onClose, modifier = Modifier.testTag("adminClose")) { Text("Close") }
+                TextButton(onClick = onSignOut, modifier = Modifier.testTag("adminSignOut")) { Text("Sign out") }
             }
             Text(
                 "Check each licence against the registration body's public register before verifying. " +
@@ -226,3 +175,20 @@ private fun RequestCard(
 }
 
 private const val NOTE_MAX = 300
+
+/** What an administrator sees after signing in: the review page only, wired to the server. */
+@Composable
+fun AdminReviewHome(state: AdminReviewState, vm: AdminReviewViewModel, onSignOut: () -> Unit) {
+    val context = LocalContext.current
+    AdminReviewScreen(
+        state = state,
+        onRefresh = vm::refresh,
+        onOpenDocument = { uid ->
+            vm.openDocument(uid) { url ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
+        },
+        onDecide = vm::decide,
+        onSignOut = onSignOut
+    )
+}

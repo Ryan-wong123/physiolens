@@ -108,7 +108,7 @@ class SettingsScreenTest {
         if (!::vm.isInitialized) vm = newViewModel()
         composeRule.setContent {
             // The export card needs Hilt; its logic is covered by DataExportRepositoryTest.
-            SettingsScreen(appViewModel = vm, profile = p, onBack = onBack, onLogout = onLogout, dataExport = {}, adminReview = {})
+            SettingsScreen(appViewModel = vm, profile = p, onBack = onBack, onLogout = onLogout, dataExport = {})
         }
     }
 

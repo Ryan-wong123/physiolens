@@ -46,7 +46,7 @@ enum class ReviewDecision(val wire: String) { VERIFY("verify"), REJECT("reject")
 
 /** Server access for the review screen. */
 interface AdminReviewBackend {
-    /** True when the signed-in account carries `admin: true` (a fresh token is fetched). */
+    /** True when the signed-in account carries `admin: true` in its current token (no network wait). */
     suspend fun isAdmin(): Boolean
     suspend fun pending(): List<PendingRequest>
     suspend fun decide(uid: String, decision: ReviewDecision, note: String?)
@@ -64,7 +64,7 @@ class FirebaseAdminReviewBackend @Inject constructor(
 
     override suspend fun isAdmin(): Boolean = withContext(io) {
         val user = auth.currentUser ?: return@withContext false
-        withTimeout(TIMEOUT_MS) { user.getIdToken(true).await() }.claims["admin"] == true
+        withTimeout(TIMEOUT_MS) { user.getIdToken(false).await() }.claims["admin"] == true
     }
 
     override suspend fun pending(): List<PendingRequest> = withContext(io) {
@@ -133,14 +133,20 @@ class AdminReviewViewModel @Inject constructor(
 ) : ViewModel() {
     private val _state = MutableStateFlow(AdminReviewState())
     val state: StateFlow<AdminReviewState> = _state.asStateFlow()
-    private var started = false
+    private var boundUid: String? = null
 
-    /** Checks the admin claim once, and loads the waiting requests for an administrator. */
-    fun start() {
-        if (started) return
-        started = true
+    /**
+     * Checks the admin claim for the signed-in account [uid] (again when the account changes) and loads
+     * the waiting requests for an administrator. An administrator gets the review page instead of the
+     * patient and physiotherapist app.
+     */
+    fun start(uid: String) {
+        if (boundUid == uid) return
+        boundUid = uid
+        _state.value = AdminReviewState()
         viewModelScope.launch {
             val admin = runCatching { backend.isAdmin() }.getOrDefault(false)
+            if (boundUid != uid) return@launch
             _state.update { it.copy(isAdmin = admin) }
             if (admin) refresh()
         }

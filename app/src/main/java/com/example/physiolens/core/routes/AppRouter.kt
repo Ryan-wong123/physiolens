@@ -58,6 +58,8 @@ import androidx.core.content.ContextCompat
 import com.example.physiolens.core.routes.ProfileSectionRoute
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.safety.SafetyNoticeScreen
+import com.example.physiolens.therapist.AdminReviewHome
+import com.example.physiolens.therapist.AdminReviewViewModel
 import com.example.physiolens.safety.SafetyStatus
 import com.example.physiolens.safety.SafetyViewModel
 
@@ -112,6 +114,23 @@ fun AppRouter(
                 }
             }
             return@Scaffold
+        }
+
+        // An administrator gets only the physiotherapist review page: none of the patient or
+        // physiotherapist screens, safety notice or username prompt (FR-090).
+        val adminVm: AdminReviewViewModel = hiltViewModel()
+        val adminState = adminVm.state.collectAsStateWithLifecycle().value
+        LaunchedEffect(state.profile.uid) { adminVm.start(state.profile.uid) }
+        when (adminState.isAdmin) {
+            null -> {
+                StartupLoadingRoute()
+                return@Scaffold
+            }
+            true -> {
+                AdminReviewHome(adminState, adminVm, onSignOut = appViewModel::logout)
+                return@Scaffold
+            }
+            false -> Unit
         }
 
         // Nothing else is reachable until the safety notice is acknowledged (spec FR-002, SC-004).

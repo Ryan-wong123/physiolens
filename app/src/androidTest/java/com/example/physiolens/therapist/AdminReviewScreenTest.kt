@@ -24,7 +24,7 @@ class AdminReviewScreenTest {
     private fun show(onDecide: (String, ReviewDecision, String?) -> Unit, state: AdminReviewState = AdminReviewState(isAdmin = true, requests = listOf(ann))) {
         rule.setContent {
             PhysioLensTheme {
-                AdminReviewScreen(state = state, onRefresh = {}, onOpenDocument = {}, onDecide = onDecide, onClose = {})
+                AdminReviewScreen(state = state, onRefresh = {}, onOpenDocument = {}, onDecide = onDecide, onSignOut = {})
             }
         }
     }
@@ -50,6 +50,22 @@ class AdminReviewScreenTest {
         rule.onNodeWithTag("adminNote").performTextInput("Licence not on the register")
         rule.onNodeWithTag("adminConfirm").performClick()
         assertEquals(Triple("ann1", ReviewDecision.REJECT, "Licence not on the register"), decided)
+    }
+
+    @Test
+    fun theAdminHomeOffersSignOutAndNothingElse() {
+        var signedOut = 0
+        rule.setContent {
+            PhysioLensTheme {
+                AdminReviewScreen(state = AdminReviewState(isAdmin = true, requests = listOf(ann)), onRefresh = {},
+                    onOpenDocument = {}, onDecide = { _, _, _ -> }, onSignOut = { signedOut++ })
+            }
+        }
+        rule.onNodeWithTag("adminSignOut").performClick()
+        assertEquals(1, signedOut)
+        rule.onNodeWithText("Home").assertDoesNotExist()
+        rule.onNodeWithText("Exercises").assertDoesNotExist()
+        rule.onNodeWithText("Community").assertDoesNotExist()
     }
 
     @Test

@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private enum class ContentPane { LIST, VERIFY, EXERCISE, REVIEW, PROGRAM }
@@ -37,6 +39,8 @@ fun TherapistContentRoute(
     var newSession by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uid) { listVm.bind(uid) }
+    // Coming back to the app after an administrator decided: pick up the new status without a manual check.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { listVm.recheckVerification() }
 
     fun backToList() {
         if (onExit != null) {

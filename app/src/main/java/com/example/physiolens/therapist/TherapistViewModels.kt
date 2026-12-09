@@ -83,8 +83,7 @@ class MyContentViewModel @Inject constructor(
         viewModelScope.launch {
             val ex = exercises.myExercises(owner)
             val pr = programs.myPrograms(owner)
-            val status = runCatching { verification.read(owner).status }.getOrNull()
-            val claim = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
+            val (status, claim) = resolveVerification(owner)
             _state.update {
                 it.copy(
                     loading = false,
@@ -95,6 +94,30 @@ class MyContentViewModel @Inject constructor(
                     error = (ex.message() ?: pr.message())?.let { "Your content could not be loaded. Check your connection." }
                 )
             }
+        }
+    }
+
+    /**
+     * The verification status from the server and whether the sign-in token agrees. The token only picks
+     * up a new claim when it is refreshed (about hourly), so when the server says verified (or no longer
+     * verified) and the token disagrees, a fresh token is fetched here. A physiotherapist who has just
+     * been verified therefore sees it without pressing "Check status"; offline, the cached value is kept.
+     */
+    private suspend fun resolveVerification(owner: String): Pair<VerificationStatus?, Boolean> {
+        val status = runCatching { verification.read(owner).status }.getOrNull()
+        val cached = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
+        val claim = if (status != null && (status == VerificationStatus.VERIFIED) != cached) {
+            runCatching { claims.isVerifiedTherapist(refresh = true) }.getOrDefault(cached)
+        } else cached
+        return status to claim
+    }
+
+    /** Re-checks only the verification (when the screen comes back to the front); no loading flicker. */
+    fun recheckVerification() {
+        val owner = uid ?: return
+        viewModelScope.launch {
+            val (status, claim) = resolveVerification(owner)
+            _state.update { it.copy(verification = status ?: it.verification, verifiedClaim = claim) }
         }
     }
 
