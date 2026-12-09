@@ -332,7 +332,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 
 **Community (adapted from existing features)**
 
-- **FR-110**: Users MUST have a unique username used as their only public identity; real names, emails and health context MUST NOT be shown to other users.
+- **FR-110**: Users MUST have a unique username used as their only public identity; real names, emails and health context MUST NOT be shown to other users. A new account's username is set automatically from the name entered at sign-up (made unique if taken) and the person is not asked to choose one; they can change it later in their profile.
 - **FR-111**: Users MUST be able to like and comment on public exercises and programs.
 - **FR-112**: Users MUST be able to create, join, leave and be invited to recovery groups, and to post and reply within them; group owners (including physiotherapists) MUST be able to remove members and posts.
 - **FR-113**: The system MUST let users report comments, posts and members, and MUST hide reported content for review.

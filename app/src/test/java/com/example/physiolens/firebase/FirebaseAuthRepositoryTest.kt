@@ -88,6 +88,20 @@ class FirebaseAuthRepositoryTest {
             leaderboardDoc.set(any<Map<String, Any?>>(), SetOptions.merge())
         } returns Tasks.forResult(null)
 
+        // The name entered at sign-up is claimed as the username ("mark"), so the app does not ask for one.
+        val usernamesCollection = mockk<CollectionReference>()
+        val handleDoc = mockk<DocumentReference>()
+        val handleSnap = mockk<DocumentSnapshot>()
+        val batch = mockk<com.google.firebase.firestore.WriteBatch>()
+        every { db.collection("usernames") } returns usernamesCollection
+        every { usernamesCollection.document("mark") } returns handleDoc
+        every { handleDoc.get() } returns Tasks.forResult(handleSnap)
+        every { handleSnap.exists() } returns false
+        every { db.batch() } returns batch
+        every { batch.set(any<DocumentReference>(), any<Map<String, Any>>()) } returns batch
+        every { batch.set(any<DocumentReference>(), any<Map<String, Any>>(), any<SetOptions>()) } returns batch
+        every { batch.commit() } returns Tasks.forResult(null)
+
         val result = repo.signUp(
             email = "a@b.com",
             password = "pass123",
@@ -102,13 +116,15 @@ class FirebaseAuthRepositoryTest {
         assertEquals("a@b.com", profile.email)
         assertEquals("Mark", profile.displayName)
         assertEquals(UserRole.PATIENT, profile.role)
+        assertEquals("mark", profile.username)
+        verify(exactly = 1) { batch.commit() }
 
         verify(exactly = 1) {
             auth.createUserWithEmailAndPassword("a@b.com", "pass123")
         }
-        verify(exactly = 1) { db.collection("users") }
+        verify(atLeast = 1) { db.collection("users") }
         verify(exactly = 0) { db.collection("leaderboardStats") }
-        verify(exactly = 1) { usersCollection.document("uid123") }
+        verify(atLeast = 1) { usersCollection.document("uid123") }
         verify(exactly = 1) {
             docRef.set(
                 match<Map<String, Any?>> { m: Map<String, Any?> ->

@@ -35,12 +35,27 @@ class FirebaseAuthRepository @Inject constructor(
         val user = res.user ?: error("Signup failed")
         // Lets the user prove they own the address (and recover the account).
         runCatching { user.sendEmailVerification() }
-        syncUserProfile(
+        val profile = syncUserProfile(
             user = user,
             fallbackEmail = email,
             explicitDisplayName = displayName.trim(),
             newRole = role
         )
+        profile.withAutoUsername()
+    }
+
+    /**
+     * A new account gets its username from the name entered at sign-up (for example "Ryan Wong" becomes
+     * "ryan_wong", with a number added if that is taken), so the person is not asked for one. Best effort:
+     * if it cannot be claimed the account simply has no username yet and the app asks for one as before.
+     */
+    private suspend fun UserProfile.withAutoUsername(): UserProfile {
+        if (username != null) return this
+        val handle = runCatching {
+            val usernames = UsernameRepository(db)
+            usernames.claim(uid, usernames.suggest(displayName), null).getOrThrow()
+        }.getOrNull()
+        return if (handle != null) copy(username = handle) else this
     }
 
     /** Handles sign in. */
@@ -60,11 +75,12 @@ class FirebaseAuthRepository @Inject constructor(
         val res = auth.signInWithCredential(credential).await()
         val user = res.user ?: error("Google sign-in failed")
         val isNewAccount = runCatching { res.additionalUserInfo?.isNewUser == true }.getOrDefault(false)
-        syncUserProfile(
+        val profile = syncUserProfile(
             user = user,
             newRole = signUpRole.takeIf { isNewAccount },
             fallbackDisplayName = user.displayName?.trim()
-        ).copy(isNewAccount = isNewAccount)
+        )
+        (if (isNewAccount) profile.withAutoUsername() else profile).copy(isNewAccount = isNewAccount)
     }
 
     /** Returns current user profile. */

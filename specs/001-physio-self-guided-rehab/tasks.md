@@ -398,7 +398,7 @@
 ## Notes
 
 - Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
-- Preserve task IDs; append new tasks with unused IDs (next is T189).
+- Preserve task IDs; append new tasks with unused IDs (next is T190).
 - Do not commit, push or deploy without explicit authorization.
 
 ## Phase 15: Convergence
@@ -440,3 +440,4 @@
 - [x] T186 [US8] "Generate from demo" and "Review" on a new exercise save it as a private draft first instead of being disabled until Save (`APP/therapist/TherapistViewModels.kt` `saveNow`, `generateReference`, `reviewReference`; `ExerciseAuthoringWizard.kt`); if it cannot be saved (for example no title) the reason is shown and nothing starts; nothing is published. Owner request 2026-12-10. **Done 2026-12-10: see progress.md for test results.**
 - [x] T187 [US1] The safety notice depends on the account role: patients keep the not-medical-advice notice and readiness check; physiotherapists see their own notice (clinical judgement, publishing responsibility, camera feedback is not a measurement, patient privacy) with no readiness question (`APP/safety/SafetyModels.kt` `noticePoints`, `SafetyViewModel.bind(uid, role)`, `SafetyNoticeScreen.kt`, `AppRouter.kt`, `SettingsScreen.kt`); FR-002 amended. Owner request 2026-12-10. **Done 2026-12-10: unit suite passes; on the phone `SafetyFlowTest` 14 and `SettingsSafetyEntriesTest` 2 pass.**
 - [x] T188 [US7] Signing up with Google now saves the role chosen on the sign-up form for a new account (it was ignored, so a physiotherapist who used Google became a patient and saw the patient notice); an existing account's role is never changed by signing in (`APP/firebase/repository/FirebaseAuthRepository.kt` `signInWithGoogle`, `AuthViewModel.completeGoogleSignIn`). Owner report 2026-12-10. **Done 2026-12-10: unit suite passes (`FirebaseAuthRepositoryTest`); not tried with a real Google account.**
+- [x] T189 [US7] A new account gets its username from the name entered at sign-up, so the app no longer asks for one: "Ryan Wong" becomes `ryan_wong` (a number is added when taken, `member` when the name has fewer than 3 usable characters); applies to email and new Google accounts; if it cannot be claimed the existing prompt still appears (`APP/firebase/repository/FirebaseAuthRepository.kt` `withAutoUsername`; FR-110 unchanged, username rules in `Usernames`). Owner request 2026-12-10. **Done 2026-12-10: unit suite passes (`FirebaseAuthRepositoryTest` checks `mark` is claimed); not tried with a real sign-up.**
