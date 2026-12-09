@@ -1,6 +1,6 @@
 [versions]
 composeMultiplatform = "1.10.3" # JetBrains Compose Multiplatform (shared UI for Android + iOS)
-agp = "8.13.2"                 # Android Gradle Plugin version
+agp = "9.2.1"                 # Android Gradle Plugin version
 firebaseBom = "33.7.0"        # Firebase BOM (aligns all Firebase library versions)
 kotlin = "2.3.21"             # Kotlin language version (Media3 1.11 / Google ID 1.2 need 2.2+ / 2.3+)
 coreKtx = "1.17.0"            # Android core-ktx version

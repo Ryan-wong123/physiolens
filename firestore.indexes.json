@@ -1,35 +1,7 @@
 {
   "indexes": [
     {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "educatorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLearningSessions",
-      "queryScope": "COLLECTION_GROUP",
-      "fields": [
-        {
-          "fieldPath": "analysis.educatorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "analysis.danceId",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
+      "collectionGroup": "exercises",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -37,17 +9,21 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "feedReady",
+          "fieldPath": "status",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "shuffleKey",
+          "fieldPath": "hidden",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "bodyArea",
           "order": "ASCENDING"
         }
       ]
     },
     {
-      "collectionGroup": "danceLibrary",
+      "collectionGroup": "programs",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -55,280 +31,16 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "feedReady",
+          "fieldPath": "status",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
+          "fieldPath": "hidden",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "feedReady",
+          "fieldPath": "bodyArea",
           "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "trendingScore",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "shuffleKey",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "trendingScore",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "shuffleKey",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "trendingScore",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "shuffleKey",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTokens",
-          "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "trendingScore",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTrigrams",
-          "arrayConfig": "CONTAINS"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "danceLibrary",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "feedReady",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "danceTypeKey",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "searchTrigrams",
-          "arrayConfig": "CONTAINS"
         }
       ]
     },
@@ -404,16 +116,6 @@
     }
   ],
   "fieldOverrides": [
-    {
-      "collectionGroup": "danceLearningSessions",
-      "fieldPath": "analysis.educatorUid",
-      "indexes": [
-        {
-          "order": "ASCENDING",
-          "queryScope": "COLLECTION_GROUP"
-        }
-      ]
-    },
     {
       "collectionGroup": "likes",
       "fieldPath": "uid",

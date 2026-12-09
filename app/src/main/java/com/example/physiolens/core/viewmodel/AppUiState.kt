@@ -1,16 +1,15 @@
 package com.example.physiolens.core.viewmodel
 
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.UserRole
 
 enum class Screen {
-    AUTH, HOME, DANCE_PRACTICE, UPLOAD, COMMUNITY, PROFILE, LEADERBOARD, SETTINGS, WEEKLY_CHALLENGES,
+    AUTH, HOME, COMMUNITY, PROFILE, LEADERBOARD, SETTINGS,
 
-    /** Patient tabs; placeholders until the Exercises and Progress phases. */
+    /** Patient tabs. */
     EXERCISES, PROGRESS,
 
-    /** Therapist tabs; placeholders until the authoring and patient-link phases. */
+    /** Therapist tabs. */
     MY_CONTENT, MY_PATIENTS,
 
     /** Patient "My therapist", reached from Profile. */
@@ -32,7 +31,7 @@ enum class Screen {
         val root = rootFor(role)
         return when {
             this == AUTH || this == root -> null
-            this == SETTINGS || this == WEEKLY_CHALLENGES || this == MY_THERAPIST -> PROFILE
+            this == SETTINGS || this == MY_THERAPIST -> PROFILE
             else -> root
         }
     }
@@ -61,26 +60,12 @@ data class AppUiState(
     val didAuthCheck: Boolean = false,
     val profile: UserProfile? = null,
     val screen: Screen = Screen.AUTH,
-    val selectedDanceItem: DanceLibraryModel? = null,
     val pushEnabled: Boolean = false,
     val notificationHour: Int = 9,
     val notificationMinute: Int = 0,
     val isUploadingProfilePhoto: Boolean = false,
     val profilePhotoUploadError: String? = null,
 
-    // ── Deep-link state ───────────────────────────────────────────────────────
-    /** True while a shared dance link is being fetched from Firestore. */
-    val deepLinkLoading: Boolean = false,
-    /**
-     * Non-null when a deep-link fetch failed.  The UI should display this as a
-     * snackbar / toast and then call [AppViewModel.clearDeepLinkError].
-     */
-    val deepLinkError: String? = null,
-    /**
-     * Dance opened from a share link. The home feed shows its video first,
-     * the way TikTok/Instagram open a shared post.
-     */
-    val sharedDance: DanceLibraryModel? = null,
     /** Invite code from a scanned group QR code or link, waiting for the Groups screen. */
     val pendingGroupInvite: String? = null,
     /** Light/dark choice from Settings; loaded from DataStore. */

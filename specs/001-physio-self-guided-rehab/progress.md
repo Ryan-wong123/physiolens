@@ -234,6 +234,42 @@ Run by the user: `cd rules-tests; npm install; npm test` (JAVA_HOME set to the A
 
 **T035 stays open**, as T020 did while it had `todo` controls: its description includes the "readable exercise" case, which needs the exercise rules (T052). Every other case it lists (scores, reps, consent) passes. **T049 stays open** for the same reason (`TODO(T052)` in `firestore.rules`). Both can be checked when T052 adds the rule and the `todo` becomes a real test.
 
+> Restored 2026-12-09 (Phase 13 prerequisite audit): the three Phase 4 entries below were written in commit `9d01164` and lost when merge `e8ac39c` kept the other side of `progress.md`; the T036, T042-T044, T046, T048 and T050 checkboxes survived the merge but their evidence did not. Text copied unchanged from `git show 9d01164:specs/001-physio-self-guided-rehab/progress.md`.
+
+## 2026-12-08 - Phase 4: instrumented UI test on the phone (T036)
+
+First run (18:19, user's screenshot): `LiveSessionTest` 2 of 3 passed. `trackingLost_pausesCounting_andSaysHowToResume` failed on `assertTextContains("Paused")`: the rep count checks before it passed, but the `framingMessage` tag was on the banner's `Surface`, which does not merge its child `Text` into its own semantics node, so the node had no text. Fix in `ExerciseSessionScreen.kt` (`Banner`): the test tag moved from the `Surface` to the `Text`. No visible change.
+
+Second run by the user: `.\gradlew.bat :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.example.physiolens.exercise.LiveSessionTest"` on OPPO CPH2293, Android 13. Result file `app/build/outputs/androidTest-results/connected/debug/TEST-CPH2293 - 13-_app-.xml` (2026-12-08 18:20:32 SGT): **3 tests, 0 failures, 0 errors, 0 skipped** (`interruption_asksResumeOrDiscard`, `controls_areThere_andLargeEnough`, `trackingLost_pausesCounting_andSaysHowToResume`).
+
+Checked: T036. The manual device checks for T042, T043, T044, T046, T048 and the network check for T050 are in progress.
+
+## 2026-12-08 - Phase 4: manual device checks on the phone (T044)
+
+Reported by the user after running the debug build on OPPO CPH2293 (Android 13), from the manual checklist:
+- Row 9: airplane mode on, short Mini squat session, Finish: summary said "Saved on this phone. It will sync when you are online." - ok
+- Row 10: airplane mode off, back to Exercises: the session synced to `users/{uid}/exerciseSessions` - ok (real-device evidence for the T047 offline-then-sync path, SC-007)
+- Row 11: Ankle circles (demo, timer): timer counted, + reps, Finish, summary "Mode: Timer" - ok
+- Row 12: camera permission denied, start Mini squat: "Camera needed..." with "Use timer instead" - ok
+
+Checked: T044. The user also reported the Mini squat session as done (rows 1-8); per-row results for rows 1-8 and the network check (T050) are still to be confirmed, so T042, T043, T046, T048 and T050 stay open until then.
+
+## 2026-12-08 - Phase 4: remaining manual device checks (T042, T043, T046, T048, T050)
+
+Reported by the user ("all test and all good") for rows 1-8 of the manual checklist and the network check, on OPPO CPH2293 (Android 13), debug build:
+1. Camera permission, then "Hold still..." / step-into-view guidance (FR-020)
+2. Each squat counted and spoken (FR-021, FR-024)
+3. Forward lean shows and speaks "Keep your chest up"; that rep not counted as good form (FR-022, FR-023)
+4. Out of view shows "Paused...", counting resumes on return (US1 scenario 4)
+5. "I'm in pain" pauses and continues (US3 flow inside the session)
+6. Home then reopen shows Resume / Discard (T046)
+7. Speaker icon turns spoken cues off and on (T043)
+8. Finish shows the summary: reps, good form, time, range of motion (T048)
+- Network Inspector during a live session: no image uploads (T050, SC-010), alongside `NoFrameLeakTest` (4 pass in the Gradle unit run above).
+
+These results were reported by the user, not captured as screenshots or logs in the repository.
+
+Checked: T042, T043, T046, T048, T050. Phase 4 now has 17 of 20 checked. Still open: T031 (recorded fixtures with a human count; SC-002), T035 and T049 (readable-exercise rule, needs T052).
 ## 2026-12-08 - Phase 5 (US8): therapist verification, content rules and functions (T051-T055, T057-T059, T063, T149, T151)
 
 **Environment (this session, on the development PC):** JDK 17/23 on PATH, Android Studio JBR 21.0.10 used as `JAVA_HOME` for Gradle and the emulators; Node 24.8.0 (functions `engines` says 22; tests ran on 24); firebase-tools 15.24 (rules-tests `node_modules`). `functions/` and `rules-tests/` had no `node_modules`; installed with `npm ci` from the lockfiles (gitignored). No phone attached; an AVD `Pixel_9_Pro` exists.
@@ -531,6 +567,237 @@ Known gaps: `functions/summaries.js` still counts non-live sessions in formQuali
 - **Not exercised live:** the 3-report and trusted-reporter hide paths (unit-tested only; needs more accounts), a group created by a verified physiotherapist (badge and rules covered by UI and rules tests), program likes and comments, restore and delete through `moderate.js`. The author of a post held by the word filter sees it vanish with no explanation (`PostSafety.HELD` exists but is not shown yet).
 - **Test data left in production** from the walk-through: group "Knee recovery test", one like and one comment on exercise1, one report and its queue item. Not removed: a bulk cleanup was refused by the permission check, and the reports and queue collections hold only this test data but are not mine to wipe unasked.
 - **Ticked:** T115 to T128 and T150; US10 checkpoint.
+
+## Phase 13 (migration and cleanup), 2026-12-09
+
+Scope authorized by the user for this session: T129, T130, T131, T133, T137, T138, T139, in that order. Not started on purpose: T132 (needs a production-shaped copy; see below), T134, T135, T136, T153 (they delete code and data and follow T129-T132 per the Dependencies section). Nothing committed, pushed or deployed. Nothing was run against `chorevo-dea05`, no Google credentials were present in the environment (`GOOGLE_APPLICATION_CREDENTIALS` unset, no application-default credentials file), and every migration run used the emulators with project `demo-physiolens`.
+
+### Prerequisite audit (Phases 3-12)
+
+- 113 of 115 tasks in Phases 3-12 are checked. Unchecked: **T031** (recorded pose fixtures with a human count; only synthetic fixtures exist, so SC-002 is not met) and **T110** (education cards built; the physiotherapist review of the texts is still missing).
+- T060, T061 and T062 are **checked**, with evidence in the two US8 end-to-end runs above (2026-12-08). Caveat already recorded there: the demo was a 2-repetition clip looped 6 times, so the 12-of-12 rep preview is weak evidence for SC-002.
+- **Evidence gap found and fixed:** T036, T042, T043, T044, T046, T048 and T050 were checked, but their evidence entries were missing from this file. Merge `e8ac39c` kept the other side of `progress.md` and dropped the three entries written in `9d01164`. They are restored above (marked "Restored 2026-12-09"). The T042, T043, T046, T048 and T050 results were reported by the user in words ("all test and all good"). No screenshots or logs were captured.
+- Effect on Phase 13: the Dependencies section says Phase 13 needs all earlier stories, so formally every Phase 13 task waits on T031 and T110. In substance none of them touches what T031 (pose fixtures) or T110 (education text review) cover. The user authorized proceeding with the tasks listed above. T031 and T110 remain open release items (Phase 14 and the release gate).
+
+### Baselines (before Phase 13 changes)
+
+| Check | Result |
+|---|---|
+| `cd functions && npm test` | 399 tests, 399 pass, 0 fail |
+| `cd rules-tests && npm test` (Java 23, emulators) | 271 tests, 271 pass, 0 fail (exit 0; the rules-runtime NullPointerException printed at shutdown is the known emulator noise) |
+
+### T129 dance archive and removal script, T130 tests, T131 leaderboard rebuild
+
+| Task | Change | Evidence |
+|---|---|---|
+| T129 | `scripts/migrate-dance/migrate.js` (inventory, archive, archive check, delete exactly what was archived, inventory again; `done` only when nothing retired is left and every kept count is unchanged), `archive.js` (manifest, `firestore.jsonl` with Firestore types tagged, files under numbered names, SHA-256 and MD5 checks, `restoreArchive`), `restore.js` (rollback CLI), `safety.js` (gates), `README.md`. Covers `danceLibrary` with likes and comments, `danceLearningSessions`, points, session rewards, achievements, weekly challenges, the dance streaks, `meta/danceCategories`, `danceVideos/`, `danceThumbnails/`, `danceTemplates/`; keeps users, usernames, groups, members, posts, replies, invites and all PhysioLens data | Safety gates: dry run is the default; `--project` is always required; a real run needs `--apply --confirm-emulator` plus both emulator variables pointing at localhost, and refuses while `GOOGLE_APPLICATION_CREDENTIALS` is set; a real run against a live project is refused in this version; the archive folder must be new and outside the repository. CLI rehearsal on the emulators (synthetic fixture, 40 users): 741 documents and 77 files loaded; dry run listed 473 documents and 61 files to retire; real run `done`, archive 473 documents and 61 files, 0 left, kept counts unchanged; a second dry run found 0; `restore.js` dry check validated the archive. Refusals checked from the CLI: real run with no emulator variables (exit 2), live dry run without `--confirm-live-read` (exit 2) |
+| T130 | `functions/test/migrateDance.test.js`: 12 tests that need nothing (argument parsing, every gate, archive encoding of timestamp, geopoint, reference, bytes and NaN, archive folder checks, damaged archive) and 8 emulator tests (dry run changes no document or file; a dry-run target refuses `apply`; the real run keeps every kept document and file byte for byte and removes exactly the retired set; restore puts back the original data including types and download tokens; a second run does nothing; a bad archive folder stops the run before anything is deleted; T131). `npm run test:migration` runs them on the emulators (`firebase.test.json`, ports 8180/9299, deny-all `storage.test.rules`); under plain `npm test` the emulator cases show as skipped, and `MIGRATION_TESTS_REQUIRE_EMULATOR=1` makes a missing emulator fail | Emulator run: **20 tests, 20 pass, 0 fail, 0 skipped**. Mutation checks, each restored afterwards (`diff` clean): skipping the Storage delete failed 2 tests; dropping custom metadata on restore failed 1; not requiring `--confirm-emulator` failed 2. `cd functions && npm test`: 418 tests, 411 pass, 0 fail, 7 skipped (the emulator cases) |
+| T131 | `scripts/migrate-dance/rebuildLeaderboard.js`: removes every entry whose user is not opted in, has no username or no account (including all dance-era entries with name, photo and similarity score), and writes `{uid, username, streak, bestStreak, weekCompleted, weekPlanned, updatedAt}` for opted-in users with the same `isOptedIn` and `consistencyEntry` code as the deployed triggers; checks the board afterwards | Emulator test (in T130's file): dry run changes nothing; real run leaves only opted-in users, consistency fields only, zeros without a consistency record; a rerun only refreshes. CLI rehearsal: 35 entries before, 24 removed (not opted in), 11 dance entries replaced, 3 created |
+
+Decision: `achievements`, `streaks` and `streak` are retired with the rest of the dance reward state, though T129's text does not name them. `rewardsFromSession` writes them, the consistency record replaces them, and the spec scope table retires "points, levels and badges" and the old streaks. `meta/backfill` (bookkeeping for the still-deployed `refreshDiscovery`) is kept until T135.
+
+Environment note: on this Windows machine `firebase emulators:exec` leaves the Firestore emulator's Java process running after it exits. Two such processes are still running from this session (port 8080 from the rules baseline, port 8180 from the first migration run). Stopping them was not permitted from here. Later emulator runs reused the 8180 Firestore emulator, with Storage from `emulators:exec --only storage`. A clean `npm run test:migration` needs those ports free.
+
+### T132 (not done; blocked on a production-shaped copy)
+
+Prepared: `scripts/migrate-dance/seedFixture.js` (synthetic production-shaped fixture; `--no-synthetic --storage-dir <folder>` loads a local copy of Storage files into the emulators, checked: 2 files loaded, the dry run saw the dance file as retired and the profile photo as kept) and the owner procedure in `scripts/migrate-dance/README.md` ("T132 procedure"). The rehearsal above ran on the **synthetic** fixture only. No copy of production data exists here, and making one needs the owner's credentials and authorization. **T132 stays open.**
+
+### T133 account deletion covers the PhysioLens data
+
+| Change | Evidence |
+|---|---|
+| `functions/index.js` `deleteUserData` also removes: exercises and programs the user authored (with their likes and comments), therapist invites, `therapistVerification/{uid}` and `adminQueue/verification_{uid}`, therapist links and `patientSummaries` in both roles (summary first, so no trigger rebuilds it), `exerciseAccess` and `programAccess` in both roles, reports the user filed, the user's `painAlertCounts`. Consent, recovery context, sessions, pain logs, enrollments and consistency go with the profile's recursive delete, as before. `functions/account.js` adds `exerciseMedia/{uid}/` and `verification/{uid}/`, and each authored exercise's `exerciseRefs/{id}/` is cleared. The pain-alert counter count is logged as `alertCounters`, because the logging guard (T019) drops key names that mention pain | Tests written first and seen failing (4 failures before the change): `functions/test/index.deleteUserData.test.js` new case "removes every PhysioLens data type of the user (SC-008) and nobody else's" (each data type for both roles, with look-alike ids and other users' data that must stay, and the patient keeping an assigned snapshot), Storage case with `exerciseRefs`, log counts; `account.test.js` prefix list. After: 26 of 26 in `index.deleteUserData`, `account` and `leaderboard`. Mutation checks: not deleting patient-role links failed 2 tests; not deleting reports failed 1 (restored, `diff` clean). Full functions suite 419 tests, 412 pass, 0 fail, 7 skipped (the emulator cases). `require('./functions/index.js')` loads with the real SDK (42 exports) |
+
+Limits: verified with the in-memory fakes (same standard as the other function tasks). Not run as an Auth trigger on the emulators and **not deployed**: until an authorized deploy, the live `deleteUserData` still leaves the PhysioLens data behind (constitution II; required before release). Reports other people filed about the deleted user's content stay for the admin queue. `contracts/cloud-functions.md` records the as-built list.
+
+### T137 Firestore indexes
+
+| Change | Evidence |
+|---|---|
+| `firestore.indexes.json`: added `exercises` and `programs` composites (visibility, status, hidden, bodyArea), which serve the library query (`ExerciseCatalog`, `ContentStore.publicPublished`: equality on the first three) and a body-area filter (FR-010). Removed the 15 `danceLibrary` and 1 `danceLearningSessions` composites and the `danceLearningSessions.analysis.educatorUid` field override (21 → 7 composites, 7 → 6 overrides). Kept: groups, and comments, posts and replies by `hidden` and `createdAt` (also used by exercise and program comments), plus the `uid` and `kind` collection-group overrides (`deleteUserData`, liked items, memberships) | Every query in `app/src/main` (dance packages excluded), `functions/` and `scripts/admin/` was listed. Composite indexes are needed only where equality is combined with an `orderBy` or range on another field, and those are all covered. Reports (`targetPath ==`), the admin queue (`status ==`), therapist links (`therapistUid`/`patientUid ==`), summaries (read by id; sessions and pain logs ordered by one field) and the consistency board (`orderBy streak`) use automatic single-field indexes, so no composite was added for them. `FirestoreApi.validateSpec` from the project's firebase-tools accepted the file and rejected a broken negative control. No dance collection is left in the file. The new index fields exist on `Exercise` and `Program` in `data-model.md` |
+
+**Deploy order (recorded in tasks.md Dependencies):** do not deploy this file before T134 and T135. `GroupsViewModel` still calls `VideoUploadsRepository.loadVideos` (`danceLibrary` `educatorUid ==` with `orderBy createdAt`), whose index this file drops. The CI deploy job (`firebase.yml`, on push to main) runs `firestore:indexes` with `--force`, which deletes indexes missing from the file. The emulators do not check indexes, so no index was exercised against a real backend.
+
+### T138 root documents
+
+| Change | Evidence |
+|---|---|
+| `README.md`: describes PhysioLens (roles, user stories US1-US10 mapped to packages, structure incl. `functions/`, `rules-tests/`, `scripts/`), lists the leftover dance packages only as "being removed" (T134), replaces the dance index list and the outdated embedded dance rules with the T137 index table and pointers to `firestore.rules` and `storage.rules`, fixes the CI triggers (android.yml runs on pull requests only), models, permissions (camera, notifications, exact alarm, boot, dataSync foreground service; no media read), test suites, share links (`/exercise`, `/program`, `/join`). Build, test, release and fingerprint sections kept | Facts checked against the code: asset and model use (`ExercisePoseDetector`, `VideoPoseTemplateGenerator`), manifest permissions, foreground service text in `ExerciseReferenceWorker`, `firebase.json` rewrites, `backfill.js` and `maintenance.js` scope, `android.yml` triggers |
+| `DEPLOYMENT.md`: Phase 13 merge order before an automatic `--force` deploy, one-time permissions and checks for exercise media, the foreground service declaration for "Preparing live feedback", Data safety rows for health info (pain, body areas, condition, clearance), fitness info, licence documents and therapist content, release test list, migration tests in the manual steps, example app ID | Data safety rows follow `data-model.md`; the sharing question is left for the owner to confirm with the privacy policy |
+| `coding_guidelines.md`: new intro, the package list from the code, ownership and health-data logging rules, Room rule for sessions and pain logs, backend test commands, scope notes for the `posedetection/` sections that still use the type names `DancerTracker` and `ByteTrackDancerTracker` | Package list compared with `app/src/main/java/com/example/physiolens/` |
+| `specs/001-physio-self-guided-rehab/SECURITY.md`: roles (claims, not the profile `role`), access table for consent, recovery context, sessions, pain logs, enrollments, exercises and programs, access records, invites, links, summaries, verification, reports, admin queue, consistency board; verification, links, summaries, pain alerts, moderation thresholds, deletion and logging; known limitations | Checked against `firestore.rules` (L16-22, L189-310, L753-770, L889-1135), `storage.rules`, `functions/moderation.js` (3 reporters or 1 trusted: verified therapist or group owner), `painAlert.js` (level 8+, 3 a day), `therapist.js`, `summaries.js`, `links.js` (7-day codes, 20 open) |
+| `AGENT_BRIEF.md`: a note that it and the `agent-testers` workflow need a PhysioLens persona file; `personas.json` stays deleted (commit `336d618`) | The agent tooling (`scripts/matrix.py`, `scripts/summarize.py`, `scripts/ecr_trace.py`, `.github/workflows/agent-testers.yml`, default brief `briefs/chorevo.md`) still expects the deleted files: recorded as a blocker for that tooling, not fixed here |
+
+Verification search (README, DEPLOYMENT, coding_guidelines, AGENT_BRIEF, AGENTS, CLAUDE, SECURITY): every hit for dance, choreo, educator, learner, badge, achievement, weekly challenge, points, AR practice and TikTok is a removal or migration note, a real class name, "points" in an unrelated sense, or a real ID (`com.example.chorevo`, `chorevo-dea05`, `CHOREVO_KEYSTORE_*`). The 93 backticked or linked paths all exist, except the flagged `personas.json`. None of `prd.md`, `architecture.md`, `agent.md`, `tasks.md` (root), `testcase.md`, `briefs/chorevo.md` or `personas.json` exists. `docs/mobile-agent-testers/` (not a root document) still mentions the old app, as its deleting commit noted.
+
+### T139 CI workflows
+
+- `firebase.yml`: the test job gains "Migration tests (emulator)" (`functions`, `npm run test:migration`, `MIGRATION_TESTS_REQUIRE_EMULATOR=1`) after the rules tests, whose `npm ci` provides firebase-tools. Parsed with js-yaml before and after: `deploy` job and triggers are identical.
+- `android.yml`: no change. `testDebugUnitTest` and `connectedDebugAndroidTest` run every suite under `app/src/test` and `app/src/androidTest` (the new `exercise`, `program`, `progress`, `safety`, `therapist` and `community` packages included), and no app test uses the Firebase emulators (`USE_FIREBASE_EMULATORS` is a debug opt-in for manual end-to-end runs).
+- `ios.yml`: unchanged (`git diff --quiet`). `shared/` tracked sources (platform stubs, `OneEuroLandmarkFilter`) have no Firebase, dance or migration code; no edits needed.
+- The CI step was run locally as written, on ports shifted by a scratch copy of the config because earlier emulators still held the defaults: exit 0, 20 tests, 20 passed, 0 skipped. The Storage emulator prints a `NullPointerException` while shutting down; the exit code stays 0. Not yet run on GitHub Actions (no push).
+
+### Phase 13 regression (2026-12-09, after T129-T139 changes)
+
+| Check | Result |
+|---|---|
+| `cd functions && npm test` | exit 0; 419 tests, 412 pass, 0 fail, 7 skipped (the emulator tests, which pass under `test:migration`) |
+| `npm run test:migration` equivalent (shifted ports, `MIGRATION_TESTS_REQUIRE_EMULATOR=1`) | exit 0; 20 of 20 pass |
+| Rules suite (`node --test --test-concurrency=1` under `emulators:exec --only firestore,storage`, scratch config with free ports; the tests load `firestore.rules` and `storage.rules` themselves) | exit 0; 271 of 271 pass (baseline 271) |
+| `firestore.indexes.json` | accepted by firebase-tools `validateSpec` |
+| Workflows | firebase.yml, android.yml and ios.yml parse |
+| App build and tests | not run: nothing under `app/` changed in Phase 13 |
+
+**Environment note:** on this Windows machine each `emulators:exec` leaves its Firestore emulator (Java) listening after exit. Still listening: pid 23836 (8080), 57308 (8180), 2900 (8197), 50828 (8209), 58316 (8233). Stopping them was not permitted from the agent; the owner can end them (Task Manager, or `Stop-Process -Id <pid>`). `npm run test:migration` and `rules-tests` `npm test` need 8180 and 8080 free.
+
+**Next eligible work (not started, per the request):** T132 (owner rehearsal on a production-shaped copy), then T134, T153, T135 and T136 in the Dependencies order; deploy T133 and T137 only as recorded there.
+
+## Phase 13 continued: T134, T153, T135, T136 (2026-12-09)
+
+Scope authorized: T134, T153, T135 and T136, in that order; T135 and T136 only once T129-T132 are checked. Nothing committed, pushed or deployed; emulators only (`demo-chorevo`).
+
+### T134 retired app code removed
+
+**Replacement check before deleting** (JVM suites, all passing at the start of the session):
+
+| Removed dance feature | Replacement | Tests that cover it (passing) |
+|---|---|---|
+| Dance feed and library (`dancelibrarylist/`) | exercise library and detail (US6) | `exercise` package, 147 tests |
+| AR practice (`danceactivity/`) | live exercise session (US1) | `ExerciseSessionControllerTest`, `ExerciseSessionRepositoryTest`, `ExerciseReferenceTest` |
+| Streaks and weekly challenges (`weeklychallenge/`) | consistency card (US5, FR-051/052) | `progress` 62 incl. `ConsistencyTest` |
+| Analytics dashboard (`analytics/`) | progress screen (US4) | `ProgressViewModelTest`, `PainLogRepositoryTest` |
+| Uploads and template generation (`videouploads/`) | therapist authoring and `ExerciseReferenceWorker` (US8) | `therapist` 93 |
+| Dance leaderboard | consistency board (US10, FR-114) | `ModerationTest` ranking (3), `ExerciseSocialViewModelTest` board (3). Correction: the 52 `leaderboard` tests in the baseline all covered the dance leaderboard and were deleted with it; they were not evidence for the board |
+| Points, levels, badges | none by design (FR-070) | - |
+
+**Removed** (`git rm`): `danceactivity/`, `dancelibrarylist/`, `analytics/`, `weeklychallenge/`, `videouploads/` (main, test, androidTest); the dance leaderboard (`LeaderboardModel`, `LeaderboardScreen`, `LeaderboardRepository`, `LeaderboardViewModel` and their tests; `ConsistencyBoard*` kept); dance-only `posedetection` code (`InstructorAvatarOverlay`, `DancerThumbnails`, `PoseOverlay`, `PoseTemplateStorage`, `HandSimilarityEvaluator`, `PoseSimilarityEvaluator`, `HolisticFrameSelector` and their tests); `assets/models/instructor.glb`; `TikTokVideoPlayer`, `VideoThumbnailTile`, `ShimmerGrid`, `Haptics`, `Ids`, `SegmentColors`, `ShareSheet`; `ProfileViewModel`/`ProfileUiState`; `DancePracticeRoute`, `HomeRoute`, `UploadRoute`; the SceneView dependency and its R8 rules; the `DanceLibraryModel`/`DanceComment` keep rules; `kspAndroidTest` Room (only `DanceSessionDaoTest` used it). Rationale for going beyond the five named folders: each was reachable only from dance code (checked with a reference scan) and FR-070 retires it.
+
+**Moved/adapted:** `VideoCompressor` and `VideoCaptureFileProvider` to `core/media/` with `LocalVideoFrame` (used by therapist authoring and group videos). Profile rewritten: header, own consistency card, consistency board and My therapist buttons; no points, badges, challenges or video tabs. Navigation: `DANCE_PRACTICE`, `UPLOAD`, `WEEKLY_CHALLENGES` screens and the dance deep link (`/dance/`, `chorevo://dance`) removed; old dance links now open the web page only. Groups: dance posts can no longer be made; existing `dance` posts (kept data per R15) read as text. `AutoRetryUploaderService` retries exercise sessions only. Wording: notification channel text, account deletion dialog, pose-track labels ("Person 1"), username fallback ("member"); the old `dance_analysis` notification channel is deleted on start-up. Dance telemetry events removed. `dance_sessions` is kept as `core/database/LegacyDanceSessionEntity` until T153 (schema 7 unchanged).
+
+**Evidence:**
+
+| Check | Result |
+|---|---|
+| `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:assembleRelease` | BUILD SUCCESSFUL; unit tests 852, 0 failed, 0 skipped (packages without dance code unchanged in count); instrumented sources compile; R8 release APK built |
+| `app/schemas/.../7.json` | unchanged |
+| `cd functions && npm test` | 419 tests, 412 pass, 0 fail, 7 skipped (emulator cases) |
+| Rules suite (`emulators:exec --only firestore,storage`, scratch config on free ports 8333/9452) | 271 of 271 pass |
+| Instrumented tests updated (`GroupDetailScreenTest`, `GroupsScreenTest`, `PostPrivacyTest`, `GroupsTestFixture`, `AppRouterTest`, `UserProfileScreenTest` rewritten, settings tests) | compiled only; see the device run under T153 |
+
+Not changed on purpose: `camera-extensions` (already unused before this change), the pose-template R8 keep rules (harmless), `DanceGroup` and the `Dancer*` tracker type names (internal, recorded in `coding_guidelines.md`), the `DancingFigure` sign-in and onboarding animation (a looping pose skeleton drawn as a dancer; replacing it is a branding decision left to the owner, recorded as outstanding).
+
+### T153 dance_sessions dropped with an explicit migration, one-time notice
+
+| Change | Evidence |
+|---|---|
+| `AppDb` version 8: `LegacyDanceSessionEntity` removed; `AppDb.migration7To8(onDiscarded)` counts `dance_sessions` rows with `synced = 0`, runs `DROP TABLE IF EXISTS dance_sessions` (nothing else) and reports the count only when above 0. `DatabaseModule` chains 5→6→7→8 (no destructive fallback added). Exported `app/schemas/.../8.json` (no `dance_sessions`; `7.json` unchanged) | `Migration7To8Test` (5): versions 7→8, only the drop statement, count query before the drop, nothing reported at 0, schema 8 = schema 7 minus `dance_sessions`. Mutation check: reporting only above 100 failed 1 test (restored) |
+| `LegacyDanceNotice` (SharedPreferences `legacy_dance_notice`, not in the backup allow-list): `recordDiscarded` saves with `commit()` inside the migration's transaction; `markShown` clears it | `LegacyDanceNoticeTest` (4): nothing stored at 0, synchronous save, survives a restart until shown, wording |
+| `core/routes/LegacyDanceNoticeRoute.kt`: `LegacyDanceNoticeHost` (Hilt view model observing the count, so a migration that runs after the screen is up still shows it) and `LegacyDanceNoticeDialog` (count, what was removed, that account, groups and exercise progress are kept; only OK closes it). `AppRouter` shows it after sign-in and the safety notice, and not while the username dialog is open | `LegacyDanceNoticeDialogTest` on the emulator: pass |
+| `MigrationOnDeviceTest` rewritten for v8 | Pixel_9_Pro AVD (API 35), real SQLite: v6 with 1 unsynced → v8, table gone, reported [1]; v7 with 2 unsynced and 3 synced → reported [2]; v7 all synced → nothing reported; exercise and pain DAOs work after. 3 of 3 pass |
+
+Rationale: the notice is shown only when something was actually discarded; with nothing lost, telling people about a removed feature's local cache adds noise. T134 removed the dance upload retry, so T153 ships in the same change to keep unsynced sessions from vanishing silently.
+
+**Checks after T153:** `./gradlew :app:assembleDebug :app:compileDebugAndroidTestKotlin` and `:app:testDebugUnitTest` pass (861 tests, 0 failed, 0 skipped); `cd functions && npm test` 419 tests, 412 pass, 0 fail, 7 skipped; rules suite 271 of 271 (scratch config, ports 8433/9552).
+
+**Instrumented run on Pixel_9_Pro (API 35), classes changed in T134/T153:** 142 tests. First run: 123 pass, 19 fail, all in `SettingsScreenTest` and `SettingsSafetyEntriesTest` with "ComponentActivity does not implement GeneratedComponent": `SettingsScreen` has created `DataExportCard`'s Hilt view model since Phase 11 (`abf8395`), so these tests were already failing before this work. Fixed by a `dataExport` slot on `SettingsScreen` (default: the real card), stubbed in the two tests; rerun: 29 of 29 pass. (A first attempt failed to install the APK on the just-booted emulator, "Broken pipe"; the retry installed normally.)
+
+**Full instrumented suite (`connectedDebugAndroidTest`, 215 tests): not completed.** First attempt: the emulator's system crashed after 21 tests ("INSTRUMENTATION_ABORTED: System has crashed"; 20 passed, the one failure was `GroupDetailScreenTest.header_privateGroupMember_showsInviteCodeAndQrButton`, which passed in the targeted run). Second attempt: the 200 MB debug APK failed to install ("Broken pipe"). The emulator has 3 GB RAM and ran at load average 11.7; retries stopped. The 142 tests in the classes changed by T134/T153 all pass (above). Outstanding: a complete `connectedDebugAndroidTest` run on a stabler device or in CI.
+
+### T135 and T136: blocked (superseded below)
+
+Not started in the first pass of this session: T132 was unchecked. The owner then waived the T132 gate for the repository only (next section).
+
+### T135 and T136 done in the repository (2026-12-09, owner waived the T132 gate)
+
+Owner's instruction: T135 and T136 may be done in the repository before T132. The live project (`chorevo-dea05`) still holds the dance data; the owner will export a backup, run the migration and then deploy, in that order. T132 stays unchecked. Nothing may be pushed to `main` until the migration has run on the live project (recorded in `tasks.md` Dependencies and `DEPLOYMENT.md`). No commit, push or deploy was made; every run used local fakes or the Firebase emulators (demo projects, no credentials).
+
+Replacements confirmed before deleting (`node --test` on `consistency`, `exerciseShare`, `exercises`, `leaderboard`, and the leaderboard trigger tests: 87 of 87 pass): `rewardsFromSession` → `consistencyFromSession`; `weeklyChallenges` → `weeklyGoals`; `danceShare` → `exerciseShare`; `danceDerivedFields` → `exerciseDerivedFields`/`programDerivedFields`; `danceLikeCount` → `exerciseLikeCount`/`programLikeCount`; dance feed refresh → `refreshExerciseDiscovery`; dance leaderboard → `leaderboardFromProfile`/`leaderboardFromConsistency`; `revokeLinksWhenPrivate` → none needed (exercise media are read through rules checked against the exercise, not token URLs).
+
+**T135 (functions):**
+
+| Change | Evidence |
+|---|---|
+| `functions/index.js`: removed `danceShare`, `danceDerivedFields`, `revokeLinksWhenPrivate`, `danceLikeCount`, `rewardsFromSession`, `weeklyChallenges` and their helpers. `refreshDiscovery` keeps its name (a deploy updates it instead of replacing it) and runs only the group-media, exercise-discovery and profile-email catch-ups | `index.discovery.test.js` rewritten (5): retired exports absent and replacements present; the job runs its three catch-ups; it never reads or writes `danceLibrary`, `meta/danceCategories` or `meta/backfill`; a failing catch-up is logged and the rest still runs; a failing email cleanup rejects. Mutation checks: re-adding `weeklyChallenges` failed 1 test; writing `meta/danceCategories` in the job failed 1 test (both restored) |
+| Deleted modules `rewards.js`, `discovery.js`, `privacy.js`, `render.js`, `dance.html`, `public/js/dance.js`, and the tests `rewards`, `discovery`, `privacy`, `render`, `index.share`, `index.rewards` | the 4 leaderboard trigger tests from `index.rewards.test.js` moved unchanged to `index.leaderboard.test.js` |
+| `maintenance.js` keeps only `removeProfileEmails`; `scripts/backfill.js` (run by the deploy job) only runs it; the workflow step is renamed "Backfill (idempotent; profile email cleanup)" | `maintenance.test.js` (4): exports only the cleanup; the 3 cleanup tests unchanged |
+| `leaderboard.js`: `leaderboardEntry` and `clampScore` (dance board) removed | `leaderboard.test.js`: the 2 `leaderboardEntry` tests replaced by one asserting they are gone; `rebuildLeaderboard.js` still imports `isOptedIn` and `consistencyEntry` (migration tests below) |
+| `firebase.json`: `/dance/**` rewrite to `danceShare` removed; old links now get `public/404.html` | JSON parses; Hosting not deployed |
+| Kept on purpose: `deleteUserData` still removes a person's legacy dances and the `danceVideos/`, `danceThumbnails/`, `danceTemplates/` prefixes (comments added), because `restore.js` can bring archived dance data back and account deletion must still remove it (FR-061, SC-008). Group functions keep refusing to delete dance media referenced by old group posts | `index.deleteUserData.test.js` and `account.test.js` unchanged and passing |
+
+Test count: 419 → 321 = 102 dance tests removed (`rewards` 16, `discovery` 9, `privacy` 7, `render` 9, `index.share` 6, `index.rewards` 17, `index.discovery` 16 net, `maintenance` 17 net, `leaderboard` 1 net) + 4 moved to `index.leaderboard`. Checks after T135: `cd functions && npm test` 321 tests, 314 pass, 0 fail, 7 skipped (the migration tests skip without an emulator); `MIGRATION_TESTS_REQUIRE_EMULATOR=1 npm run test:migration` 20 of 20; rules suite 271 of 271 (scratch config, ports 8633/9752; rules not yet changed).
+
+**T136 (rules):**
+
+| Change | Evidence |
+|---|---|
+| `firestore.rules`: removed `danceLibrary` (with likes and comments), `users/{uid}/danceLearningSessions`, `points`, `sessionRewards`, `achievements`, `streaks`, `streak`, `weeklyChallenges`, the collection-group rules for dance sessions and liked videos (`{path=**}/likes`), the dance helper functions (`validSessionDoc`, `canReadDance`, `validDanceFields`, `serverManagedDanceFields` and others), and the `dance` kind and `danceId`/`danceTitle` fields of group posts. `meta`, `leaderboardStats`, `consistency`, `friends`, `fcmTokens` unchanged | `rules-tests/retired-dance.test.js` (7, replaces `dance-privacy.test.js`): dances, their likes and comments, the liked-videos query, dance sessions and every reward path are denied to everyone including owners; a group post cannot share a dance (even the poster's own) or carry `danceId`; kept neighbours (profile, consistency, friends, `meta/exerciseDiscovery` read) still work |
+| `storage.rules`: removed `danceVideos/`, `danceThumbnails/`, `danceTemplates/` (scoped and legacy) and `canReadTemplate` | same file: upload, read, list and delete of all four dance paths denied for owner and others |
+| Tests updated: `firestore-gaps` (weekly challenge, legacy streak and dance like/comment cases moved out), `security` (dance, session and reward cases moved out; Storage folder-privacy cases now use `groupVideos`/`groupThumbnails`), `groups` (dance post now refused), `storage-profile-photos` (dance thumbnail and template cases moved out) | 271 − 24 removed + 7 new = 254 |
+| Mutation check: `retired-dance.test.js` against the HEAD rules | 6 of 7 fail (all dance-path tests), the kept-data test passes; the new rules were copied back and `git diff --stat` matched the pre-check state |
+
+Checks after T136: rules suite 254 of 254 (ports 8633/9752); `cd functions && npm test` 321 tests, 314 pass, 0 fail, 7 skipped. Docs: `contracts/cloud-functions.md` (Retired, as built), `contracts/firestore-access-matrix.md`, `SECURITY.md`, `DEPLOYMENT.md`, `tasks.md` Dependencies. The app was not changed by T135/T136, so no Gradle build was rerun (last: `assembleDebug` and 861 unit tests after T153).
+
+Open points for the owner:
+- `scripts/migrate-dance/migrate.js --apply` refuses a live project by design (`safety.js checkTarget`, earlier instruction: emulator only). Running the migration on `chorevo-dea05` needs that guard changed in a separate, reviewed change, or another migration route of the owner's choosing.
+- Public Hosting pages still use dance wording (`public/index.html`, `join.html`, `404.html`, `delete-account.html`, which lists dance data among what account deletion removes). Not in T135/T136; T138 or a new task should rebrand them.
+- The emulator processes that `emulators:exec` left behind on Windows during these runs were stopped; none are listening now (pid 11768 from earlier is gone too).
+
+### Notes for the owner
+
+- `shared/build/` has been tracked since commit `7526d9c` (Phase 5; 294 files) and only `/build` is ignored at the root, so every build changes about 31 tracked files there. They are build noise, not part of this change; untracking them (`git rm -r --cached shared/build` plus an ignore rule) needs your decision.
+- `DancingFigure` (sign-in and onboarding animation) still draws a dancer; replacing it is a branding choice.
+
+### T156 owner-authorized live mode for the dance migration (2026-12-09)
+
+Owner's instruction: add a reviewed live mode to `scripts/migrate-dance/migrate.js` and `safety.js` for `chorevo-dea05`; dry run stays the default; tests on the emulators only; no live run, commit, push or deploy; T132 stays unchecked. Classified as an incremental change to the T129 tooling (new task T156). No live project, live credentials or production data were used: the credential tests use fake files in a temporary folder, and the live path was exercised against the emulators with a target marked "live".
+
+| Requirement | Built | Evidence (`functions/test/migrateDance.test.js`) |
+|---|---|---|
+| Dry run stays the default | unchanged: without `--apply` every mode only reads | existing tests; the live dry run returns `apply: false` |
+| Explicit flag | `--live-apply` on top of `--apply`, plus `--confirm-live-read <id>`; only `migrate.js` passes `allowLiveApply`, so `rebuildLeaderboard.js` and `restore.js` still refuse live writes | refusals: `--apply` without `--live-apply`, `--live-apply` without `--apply`, `--live-apply` with emulator variables, `--confirm-emulator` without them, missing or wrong `--confirm-live-read`, project not on `LIVE_APPLY_PROJECTS` (only `chorevo-dea05`), the other two CLIs exit 2 |
+| Typed confirmation of the project id | after the archive is verified and before any delete, the script shows the totals and archive folder and reads a line from the terminal; it must equal the project id. No interactive terminal → refused before any Firebase service is created | emulator: wrong, empty, other-project and missing answers delete nothing and keep a valid archive; the prompt is asked once, when the archive is complete and nothing is deleted yet; non-TTY refusals in `promptTyped` and the CLI |
+| Archive outside the repo, verified before any delete | `prepareArchiveDir` (outside the repo, new folder) then `verifyArchive`: checksums and bucket MD5 (`readArchive`), the project, exactly the inventoried documents and files (counts and SHA-256 digest of paths and file name/size/MD5) | archive missing a document, swapped item with the same counts, another project, changed after writing (checksum), inside the repository: all refused before deleting |
+| Archive counts match the dry run | `--write-dry-run-report` (new file outside the repo; counts, digest, bucket, kept counts, no paths) and `--dry-run-report` for the real run: same project, same bucket, live mode, at most 24 hours old; the inventory must match it before archiving and the archive must match it before deleting | report refusals: format, version, project, bucket, emulator mode, bad, future and stale dates, missing counts; emulator: an added like, a swapped document with equal counts, a changed file and a forged digest all stop the run with nothing written; the report holds no document path or file name |
+| Credentials set by the owner | `GOOGLE_APPLICATION_CREDENTIALS` (absolute path to an existing JSON key; a service account key must be for `chorevo-dea05`) or the gcloud application-default file (same lookup as `google-auth-library`: `CLOUDSDK_CONFIG`, `%APPDATA%\gcloud`, `~/.config/gcloud`); otherwise refused, so ambient credentials are never used. Refused when a CI variable is set. Applies to live dry runs too | refusals: nothing set (Linux and Windows lookups), relative path, missing file, folder, non-JSON, untyped, bad application-default file, key for another project, each CI variable; accepted: key file and application-default on both platforms |
+| README | Safety model rewritten; new "Live run on chorevo-dea05" section with the exact sequence: credentials, backup (`gcloud firestore export`, Storage copy), live dry run with report, live real run, check dry run, what to do on "changed", "incomplete" or a wrong answer, and rollback from the backup | n/a |
+
+Mutation checks (each restored and re-verified): no credential check (6 tests failed), no project allow-list (1), no CI check (1), no early report check in the CLI (1, after giving the CLI cases a confirm function so the terminal check could not mask it), typed id ignored (1, emulator), no pre-archive comparison with the dry run (3, emulator). Also added: an unknown target mode is refused. Tests now remove their temporary folders (42 left by earlier runs were deleted; fixture data only).
+
+Checks: `MIGRATION_TESTS_REQUIRE_EMULATOR=1 npm run test:migration` 45 of 45 (was 20); `cd functions && npm test` 346 tests, 332 pass, 0 fail, 14 skipped (the emulator-only tests). Rules and app unchanged by T156, so neither was rerun.
+
+Open for the owner:
+- The live leaderboard rebuild (`rebuildLeaderboard.js`, R15 step 3) and a live `restore.js` are not enabled. Until a separate authorized change, old dance `leaderboardStats` entries (display name, photo) stay after the migration, and rollback is from the owner's own Firestore export and Storage copy (README).
+- `gcloud firestore export`/`import` and the Storage copy commands in the README are standard CLI usage but were not run here (they need the live project).
+
+### T157 and T158: owner-authorized live modes for the leaderboard rebuild and the restore (2026-12-09)
+
+Owner's instruction: add reviewed live modes to `rebuildLeaderboard.js` (T157) and `restore.js` (T158) for `chorevo-dea05` only, reusing the T156 gate; tests on the emulators only, mutation checks, full functions suite; README live sequence and rollback section; extend the push gate; T131, T156 untouched, T132 unchecked; no live run, commit, push or deploy. Classified as an incremental change to the T129/T131 tooling (new tasks T157, T158). No live project, live credentials or production data were used: the live paths ran against the emulators with targets marked "live", and the credential cases use fake files in a temporary folder.
+
+Shared changes: `safety.js` now holds the report helpers that `migrate.js` had (report path outside the repository and new, header check: format, project, live mode, at most 24 hours old, not in the future), the typed prompt, the terminal check and `confirmProjectId`; `migrate.js` uses them with its messages and exports unchanged (all T156 tests pass unchanged). `checkTarget` is unchanged; both scripts pass `allowLiveApply: true`, so they get the same flags, allow-list, credential and CI refusals. `migrate.js` archives now record `source: "migrate.js"` and the bucket in the manifest (archives written before this change lack them and are refused by `restore.js`; none exist on the live project). `migrate.js` exports `isRetiredDocPath` and `isRetiredFileName`.
+
+| Requirement | Built | Evidence (`functions/test/migrateDance.test.js`) |
+|---|---|---|
+| Gate (both) | flags, `chorevo-dea05` only, owner credentials, CI, emulator variables: the shared `checkTarget` | Part 1c CLI lists: each refusal exits 2 and never reaches `adminServices`; a control case with everything valid does reach it |
+| Dry-run report (both) | `--write-dry-run-report`, new file outside the repository; counts and SHA-256 per-item hashes only; the real run refuses a report from another script, project, bucket, an emulator run, older than 24 hours, altered, or one the current data no longer matches | unit checks per field; emulator: the report text has no names, emails, photo links, uids, titles, document ids or file names; altered items with a recomputed digest refused |
+| Typed confirmation (both) | after the summary (and, for the rebuild, after the archive is verified); anything but the project id, or no terminal, stops with nothing written | wrong, empty, other-project and missing answers on the emulators write nothing; asked once, at the right moment |
+| T157 archive | every existing `leaderboardStats` document written outside the repository, read back, and checked to hold exactly the current entries (paths and content) before any write | `verifyArchive` unit test (missing, changed, extra entry, a file, wrong source, project, checksum); emulator: an archive missing one entry stops the run before the prompt |
+| T157 result | only `consistencyEntry` entries for opted-in users with a username; every other entry deleted, including dance entries with `displayName`/`photoUrl` (and an email field) | emulator: board is exactly u1 and u4 with consistency stats; archive holds the 4 old entries byte for byte; nothing outside `leaderboardStats` changed |
+| T157 migration check | `--migration-report` (a `migrate.js` live dry-run report, same project and bucket, at most 24 hours old) must show 0 documents and 0 files; `--skip-migration-check` instead still needs the typed id and the prompt says it was skipped | unit and CLI refusals; emulator: unmigrated data refused, skip with a wrong answer writes nothing, skip with the id succeeds |
+| T157 check after the run | re-read: no `displayName` or `photoUrl`, opted-in set matches, entry count equals the plan and the dry-run report; otherwise `incomplete` | emulator `verify` test |
+| T158 archive | only an archive whose manifest says `migrate.js`, for this project and bucket, that verifies (manifest, checksums, MD5) and holds only retired dance paths (no duplicates); checked before any Firebase call, dry runs too | unit refusals (missing, damaged JSONL, damaged file, leaderboard archive, unmarked, project, bucket, a profile document, a profile photo, a duplicate); emulator: leaderboard and forged archives refused, nothing written |
+| T158 no overwrite | any existing target document or file: refused with counts per collection and folder; documents written with `create`, files skipped if they exist right before the save and saved with a generation-0 precondition | emulator: conflicts listed (`{"danceLibrary":1}`, `{"danceVideos/":1}`), refused live, on the emulators and from the CLI; race test: an existing document and file are not overwritten. The Storage emulator ignores the generation precondition (found here: it overwrote), so the existence check is what the tests cover; Cloud Storage enforces the precondition |
+| T158 warning | in every summary, the prompt and the README: after T135 and T136 are deployed, restored data has no functions or client rules (Admin SDK only); `deleteUserData` still removes it per user (checked against `functions/index.js` and `account.js`; `meta/danceCategories` and root `danceTemplates` files are not per user, which the warning says) | emulator: prompt and dry-run report carry it |
+| T158 check after the run | every archived path read again; restored counts must equal the archive's, else `incomplete` | emulator: full restore equals the data before the migration (types, file contents, content types, tokens); a restore missing one document and one file reports `incomplete` |
+
+Mutation checks (each applied alone, the emulator suite run, the file restored byte for byte): rebuild run without the migration check (2 tests failed), CLI without it (1), no comparison with the dry run (2), archive not verified (1), no typed confirmation (3), no terminal check (1), `displayName`/`photoUrl` not checked after the run (1), count not compared (1), report header not checked (4): **9 of 9 caught**. The run was then **stopped by Claude Code because the system was low on memory**, during R1 (restore: archive source not checked). R1 was left applied in `restore.js` and was restored by hand (verified by search; the suite then passed 69 of 69). Not run: R1-R10 (restore: source, outside paths, conflicts, comparison with the dry run, typed confirmation, count check, archive digest in the report, bucket, terminal check, project), A1-A2 (no-overwrite documents and files), S1 (shared typed answer). **T158 stays unchecked until these run**; the harness is `mutate.js` in the session scratchpad (`node mutate.js R A S`).
+
+Checks: `MIGRATION_TESTS_REQUIRE_EMULATOR=1 npm run test:migration` 69 of 69 (was 45; 24 new); `cd functions && npm test` 370 tests, 343 pass, 0 fail, 27 skipped (the emulator-only migration tests). Temporary folders: the tests clean up after themselves on a pass; 27 left by failing runs (the two first runs and the mutation runs; fixture data and fake credentials only) were deleted. Rules and app unchanged, not rerun.
+
+Docs: README (safety model for all three scripts; "Live run on chorevo-dea05" with backup including a `leaderboardStats`-only export, migrate dry run, real run, final dry run, rebuild dry run, real run, and a check; separate "Rollback" with `restore.js` and the `gcloud firestore import` alternative and its caveat), `DEPLOYMENT.md` and the tasks.md Dependencies gate now read "until the migration and the leaderboard rebuild have run", `SECURITY.md` describes the live gate.
+
+Still blocking T132 (owner only): the live backup, migration (T156) and leaderboard rebuild (T157) on `chorevo-dea05`, with counts recorded here; then the push or deploy, then the README step 7 check once more.
+
+**Next eligible work:** finish the T158 mutation checks (R1-R10, A1, A2, S1; stopped for low memory); the owner's live backup, migration (T156), leaderboard rebuild (T157; README "Live run") and T132 counts, then the deploy (push to `main`); T137 index deploy after T134 and T135 are live; a full `connectedDebugAndroidTest` run.
 
 ## Exercise session start-up and review-screen fixes (2026-12-09)
 - **Report:** as patient1, "Allow camera" seemed to do nothing. **Cause:** the pose model's GPU delegate took about 50 s to start on every cold launch (log: repeated "Failed to import CPU host memory to GPU", `CameraX` opening only at +50 s), and the screen stayed on the permission panel throughout.

@@ -2,11 +2,9 @@ package com.example.physiolens.community
 
 import com.example.physiolens.community.repository.GroupsRepository
 import com.example.physiolens.community.viewmodel.GroupsViewModel
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 import com.example.physiolens.firebase.repository.UsernameRepository
 import com.example.physiolens.testing.MainDispatcherRule
-import com.example.physiolens.videouploads.repository.VideoUploadsRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -34,7 +32,6 @@ class GroupsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(StandardTestDispatcher())
 
     private lateinit var repo: GroupsRepository
-    private lateinit var uploads: VideoUploadsRepository
     private lateinit var usernames: UsernameRepository
     private val invitations = MutableStateFlow<List<GroupInvitation>>(emptyList())
     private lateinit var vm: GroupsViewModel
@@ -45,7 +42,6 @@ class GroupsViewModelTest {
     @Before
     fun setUp() {
         repo = mockk(relaxed = true)
-        uploads = mockk(relaxed = true)
         usernames = mockk(relaxed = true)
         every { repo.observeInvitations("me") } returns invitations
         every { repo.observeMyGroups("me") } returns flowOf(listOf(pub))
@@ -55,14 +51,7 @@ class GroupsViewModelTest {
         every { repo.observeMembers("g1") } returns emptyFlow()
         every { repo.observePosts("g1") } returns flowOf(listOf(GroupPost(id = "p1", uid = "other")))
         every { repo.observeReplies(any(), any()) } returns flowOf(emptyList())
-        coEvery { uploads.loadVideos("me") } returns Result.success(
-            listOf(
-                DanceLibraryModel(danceId = "public"),
-                DanceLibraryModel(danceId = "private", visibility = DanceLibraryModel.VISIBILITY_PRIVATE),
-                DanceLibraryModel(danceId = "pending", templateGenerationStatus = "processing")
-            )
-        )
-        vm = GroupsViewModel(repo, uploads, usernames, object : com.example.physiolens.therapist.TherapistClaims {
+        vm = GroupsViewModel(repo, usernames, object : com.example.physiolens.therapist.TherapistClaims {
             override suspend fun isVerifiedTherapist(refresh: Boolean) = false
         }, object : com.example.physiolens.community.ReportSink {
             override suspend fun report(
@@ -82,7 +71,7 @@ class GroupsViewModelTest {
     }
 
     @Test
-    fun openGroup_observesPostsAndOffersOnlyPublicReadyDances() = runTest {
+    fun openGroup_observesPosts() = runTest {
         vm.bind("me", "Me", null)
         vm.openGroup("g1")
         advanceUntilIdle()
@@ -91,7 +80,6 @@ class GroupsViewModelTest {
         assertEquals("Salsa", s.openGroup?.name)
         assertEquals(listOf("p1"), s.posts.map { it.id })
         assertFalse(s.isLoadingPosts)
-        assertEquals(listOf("public"), s.myDances.map { it.danceId })
     }
 
     @Test
@@ -113,12 +101,10 @@ class GroupsViewModelTest {
         coVerify { repo.createTextPost("g1", GroupsRepository.Author("me", "Me", null), "hello") }
         assertEquals("", vm.uiState.value.composer.text)
 
-        val dance = DanceLibraryModel(danceId = "d1", title = "Bachata")
-        coEvery { repo.createDancePost(any(), any(), any(), any()) } returns Result.success(Unit)
-        vm.attachDance(dance)
+        // An empty composer posts nothing (there is no dance to attach any more, T134).
         vm.submitPost(mockk(relaxed = true))
         advanceUntilIdle()
-        coVerify { repo.createDancePost("g1", any(), "", dance) }
+        coVerify(exactly = 1) { repo.createTextPost(any(), any(), any()) }
     }
 
     @Test

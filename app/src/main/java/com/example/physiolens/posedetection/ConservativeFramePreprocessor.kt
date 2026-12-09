@@ -42,7 +42,7 @@ class ConservativeFramePreprocessor(
         return listOf(
             PoseAnalysisWarning(
                 code = LOW_LIGHT_WARNING_CODE,
-                message = "Low-light video quality may reduce dancer detection and landmark accuracy."
+                message = "Low-light video quality may reduce person detection and landmark accuracy."
             )
         )
     }

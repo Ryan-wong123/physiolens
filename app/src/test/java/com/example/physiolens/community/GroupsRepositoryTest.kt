@@ -2,10 +2,9 @@ package com.example.physiolens.community
 
 import com.example.physiolens.community.repository.GroupsRepository
 import com.example.physiolens.core.VideoFrames
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 import com.example.physiolens.testing.MainDispatcherRule
-import com.example.physiolens.videouploads.VideoCompressor
+import com.example.physiolens.core.media.VideoCompressor
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.CollectionReference
@@ -675,30 +674,11 @@ class GroupsRepositoryTest {
     }
 
     @Test
-    fun createDancePost_includesDanceFieldsAndNullsBlankThumbnail() = runTest {
-        val group = groupDoc("g1")
-        val posts = subCollection(group, "posts")
-        val postDoc = mockk<DocumentReference>()
-        every { posts.document() } returns postDoc
-        every { postDoc.id } returns "p2"
-        val written = recordSet(postDoc)
-        val dance = DanceLibraryModel(
-            danceId = "d1",
-            title = "Cha Cha",
-            videoUrl = "http://v",
-            thumbnailUrl = ""
-        )
-
-        val result = repo.createDancePost("g1", me, "check this", dance)
-
-        assertTrue(result.isSuccess)
-        val data = written.single().asMap()
-        assertEquals("dance", data["kind"])
-        assertEquals("d1", data["danceId"])
-        assertEquals("Cha Cha", data["danceTitle"])
-        assertEquals("http://v", data["videoUrl"])
-        assertTrue(data.containsKey("thumbnailUrl"))
-        assertNull(data["thumbnailUrl"])
+    fun oldDancePostsFromTheDanceVersionReadAsText() {
+        // Group posts are kept data (research R15); a "dance" post shows its text only (T134).
+        assertEquals(GroupPostKind.TEXT, GroupPostKind.fromKey("dance"))
+        assertEquals(GroupPostKind.VIDEO, GroupPostKind.fromKey("video"))
+        assertEquals(listOf("text", "video"), GroupPostKind.entries.map { it.key })
     }
 
     @Test

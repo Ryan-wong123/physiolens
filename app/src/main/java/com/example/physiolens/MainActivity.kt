@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.map
 class MainActivity : ComponentActivity() {
 
     // Obtain the same AppViewModel instance that AppRouter uses so we can
-    // forward the deep-link danceId before the Compose tree is built.
+    // forward an invite link before the Compose tree is built.
     private val appViewModel: AppViewModel by viewModels()
 
     /** Sets up the app UI when the main activity is created. */
@@ -97,9 +97,9 @@ class MainActivity : ComponentActivity() {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Parses a dance share link (see [ShareLinks.parseDanceId]) or a group
-     * invite link (see [ShareLinks.parseInviteCode]) out of the incoming intent
-     * and forwards it to [AppViewModel], which acts on it once auth is confirmed.
+     * Parses a group invite link (see [ShareLinks.parseInviteCode]) out of the
+     * incoming intent and forwards it to [AppViewModel], which acts on it once
+     * auth is confirmed. Exercise and program links just open the app.
      */
     private fun handleDeepLinkIntent(intent: Intent?) {
         // Tapped group invitation push (message data arrives as extras).
@@ -111,7 +111,6 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return
 
-        ShareLinks.parseDanceId(uri)?.let(appViewModel::openDanceById)
         ShareLinks.parseInviteCode(uri)?.let(appViewModel::openGroupInvite)
     }
 }

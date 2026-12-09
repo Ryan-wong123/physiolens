@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "deploy": "firebase deploy --only functions,hosting"
+    "deploy": "firebase deploy --only functions,hosting",
+    "test:migration": "node ../rules-tests/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --config ../scripts/migrate-dance/firebase.test.json --only firestore,storage --project demo-physiolens \"node --test test/migrateDance.test.js\""
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

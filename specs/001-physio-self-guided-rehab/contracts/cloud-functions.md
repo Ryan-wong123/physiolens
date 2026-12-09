@@ -35,11 +35,13 @@ Region `us-central1`, App Check enforced on callables. Each function needs a tes
 | `leaderboardFromConsistency` | write consistency record | refresh stats for opted-in users only |
 | `exerciseShare` (HTTP) | GET | renders a minimal page for a public exercise or program (name, install link); private items return a neutral not-found; replaces `danceShare` |
 | `refreshDiscovery` | schedule | rebuilds discovery lists for public exercises and programs, excluding hidden items |
-| `deleteUserData` | Auth onDelete | extended to delete recovery, consents, enrollments, sessions, pain logs, consistency, links and summaries (both roles), authored content, verification record and document, reports filed |
+| `deleteUserData` | Auth onDelete | extended to delete recovery, consents, enrollments, sessions, pain logs, consistency, links and summaries (both roles), authored content, verification record and document, reports filed. As built (T133): also access records in both roles, the `adminQueue/verification_{uid}` item, `painAlertCounts` for the user, authored exercises' and programs' likes and comments, `exerciseMedia/{uid}/` and each authored exercise's `exerciseRefs/{id}/`; a patient keeps the enrollment snapshot of a program a deleted therapist assigned (R18). Reports filed by others about the deleted content are left for the admin queue |
 
 ## Retired
 
 `rewardsFromSession`, `weeklyChallenges`, `danceDerivedFields`, `danceShare`, `danceLikeCount`, dance branches of `refreshDiscovery` and `revokeLinksWhenPrivate` (replaced by exercise equivalents). Removal happens after migration step 4.
+
+As built (T135, 2026-12-09, not deployed): all of these are removed from `functions/index.js` with their modules (`rewards.js`, `discovery.js`, `privacy.js`, `render.js`, `dance.html`, `public/js/dance.js`) and tests, the dance jobs of `maintenance.js` and `scripts/backfill.js`, `leaderboardEntry` in `leaderboard.js`, and the `/dance/**` Hosting rewrite (old links now get the Hosting 404 page). `refreshDiscovery` keeps its name and runs the group-media, exercise-discovery and profile-email catch-ups. `deleteUserData` still removes a person's legacy dances and dance media, in case a restore from the migration archive brings them back. The next deploy (`--force`) deletes the removed functions; it must wait until the migration has run on the live project (`tasks.md` Dependencies).
 
 ## Non-functional
 

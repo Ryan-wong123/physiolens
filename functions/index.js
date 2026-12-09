@@ -2,7 +2,6 @@ const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https")
 const { logger, describeError } = require("./logging"); // guarded: ids and counts only
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
-const { parseDanceId, renderDancePage } = require("./render");
 
 initializeApp();
 
@@ -13,127 +12,30 @@ setGlobalOptions({ maxInstances: 10 });
 const PUBLIC_HOST = "chorevo-dea05.web.app";
 
 /**
- * Serves https://chorevo-dea05.web.app/dance/<id> (via the Hosting rewrite in
- * firebase.json). Renders the dance's own title/description into the Open
- * Graph tags so WhatsApp, Instagram, Facebook, Telegram, X, etc. show it in
- * their link previews; the page itself then opens the app.
- */
-exports.danceShare = onRequest({ region: "us-central1", maxInstances: 10 }, async (req, res) => {
-  const danceId = parseDanceId(req.path);
-  const url = `https://${PUBLIC_HOST}${req.path}`;
-
-  let dance = null;
-  if (danceId) {
-    try {
-      const snap = await getFirestore().collection("danceLibrary").doc(danceId).get();
-      if (snap.exists) dance = snap.data();
-    } catch (err) {
-      logger.error("Failed to load dance for share page", { danceId, ...describeError(err) });
-    }
-  }
-
-  res.set("Cache-Control", "public, max-age=120, s-maxage=300");
-  // Also set by Hosting (firebase.json); repeated for direct function URLs.
-  res.set("X-Content-Type-Options", "nosniff");
-  res.set("X-Frame-Options", "DENY");
-  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.status(200).send(renderDancePage(dance, url));
-});
-
-/**
  * Serves https://chorevo-dea05.web.app/exercise/<id> and /program/<id> (Hosting rewrites in
  * firebase.json): a link-preview page for a public exercise or programme. Private, draft, hidden or
- * missing items get the same neutral 404 page (spec FR-117). danceShare above stays until Phase 13.
+ * missing items get the same neutral 404 page (spec FR-117). It replaced danceShare (removed in T135);
+ * old /dance/ links now get the Hosting 404 page.
  */
 exports.exerciseShare = onRequest({ region: "us-central1", maxInstances: 10 }, async (req, res) =>
   require("./exerciseShare").handleShare(getFirestore(), req, res, { log: logger, host: PUBLIC_HOST })
 );
 
-// ── Discovery: server-maintained feed fields ────────────────────────────────
+// ── Scheduled maintenance ────────────────────────────────────────────────────
 const { onDocumentWritten, onDocumentUpdated } = require("firebase-functions/v2/firestore");
-const { randomUUID } = require("node:crypto");
-const { becamePrivate, rotateDanceLinks, revokeOldPrivateLinks } = require("./privacy");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { derivedFieldUpdates, trendingScore } = require("./discovery");
-const { countLikes, refreshAllDances, backfillLikeUidsOnce, updateCategoryCounts, removeProfileEmails } = require("./maintenance");
+const { removeProfileEmails } = require("./maintenance");
 
 /**
- * Keeps each dance's derived fields (feedReady, danceTypeKey, searchTokens,
- * shuffleKey, defaults) in step with its content, and the category chip
- * counts in step with what is in the feed. Writes only fields that changed,
- * so its own update doesn't loop.
- */
-exports.danceDerivedFields = onDocumentWritten(
-  { document: "danceLibrary/{danceId}", region: "us-central1" },
-  async (event) => {
-    const db = getFirestore();
-    const before = event.data.before.exists ? event.data.before.data() : null;
-    const after = event.data.after.exists ? event.data.after.data() : null;
-
-    // Never let a bad category value block the dance's own feed fields.
-    try {
-      await updateCategoryCounts(db, before, after);
-    } catch (err) {
-      logger.warn("Category count update failed", { danceId: event.params.danceId, ...describeError(err) });
-    }
-    if (!after) return;
-
-    const updates = derivedFieldUpdates(after, Date.now());
-    if (Object.keys(updates).length) await event.data.after.ref.update(updates);
-  }
-);
-
-/**
- * When a dance is made private, gives its video and cover new download tokens
- * so links that were already copied or shared stop working, and stores the
- * new URLs on the dance for its owner. Writes only the URL fields, so the
- * follow-up update (still private) doesn't trigger it again.
- */
-exports.revokeLinksWhenPrivate = onDocumentUpdated(
-  // Retried on failure: once a token is rotated the old URL is dead, so the
-  // new one must reach the dance. Running again just rotates once more.
-  { document: "danceLibrary/{danceId}", region: "us-central1", retry: true },
-  async (event) => {
-    const before = event.data.before.data();
-    const after = event.data.after.data();
-    if (!becamePrivate(before, after)) return;
-
-    const updates = await rotateDanceLinks(getStorage().bucket(), after, { newToken: randomUUID, logger });
-    await event.data.after.ref.update(updates);
-  }
-);
-
-/**
- * Recounts a dance's likes (exactly, so retried events can't drift) and
- * refreshes its trending score whenever a like is added or removed.
- */
-exports.danceLikeCount = onDocumentWritten(
-  { document: "danceLibrary/{danceId}/likes/{likerUid}", region: "us-central1" },
-  async (event) => {
-    // Rewriting an existing like (or a delete of nothing) changes no count.
-    if (event.data.before.exists === event.data.after.exists) return;
-    const danceRef = getFirestore().doc(`danceLibrary/${event.params.danceId}`);
-    const dance = await danceRef.get();
-    if (!dance.exists) return; // dance deleted along with its likes
-    const likeCount = await countLikes(danceRef);
-    await danceRef.update({
-      likeCount,
-      trendingScore: trendingScore(likeCount, dance.get("createdAt"), Date.now()),
-    });
-  }
-);
-
-/**
- * Ages trending scores and rebuilds the category counts every 6 hours. Also
- * migrates existing data: fills missing feed fields and like counts, and adds
- * uids to old likes (once).
+ * Every 6 hours: rebuilds the exercise and program discovery document and runs the
+ * idempotent catch-ups (old group media, stored profile emails). The dance feed refresh,
+ * like-uid backfill and private-dance link rotation were removed with the dance data (T135).
+ * The name is kept so a deploy updates this function instead of replacing it.
  */
 exports.refreshDiscovery = onSchedule(
   { schedule: "every 6 hours", region: "us-central1", timeoutSeconds: 540 },
   async () => {
     const db = getFirestore();
-    await backfillLikeUidsOnce(db, { logger });
-    await refreshAllDances(db, { logger });
     // One-off catch-ups (each item once). A failure is logged and retried on
     // the next run, without stopping the rest of this job.
     const catchUp = async (name, work) => {
@@ -143,7 +45,6 @@ exports.refreshDiscovery = onSchedule(
         logger.error(`${name} failed`, { ...describeError(err) });
       }
     };
-    await catchUp("Old private dance links", () => revokeOldPrivateLinks(db, getStorage().bucket(), { newToken: randomUUID, logger }));
     await catchUp("Old group media", () => lockOldGroupMedia(db, getStorage().bucket(), { deleteField: FieldValue.delete, logger }));
     await catchUp("Exercise discovery", () => content.refreshExerciseDiscovery(db, Date.now()));
     logger.info("Profile email cleanup", await removeProfileEmails(db));
@@ -314,149 +215,15 @@ exports.groupCleanup = onDocumentDeleted(
   }
 );
 
-// ── Rewards and leaderboard (server-computed) ─────────────────────────────────
-// Points, badges, the weekly streak, weekly challenges and leaderboard stats
-// are all derived here from synced practice sessions. Clients can only read
-// them (firestore.rules). Logic: functions/rewards.js and leaderboard.js.
-const { AggregateField } = require("firebase-admin/firestore");
+// ── Consistency leaderboard (server-computed) ───────────────────────────────
+// leaderboardStats is written only here, from the opt-in choice and the consistency record;
+// clients can only read it (firestore.rules). Logic: functions/leaderboard.js.
 const leaderboard = require("./leaderboard");
-const { leaderboardEntry } = leaderboard;
-const rewards = require("./rewards");
-
-const userDoc = (db, uid, path) => db.doc(`users/${uid}/${path}`);
-
-/** Dance styles live in the feed (labels of categories with dances). */
-async function availableDanceTypes(db) {
-  const snap = await db.doc("meta/danceCategories").get();
-  const counts = snap.get("counts") || {};
-  const labels = snap.get("labels") || {};
-  return Object.keys(counts).filter((k) => Number(counts[k]) > 0).map((k) => labels[k] || k);
-}
-
-/** A fresh challenge set for the user's current week, from their recent sessions. */
-async function generateWeek(db, uid, day, tzOffsetMinutes, nowMs) {
-  const recent = await db.collection(`users/${uid}/danceLearningSessions`)
-    .orderBy("tsStart", "desc").limit(40).get();
-  const rows = recent.docs.map((d) => d.data()).filter((s) => typeof s.alignmentScore === "number");
-  return rewards.generateChallenges({
-    weekStart: day.weekStart,
-    recentScores: rows.slice(0, 10),
-    availableDanceTypes: await availableDanceTypes(db),
-    recentWeeklySessionCounts: rewards.weeklySessionCounts(
-      rows.map((s) => Number(s.tsStart) || 0).filter(Boolean), tzOffsetMinutes, day.weekStart
-    ),
-    nowMs,
-  });
-}
-
-/** Writes leaderboardStats/{uid} from the reward state (rewarded sessions, streak). */
-function leaderboardFromState(uid, user, state, streak, nowMs) {
-  const sessions = Number(state && state.rewardedSessions) || 0;
-  const avg = sessions ? (Number(state.alignmentSum) || 0) / sessions : null;
-  return leaderboardEntry(uid, user || {}, sessions, avg, streak && streak.totalStreakActivities, nowMs);
-}
-
-/**
- * Rewards one newly synced practice session: points, badges, streak, weekly
- * challenge progress and the leaderboard, in one transaction, exactly once
- * per session. The result goes to users/{uid}/sessionRewards/{sessionId},
- * which the app listens to for the celebration dialogs.
- */
-exports.rewardsFromSession = onDocumentCreated(
-  { document: "users/{uid}/danceLearningSessions/{sessionId}", region: "us-central1" },
-  async (event) => {
-    const { uid, sessionId } = event.params;
-    const session = event.data?.data();
-    if (!session || typeof session.alignmentScore !== "number") return;
-    const db = getFirestore();
-    const nowMs = Date.now();
-    const tz = rewards.safeOffsetMinutes(session.tzOffsetMinutes);
-    const day = rewards.localDay(nowMs, tz);
-
-    // Reads that can't be done inside the transaction (queries), done first.
-    const danceId = session.analysis && session.analysis.danceId;
-    const [dance, existingWeek] = await Promise.all([
-      typeof danceId === "string" && danceId ? db.doc(`danceLibrary/${danceId}`).get() : null,
-      userDoc(db, uid, `weeklyChallenges/${day.weekStart}`).get(),
-    ]);
-    const danceType = dance && dance.exists ? dance.get("danceType") : "";
-    const freshWeek = existingWeek.exists ? null : await generateWeek(db, uid, day, tz, nowMs);
-    // Users with history from before server rewards: count it once.
-    const stateSnap = await userDoc(db, uid, "points/current").get();
-    let seed = null;
-    if (typeof stateSnap.get("rewardedSessions") !== "number") {
-      const agg = await db.collection(`users/${uid}/danceLearningSessions`)
-        .aggregate({ n: AggregateField.count(), sum: AggregateField.sum("alignmentScore") }).get();
-      const { n, sum } = agg.data();
-      seed = { sessions: Math.max(0, n - 1), alignmentSum: Math.max(0, (Number(sum) || 0) - session.alignmentScore) };
-    }
-
-    const refs = {
-      reward: userDoc(db, uid, `sessionRewards/${sessionId}`),
-      state: userDoc(db, uid, "points/current"),
-      achievements: userDoc(db, uid, "achievements/current"),
-      streak: userDoc(db, uid, "streaks/current"),
-      week: userDoc(db, uid, `weeklyChallenges/${day.weekStart}`),
-      user: db.doc(`users/${uid}`),
-      leaderboard: db.doc(`leaderboardStats/${uid}`),
-    };
-
-    await db.runTransaction(async (tx) => {
-      const [reward, state, achievements, streak, week, user] = await Promise.all([
-        tx.get(refs.reward), tx.get(refs.state), tx.get(refs.achievements),
-        tx.get(refs.streak), tx.get(refs.week), tx.get(refs.user),
-      ]);
-      if (reward.exists || !user.exists) return; // already rewarded, or account gone
-
-      const challengeSet = week.exists ? rewards.challengeSetFromDoc(week.data()) : freshWeek;
-      const result = rewards.applySession({
-        session, danceType, nowMs, seed,
-        state: state.exists ? state.data() : null,
-        achievements: achievements.exists ? achievements.data() : null,
-        streak: streak.exists ? streak.data() : null,
-        challengeSet,
-      });
-
-      tx.set(refs.reward, { sessionId, ...result.summary, createdAt: nowMs });
-      if (result.capped) return;
-      tx.set(refs.state, { ...result.state, lastUpdated: FieldValue.serverTimestamp() }, { merge: true });
-      tx.set(refs.achievements, { ...result.achievements, lastUpdated: FieldValue.serverTimestamp() }, { merge: true });
-      tx.set(refs.streak, { ...result.streak, updatedAt: FieldValue.serverTimestamp() });
-      if (result.challengeSet) {
-        tx.set(refs.week, { ...rewards.challengeSetToDoc(result.challengeSet), updatedAt: FieldValue.serverTimestamp() });
-      }
-      tx.set(refs.leaderboard, leaderboardFromState(uid, user.data(), result.state, result.streak, nowMs));
-    });
-  }
-);
-
-/**
- * This week's challenges for the signed-in user, created on first request.
- * Called by the app when it opens the challenges (data: { tzOffsetMinutes }).
- */
-exports.weeklyChallenges = onCall({ region: "us-central1" }, async (request) => {
-  const uid = request.auth && request.auth.uid;
-  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
-  const db = getFirestore();
-  const nowMs = Date.now();
-  const tz = rewards.safeOffsetMinutes(request.data && request.data.tzOffsetMinutes);
-  const day = rewards.localDay(nowMs, tz);
-  const ref = userDoc(db, uid, `weeklyChallenges/${day.weekStart}`);
-  const existing = await ref.get();
-  if (existing.exists) return { weekStart: day.weekStart };
-  const set = await generateWeek(db, uid, day, tz, nowMs);
-  await db.runTransaction(async (tx) => {
-    // Another request (or a session reward) may have created it meanwhile.
-    if ((await tx.get(ref)).exists) return;
-    tx.set(ref, { ...rewards.challengeSetToDoc(set), updatedAt: FieldValue.serverTimestamp() });
-  });
-  return { weekStart: day.weekStart };
-});
 
 /**
  * The leaderboard is opt-in and shows consistency only (spec FR-114). Opting in creates the person's
  * entry (username and habit numbers); opting out, or having no username, removes it. This replaces the
- * dance leaderboard's name-and-photo refresh; rewardsFromSession still writes dance entries until Phase 13.
+ * dance leaderboard's name-and-photo refresh (rewardsFromSession was removed in T135).
  */
 exports.leaderboardFromProfile = onDocumentWritten(
   { document: "users/{uid}", region: "us-central1" },
@@ -483,10 +250,15 @@ const { userStoragePrefixes } = require("./account");
 
 /**
  * When a user deletes their account (Firebase Auth), removes their data:
- * profile and everything under it, username, leaderboard entry, dances
- * (with likes and comments), likes and comments on others' dances, groups
- * they own, memberships, group posts and replies, invitations, and their
- * Storage files.
+ * profile and everything under it (safety consent, recovery context, exercise
+ * sessions, pain logs, enrollments, consistency), username, leaderboard entry,
+ * any leftover legacy dances (with likes and comments), likes and comments anywhere, groups they
+ * own, memberships, group posts and replies, invitations, exercises and
+ * programs they authored (with their likes, comments, demo media and reference
+ * files), therapist invites, the verification record and document, therapist
+ * links and patient summaries in both roles, access records, reports they
+ * filed, their pain-alert counter, and their Storage files (spec FR-061,
+ * SC-008; research R18: a patient keeps the snapshot of an assigned program).
  */
 exports.deleteUserData = functionsV1
   .region("us-central1")
@@ -510,6 +282,8 @@ exports.deleteUserData = functionsV1
     }
 
     const counts = {
+      // Legacy dance data (R15): the migration deletes it, but a restore from its archive brings it back,
+      // so account deletion still removes a person's dances. No client rule or function writes them now.
       dances: await removeAll(db.collection("danceLibrary").where("educatorUid", "==", uid)),
       likes: await removeAll(db.collectionGroup("likes").where("uid", "==", uid)),
       comments: await removeAll(db.collectionGroup("comments").where("uid", "==", uid)),
@@ -519,12 +293,43 @@ exports.deleteUserData = functionsV1
       invitationsSent: await removeAll(db.collection("groupInvitations").where("inviterUid", "==", uid)),
       usernames: await removeAll(db.collection("usernames").where("uid", "==", uid)),
     };
+
+    // PhysioLens content and relationships (T133). Read the authored exercises first: their
+    // reference files live under the exercise id, not the user's id.
+    const authoredExercises = (await db.collection("exercises").where("authorUid", "==", uid).get()).docs.map((d) => d.id);
+    counts.exercises = await removeAll(db.collection("exercises").where("authorUid", "==", uid));
+    counts.programs = await removeAll(db.collection("programs").where("authorUid", "==", uid));
+    counts.therapistInvites = await removeAll(db.collection("therapistInvites").where("therapistUid", "==", uid));
+    const links = [
+      ...(await db.collection("therapistLinks").where("therapistUid", "==", uid).get()).docs,
+      ...(await db.collection("therapistLinks").where("patientUid", "==", uid).get()).docs,
+    ];
+    let summaries = 0;
+    for (const link of links) {
+      const summary = db.doc(`patientSummaries/${link.id}`);
+      if ((await summary.get()).exists) summaries += 1;
+      await summary.delete(); // before the link, so no trigger rebuilds it from a live link
+    }
+    counts.summaries = summaries;
+    counts.links = await removeAll(db.collection("therapistLinks").where("therapistUid", "==", uid))
+      + await removeAll(db.collection("therapistLinks").where("patientUid", "==", uid));
+    let accessRecords = 0;
+    for (const collection of ["exerciseAccess", "programAccess"]) {
+      for (const field of ["patientUid", "therapistUid"]) accessRecords += await removeAll(db.collection(collection).where(field, "==", uid));
+    }
+    counts.accessRecords = accessRecords;
+    counts.reports = await removeAll(db.collection("reports").where("reporterUid", "==", uid));
+    // Logged as alertCounters: the logging guard drops key names that mention health data.
+    counts.alertCounters = await removeAll(db.collection("painAlertCounts").where("patientUid", "==", uid));
+    await db.recursiveDelete(db.doc(`therapistVerification/${uid}`));
+    await db.doc(`adminQueue/verification_${uid}`).delete();
+
     await db.doc(`leaderboardStats/${uid}`).delete();
     await db.recursiveDelete(db.doc(`users/${uid}`));
     await db.doc(`pushRate/${uid}`).delete();
 
     const bucket = getStorage().bucket();
-    for (const prefix of userStoragePrefixes(uid)) {
+    for (const prefix of [...userStoragePrefixes(uid), ...authoredExercises.map((id) => `exerciseRefs/${id}/`)]) {
       await bucket.deleteFiles({ prefix }).catch((err) =>
         logger.warn("Could not delete user files", { prefix, ...describeError(err) })
       );
@@ -533,7 +338,6 @@ exports.deleteUserData = functionsV1
   });
 
 // ── Physiotherapist verification and content (spec US8; T055, T059, T151) ───
-// The dance functions above stay registered until Phase 13 (research R15).
 const { getAuth } = require("firebase-admin/auth");
 const { requireSignedIn, requireAdmin } = require("./roles");
 const therapist = require("./therapist");

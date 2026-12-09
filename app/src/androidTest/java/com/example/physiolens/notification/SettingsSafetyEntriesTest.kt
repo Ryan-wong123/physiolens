@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.physiolens.core.viewmodel.AppViewModel
-import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
@@ -54,11 +53,10 @@ class SettingsSafetyEntriesTest {
             authRepository = authRepo,
             retryUploader = mockk<AutoRetryUploaderService>(relaxed = true),
             settings = settings,
-            danceLibraryRepository = mockk<DanceLibraryRepository>(relaxed = true),
             reminderScheduler = mockk<ReminderScheduler>(relaxed = true),
             pushTokens = mockk<PushTokens>(relaxed = true)
         )
-        composeRule.setContent { PhysioLensTheme { SettingsScreen(appViewModel = vm, profile = profile) } }
+        composeRule.setContent { PhysioLensTheme { SettingsScreen(appViewModel = vm, profile = profile, dataExport = {}) } }
     }
 
     @After

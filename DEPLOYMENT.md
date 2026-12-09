@@ -51,11 +51,35 @@ app on Google Play, in order. Tick items off as you go.
 
 ### Automatically (normal case)
 
-`.github/workflows/firebase.yml` runs the Cloud Function tests and the
-Firestore/Storage rules tests on every push and pull request. On pushes to
+`.github/workflows/firebase.yml` runs the Cloud Function tests, the
+Firestore/Storage rules tests and the migration tests (on the emulators) on
+every pull request and push to `main`. On pushes to
 `main` it then deploys indexes, Storage rules, functions and Hosting, and the
-Firestore rules last. Setting up its service account is described in the
+Firestore rules last.
+
+**Before merging the Phase 13 cleanup to `main`:** the deploy uses `--force`,
+so it deletes indexes, functions and rules missing from the repository. Keep
+this order (`specs/001-physio-self-guided-rehab/tasks.md`, Dependencies):
+archive and remove the dance data and rebuild the leaderboard first (T129 to T132,
+T156 to T158, procedure in `scripts/migrate-dance/README.md`), then deploy the code and index removals
+(T134, T135, T137), then the rules removals (T136). Setting up its service account is described in the
 README under **Automatic Firebase deploys**.
+
+> **Do not push to `main` until the dance data migration and the leaderboard rebuild have run on the
+> live project.**
+> T135 (dance Cloud Functions and the `/dance/**` Hosting rewrite) and T136 (dance Firestore
+> and Storage rules) are removed in the repository (2026-12-09) while `chorevo-dea05` still
+> holds the dance data. A push to `main` runs the deploy above at once: `--force` deletes the
+> dance functions, Storage rules close the dance media and the Firestore rules close the dance
+> collections. The owner's order is: (1) export a backup of the live project, (2) run the
+> migration there, (3) rebuild the leaderboard there, (4) record the counts (T132), and only then
+> (5) push to `main` or deploy by hand. The exact commands are in `scripts/migrate-dance/README.md`,
+> "Live run on chorevo-dea05" (backup, migration dry run, real run and final dry run, leaderboard dry
+> run and real run). All three scripts have an owner-only live mode for `chorevo-dea05`
+> (`migrate.js` T156, `rebuildLeaderboard.js` T157, `restore.js` T158): `--apply --live-apply`, your
+> own credentials, a fresh live dry-run report, a verified archive outside the repository (the
+> migration and the leaderboard) and a typed project id. Rollback is in the same README, "Rollback":
+> `restore.js` (never overwrites) or `gcloud firestore import` from your backup.
 
 If GitHub Actions can't run (for example a billing problem), deploy by hand.
 
@@ -63,7 +87,7 @@ If GitHub Actions can't run (for example a billing problem), deploy by hand.
 
 Two features need permissions that a deploy doesn't set up by itself. Do
 both **before** deploying the functions and Storage rules that use them, or
-group videos and other people's dances stop loading.
+group videos and exercise demo videos stop loading.
 
 1. **Signing group video links** (`groupMediaUrls`). Group videos are played
    through links that expire after an hour; the functions sign them with
@@ -75,8 +99,9 @@ group videos and other people's dances stop loading.
      `<project-number>-compute@developer.gserviceaccount.com`) →
      Permissions → Grant access → principal: that same account, role:
      **Service Account Token Creator**.
-2. **Storage rules reading Firestore** (only a private dance's creator can
-   read its pose template). The first deploy of these Storage rules asks
+2. **Storage rules reading Firestore** (exercise demo videos and reference
+   files are readable only by people who can read the exercise; private
+   ones need an access record). The first deploy of these Storage rules asks
    to grant Cloud Storage for Firebase access to Firestore; answer **yes**.
    If you deploy from the console or non-interactively, open Firebase
    Console → Storage → Rules once and accept the prompt, or grant the
@@ -84,8 +109,8 @@ group videos and other people's dances stop loading.
    `service-<project-number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`
    in IAM.
 
-Check afterwards: a group video plays from another account, and practising
-someone else's public dance works.
+Check afterwards: a group video plays from another account, and a patient
+can start live feedback on a public exercise written by someone else.
 
 ### Release order for private group videos
 
@@ -111,6 +136,7 @@ signed in to an account with access to `chorevo-dea05`:
 ```
 cd functions && npm ci && npm test && cd ..
 cd rules-tests && npm ci && npm test && cd ..
+cd functions && npm run test:migration && cd ..
 
 # 1. Everything except the Firestore rules
 firebase deploy --project chorevo-dea05 \
@@ -167,7 +193,7 @@ crash reports from users are readable. Unsigned builds skip that upload.
 
 `com.example.chorevo` is rejected by Play.
 
-1. Choose the final ID (for example `com.yourname.chorevo`) and set
+1. Choose the final ID (for example `com.yourname.physiolens`) and set
    `applicationId` in `app/build.gradle.kts`.
 2. Update `public/.well-known/assetlinks.json` and `ANDROID_PACKAGE` in
    `public/js/*.js`, then deploy Hosting.
@@ -240,10 +266,10 @@ contact line first (it is still a placeholder) and deploy Hosting.
 user's daily practice reminder at the time they choose.
 
 **Foreground service:** declare the `dataSync` foreground service type. Use:
-"After a user uploads a dance video, the app downloads it and analyses the
-dancers' movements in the background, showing an 'Analysing your dance'
-notification, so the dance becomes available for practice. It starts only
-from a user's upload."
+"After a physiotherapist adds a demo video to an exercise, the app analyses
+the movement in the background, showing a 'Preparing live feedback'
+notification, so patients can get live form feedback on that exercise. It
+starts only from the therapist's upload."
 
 **Data safety:**
 
@@ -263,10 +289,12 @@ data on your behalf, which is not sharing) and **Processed ephemerally: No**.
 | Personal info → Email address | Required | App functionality, Account management |
 | Personal info → User IDs (account ID, username) | Required | App functionality, Account management, Analytics |
 | Photos and videos → Photos (profile photo) | Optional | App functionality |
-| Photos and videos → Videos (uploaded dances, group videos) | Optional | App functionality |
-| Health and fitness → Fitness info (practice sessions, scores, streaks) | Required | App functionality |
+| Photos and videos → Videos (exercise demo videos, group videos) | Optional | App functionality |
+| Health and fitness → Health info (pain levels and notes, body areas being recovered, condition label, clinician clearance) | Optional | App functionality |
+| Health and fitness → Fitness info (exercise sessions, form scores, streaks, programs followed) | Required | App functionality |
+| Files and docs (a therapist's licence document for verification; deleted after the decision) | Optional | App functionality, Fraud prevention, security, and compliance |
 | App activity → App interactions (analytics events) | Required | Analytics |
-| App activity → Other user-generated content (titles, descriptions, comments, group posts and replies) | Optional | App functionality |
+| App activity → Other user-generated content (exercises and programs written by therapists, comments, group posts and replies, reports) | Optional | App functionality |
 | App activity → Other actions (likes, group joins) | Optional | App functionality |
 | App info and performance → Crash logs | Required | Analytics |
 | App info and performance → Diagnostics | Required | Analytics |
@@ -277,15 +305,21 @@ frames never leave it), location, contacts, and financial info. Firebase's
 "Data disclosure for Google Play" pages list what each SDK collects, if you
 want to double-check.
 
-Update this table whenever the app starts collecting something new.
+Health data reaches a physiotherapist only when the patient links with them
+and turns on a category; review with the privacy policy whether Play treats
+that user-initiated transfer as sharing. Update this table whenever the app
+starts collecting something new.
 
 ---
 
 ## Testing and rollout
 
 1. **Release build on real phones:** install a signed `assembleRelease` and
-   check sign-in (email and Google), the feed, practice, uploads (including a
-   3–5 minute video), groups, invites, push notifications and reminders. Unit
+   check sign-in (email and Google), onboarding and the safety notice, an
+   exercise with live feedback and in timer mode, a program, pain logging,
+   therapist verification, exercise authoring (including a 3–5 minute demo
+   video), linking and assigning a program, groups, push notifications and
+   reminders. Unit
    tests don't run R8, so this is the only check that shrinking didn't break
    anything.
 2. **16 KB pages:** Play requires native libraries to support 16 KB page
@@ -301,8 +335,8 @@ Update this table whenever the app starts collecting something new.
 
 - **Crashlytics** (Firebase Console → Crashlytics): new crashes and handled
   errors, readable thanks to the uploaded mapping files.
-- **Analytics** (Firebase Console → Analytics → Events): sign-ups, uploads,
-  practice sessions and group activity. The event list is defined in
+- **Analytics** (Firebase Console → Analytics → Events): sign-ups, exercise
+  sessions, programs and community activity. The event list is defined in
   the app's telemetry code (`app/src/main/java/com/example/physiolens/core/telemetry/`)
   and must carry no health data (see the constitution, principle II).
 - **App Check** metrics, until enforcement is on.

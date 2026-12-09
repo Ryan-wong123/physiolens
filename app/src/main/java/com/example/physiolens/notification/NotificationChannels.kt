@@ -9,8 +9,8 @@ object NotificationChannels {
     const val REMINDER_CHANNEL_ID = "daily_reminders"
     /** Push notifications for group invitations (sent by the notifyGroupInvitation function). */
     const val GROUP_INVITES_CHANNEL_ID = "group_invites"
-    /** The ongoing notification shown while an uploaded dance is analysed in the background. */
-    const val DANCE_ANALYSIS_CHANNEL_ID = "dance_analysis"
+    /** The dance version's analysis channel; removed from the phone on start-up (T134). */
+    private const val RETIRED_DANCE_ANALYSIS_CHANNEL_ID = "dance_analysis"
 
     /** Plan changes from a physiotherapist and severe-pain alerts for them (T090); never any health detail. */
     const val THERAPIST_CHANNEL_ID = "therapist_updates"
@@ -38,7 +38,7 @@ object NotificationChannels {
                 "Group invitations",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "When someone invites you to a dance group"
+                description = "When someone invites you to a recovery group"
             }
         )
         manager.createNotificationChannel(
@@ -50,15 +50,8 @@ object NotificationChannels {
                 description = "When a physiotherapist changes your plan, or a patient needs your attention"
             }
         )
-        manager.createNotificationChannel(
-            NotificationChannel(
-                DANCE_ANALYSIS_CHANNEL_ID,
-                "Dance analysis",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Shown while an uploaded dance is being analysed"
-            }
-        )
+        // Installs updated from the dance version still list its analysis channel in system settings.
+        manager.deleteNotificationChannel(RETIRED_DANCE_ANALYSIS_CHANNEL_ID)
         manager.createNotificationChannel(
             NotificationChannel(
                 EXERCISE_ANALYSIS_CHANNEL_ID,

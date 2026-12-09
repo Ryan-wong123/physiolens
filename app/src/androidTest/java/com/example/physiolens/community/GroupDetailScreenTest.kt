@@ -17,7 +17,6 @@ import com.example.physiolens.community.GroupsTestFixture.Companion.member
 import com.example.physiolens.community.GroupsTestFixture.Companion.privateGroup
 import com.example.physiolens.community.GroupsTestFixture.Companion.publicGroup
 import com.example.physiolens.community.viewmodel.GroupsViewModel
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -25,7 +24,6 @@ import io.mockk.every
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -88,8 +86,7 @@ class GroupDetailScreenTest {
         group: DanceGroup = publicGroup(),
         membership: GroupMember? = me,
         members: List<GroupMember> = listOfNotNull(owner, membership),
-        posts: List<GroupPost> = emptyList(),
-        onOpenDance: (String) -> Unit = {}
+        posts: List<GroupPost> = emptyList()
     ) {
         fx.group.value = group
         fx.membership.value = membership
@@ -98,7 +95,7 @@ class GroupDetailScreenTest {
         vm.bind(fx.profile.uid, "alice", null)
         vm.openGroup(group.id)
         composeRule.setContent {
-            GroupsScreen(profile = fx.profile, vm = vm, onOpenDance = onOpenDance)
+            GroupsScreen(profile = fx.profile, vm = vm)
         }
         waitForTagExists("groupPostList")
     }
@@ -174,7 +171,7 @@ class GroupDetailScreenTest {
         openGroup(membership = null, members = listOf(owner))
 
         waitForTagExists("joinGroupButton")
-        composeRule.onNodeWithText("Join to post your dances and reply to others.").assertIsDisplayed()
+        composeRule.onNodeWithText("Join to post and reply to others.").assertIsDisplayed()
         composeRule.onAllNodesWithTag("groupComposerField").assertCountEquals(0)
         composeRule.onNodeWithText("Join the group to post and reply.").assertIsDisplayed()
 
@@ -233,19 +230,17 @@ class GroupDetailScreenTest {
     }
 
     @Test
-    fun posts_dancePost_showsTitleAndOpenDanceCallsBackWithDanceId() {
-        var opened: String? = null
+    fun posts_oldDancePost_showsOnlyItsText() {
+        // A post from the earlier dance version, read with its stored kind "dance" (T134).
         val post = GroupPost(
             id = "p2", groupId = "g1", uid = "u2", displayName = "Bob", body = "Check this out",
-            kind = GroupPostKind.DANCE, danceId = "dance42", danceTitle = "Salsa Basics"
+            kind = GroupPostKind.fromKey("dance")
         )
-        openGroup(posts = listOf(post), onOpenDance = { opened = it })
+        openGroup(posts = listOf(post))
 
-        waitForTagExists("openDance_p2")
-        composeRule.onNodeWithText("Salsa Basics").assertIsDisplayed()
-        composeRule.onNodeWithTag("openDance_p2").performClick()
-
-        assertEquals("dance42", opened)
+        waitForTextExists("Check this out")
+        composeRule.onNodeWithText("Check this out").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("openDance_p2").assertCountEquals(0)
     }
 
     @Test
@@ -337,36 +332,11 @@ class GroupDetailScreenTest {
     }
 
     @Test
-    fun composer_shareDanceButton_disabledWithoutPublicReadyDances() {
+    fun composer_offersNoDanceSharing() {
         openGroup()
 
-        waitForTagExists("attachDanceButton")
-        composeRule.onNodeWithTag("attachDanceButton").assertIsNotEnabled()
-    }
-
-    @Test
-    fun composer_pickDance_attachesItAsChip_andCanBeRemoved() {
-        val dance = DanceLibraryModel(
-            danceId = "d1", title = "Salsa Basics", danceType = "Salsa", educatorUid = "u1",
-            enabled = true, templateGenerationStatus = "ready"
-        )
-        coEvery { fx.uploads.loadVideos(any()) } returns Result.success(listOf(dance))
-        openGroup()
-
-        composeRule.waitUntil(10_000) {
-            runCatching { composeRule.onNodeWithTag("attachDanceButton").assertIsEnabled() }.isSuccess
-        }
-        composeRule.onNodeWithTag("attachDanceButton").performClick()
-        composeRule.onNodeWithText("Share one of your dances").assertIsDisplayed()
-        composeRule.onNodeWithTag("pickDance_d1").performClick()
-
-        waitForTagExists("composerAttachment")
-        composeRule.onNodeWithText("Dance: Salsa Basics").assertIsDisplayed()
-        // A dance alone is enough to post.
-        composeRule.onNodeWithTag("postButton").assertIsEnabled()
-
-        composeRule.onNodeWithTag("composerAttachment").performClick()
-        waitForTagGone("composerAttachment")
+        waitForTagExists("groupComposerField")
+        composeRule.onAllNodesWithTag("attachDanceButton").assertCountEquals(0)
     }
 
     // ── Replies ──────────────────────────────────────────────────────────────

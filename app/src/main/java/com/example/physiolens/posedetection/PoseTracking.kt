@@ -172,7 +172,7 @@ class MultiPersonPoseTracker(
                 compareByDescending<TrackBuilder> { it.frames.size }
                     .thenByDescending { it.averageVisibility }
             )
-            .mapIndexed { index, track -> track.toPoseTrack(label = "Dancer ${index + 1}") }
+            .mapIndexed { index, track -> track.toPoseTrack(label = "Person ${index + 1}") }
 
         if (labeledTracks.isEmpty()) return null
 
@@ -196,14 +196,14 @@ class MultiPersonPoseTracker(
         if (tracks.any { it.averageVisibility < 0.25f }) {
             warnings += PoseAnalysisWarning(
                 code = "lowConfidenceTracks",
-                message = "One or more dancer tracks have low landmark confidence."
+                message = "One or more person tracks have low landmark confidence."
             )
         }
 
         if (tracks.any { trackCoverage(it) < 0.20f }) {
             warnings += PoseAnalysisWarning(
                 code = "manyMissingFrames",
-                message = "One or more dancer tracks are missing from many sampled frames."
+                message = "One or more person tracks are missing from many sampled frames."
             )
         }
 

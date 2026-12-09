@@ -14,14 +14,17 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Runs MIGRATION_6_7 on a real SQLite file: builds a version 6 database from the exported
- * schema, adds a dance session, opens it with Room at version 7 (Room validates the result
- * against the v7 schema) and checks the old row survives and the new tables work.
+ * Runs the explicit migrations on a real SQLite file: builds an old database from its
+ * exported schema, adds dance sessions, opens it with Room at version 8 (Room validates
+ * the result against the v8 schema) and checks that dance_sessions is gone, the
+ * unsynced dance sessions were counted for the one-time notice (T153, research R15)
+ * and the exercise and pain tables work.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationOnDeviceTest {
@@ -41,8 +44,8 @@ class MigrationOnDeviceTest {
         return JSONObject(text).getJSONObject("database")
     }
 
-    private fun createVersion6(db: SupportSQLiteDatabase) {
-        val s = schema(6)
+    private fun createFromSchema(db: SupportSQLiteDatabase, version: Int) {
+        val s = schema(version)
         val entities = s.getJSONArray("entities")
         for (i in 0 until entities.length()) {
             val e = entities.getJSONObject(i)
@@ -57,8 +60,27 @@ class MigrationOnDeviceTest {
         for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
     }
 
+    /** Writes an old database at [version] with the given dance sessions, closed again. */
+    private fun writeOldDatabase(version: Int, unsynced: Int, synced: Int) {
+        context.deleteDatabase(name)
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(
+                object : SupportSQLiteOpenHelper.Callback(version) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = createFromSchema(db, version)
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }
+            ).build()
+        )
+        val old = helper.writableDatabase
+        assertEquals(version, old.version)
+        var n = 0
+        repeat(unsynced) { insertDanceSession(old, "unsynced${n++}", synced = false) }
+        repeat(synced) { insertDanceSession(old, "synced${n++}", synced = true) }
+        old.close()
+    }
+
     /** A dance_sessions row with every NOT NULL column filled from its declared type. */
-    private fun insertDanceSession(db: SupportSQLiteDatabase) {
+    private fun insertDanceSession(db: SupportSQLiteDatabase, id: String, synced: Boolean) {
         data class Col(val name: String, val type: String, val notNull: Boolean)
         val cols = db.query("PRAGMA table_info(dance_sessions)").use { c ->
             generateSequence { if (c.moveToNext()) Col(c.getString(1), c.getString(2), c.getInt(3) == 1) else null }.toList()
@@ -66,7 +88,9 @@ class MigrationOnDeviceTest {
         val names = cols.joinToString(",") { "`${it.name}`" }
         val values = cols.joinToString(",") {
             when {
+                it.name == "sessionId" -> "'$id'"
                 it.name == "ownerUid" -> "'u1'"
+                it.name == "synced" -> if (synced) "1" else "0"
                 !it.notNull -> "NULL"
                 it.type.uppercase().let { t -> t.startsWith("INT") || t.startsWith("REAL") } -> "0"
                 else -> "'x'"
@@ -75,30 +99,21 @@ class MigrationOnDeviceTest {
         db.execSQL("INSERT INTO dance_sessions ($names) VALUES ($values)")
     }
 
-    @Test
-    fun version6DatabaseUpgradesToVersion7KeepingDanceSessions() = runBlocking {
-        context.deleteDatabase(name)
-        val helper = FrameworkSQLiteOpenHelperFactory().create(
-            SupportSQLiteOpenHelper.Configuration.builder(context).name(name).callback(
-                object : SupportSQLiteOpenHelper.Callback(6) {
-                    override fun onCreate(db: SupportSQLiteDatabase) = createVersion6(db)
-                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
-                }
-            ).build()
-        )
-        val old = helper.writableDatabase
-        assertEquals(6, old.version)
-        insertDanceSession(old)
-        old.close()
-
+    /** Opens the file with Room at the current version, as the app does, and checks the result. */
+    private fun openAndCheck(expectedReported: List<Int>) = runBlocking {
+        val reported = mutableListOf<Int>()
         val db = Room.databaseBuilder(context, AppDb::class.java, name)
-            .addMigrations(AppDb.MIGRATION_5_6, AppDb.MIGRATION_6_7)
+            .addMigrations(AppDb.MIGRATION_5_6, AppDb.MIGRATION_6_7, AppDb.migration7To8 { reported += it })
             .build()
         try {
             val sqlite = db.openHelper.writableDatabase
-            assertEquals(7, sqlite.version)
-            val kept = sqlite.query("SELECT COUNT(*) FROM dance_sessions").use { it.moveToFirst(); it.getInt(0) }
-            assertEquals(1, kept)
+            assertEquals(8, sqlite.version)
+            val tables = sqlite.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
+                generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
+            }
+            assertFalse("dance_sessions should be dropped", "dance_sessions" in tables)
+            assertTrue(tables.containsAll(listOf("exercise_sessions", "pain_logs")))
+            assertEquals(expectedReported, reported)
 
             db.exerciseSessionDao().insert(
                 ExerciseSessionEntity(
@@ -108,14 +123,28 @@ class MigrationOnDeviceTest {
                 )
             )
             db.painLogDao().insert(PainLogEntity(painId = "p1", ownerUid = "u1", level = 3, sessionId = "s1", createdAt = 2000L))
-            val tables = sqlite.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
-                generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
-            }
-            assertTrue(tables.containsAll(listOf("exercise_sessions", "pain_logs", "dance_sessions")))
             assertEquals(1, db.exerciseSessionDao().unsyncedFor("u1").size)
             assertEquals(1, db.painLogDao().unsyncedFor("u1").size)
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun version6DatabaseUpgradesToVersion8_droppingDanceSessions_andReportingTheUnsyncedOne() {
+        writeOldDatabase(version = 6, unsynced = 1, synced = 0)
+        openAndCheck(expectedReported = listOf(1))
+    }
+
+    @Test
+    fun version7DatabaseUpgradesToVersion8_countingOnlyUnsyncedDanceSessions() {
+        writeOldDatabase(version = 7, unsynced = 2, synced = 3)
+        openAndCheck(expectedReported = listOf(2))
+    }
+
+    @Test
+    fun version7DatabaseWithEverySessionSynced_reportsNothing() {
+        writeOldDatabase(version = 7, unsynced = 0, synced = 2)
+        openAndCheck(expectedReported = emptyList())
     }
 }

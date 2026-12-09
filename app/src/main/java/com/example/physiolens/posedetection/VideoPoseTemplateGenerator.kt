@@ -16,7 +16,7 @@ import kotlin.math.min
 
 
 /**
- * Turns a dance video into a pose template with MediaPipe, on the phone.
+ * Turns a demo video into a pose template (an exercise reference) with MediaPipe, on the phone.
  * CPU-heavy: runs on the injected default dispatcher.
  */
 @Singleton
@@ -388,7 +388,7 @@ class VideoPoseTemplateGenerator @Inject constructor(
 
                 val template = tracker.buildTemplate()
                     ?: return@withContext Result.failure(
-                        IllegalStateException("No dancers were detected in the uploaded video")
+                        IllegalStateException("No person was detected in the uploaded video")
                     )
                 val templateWithHands = template.copy(
                     handTracks = HandTrackAssigner.assign(template.availableTracks(), handObservations)
@@ -580,7 +580,7 @@ class VideoPoseTemplateGenerator @Inject constructor(
                     "mergedTrackFragments",
                     PoseAnalysisWarning(
                         code = "mergedTrackFragments",
-                        message = "Some split dancer tracks were merged after upload analysis."
+                        message = "Some split person tracks were merged after upload analysis."
                     )
                 )
             }

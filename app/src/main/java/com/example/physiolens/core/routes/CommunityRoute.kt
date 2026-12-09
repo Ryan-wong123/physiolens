@@ -9,7 +9,6 @@ import com.example.physiolens.firebase.UserProfile
 @Composable
 fun CommunityRoute(
     profile: UserProfile,
-    onOpenDance: (String) -> Unit,
     pendingInviteCode: String?,
     onInviteHandled: () -> Unit,
     vm: GroupsViewModel = hiltViewModel()
@@ -17,7 +16,6 @@ fun CommunityRoute(
     GroupsScreen(
         profile = profile,
         vm = vm,
-        onOpenDance = onOpenDance,
         pendingInviteCode = pendingInviteCode,
         onInviteHandled = onInviteHandled
     )

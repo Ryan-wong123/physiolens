@@ -303,7 +303,7 @@ class CropPoseEstimatorTest {
             result.warnings.map { it.code }
         )
         assertEquals(
-            "Some tracked dancer crops had body pose but no hand landmarks.",
+            "Some tracked person crops had body pose but no hand landmarks.",
             result.warnings.single().message
         )
     }

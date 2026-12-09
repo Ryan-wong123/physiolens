@@ -1,4 +1,4 @@
-package com.example.physiolens.videouploads
+package com.example.physiolens.core.media
 
 import android.content.Context
 import android.net.Uri
@@ -15,7 +15,7 @@ object VideoCaptureFileProvider {
         return runCatching {
             val outputDirectory = File(context.cacheDir, "captured_videos").apply { mkdirs() }
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val videoFile = File(outputDirectory, "dance_capture_$timestamp.mp4")
+            val videoFile = File(outputDirectory, "capture_$timestamp.mp4")
             FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",

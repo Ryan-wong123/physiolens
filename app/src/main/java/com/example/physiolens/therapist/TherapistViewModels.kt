@@ -19,7 +19,7 @@ import com.example.physiolens.program.Program
 import com.example.physiolens.program.ProgramDay
 import com.example.physiolens.program.ProgramItem
 import com.example.physiolens.program.ProgramWeek
-import com.example.physiolens.videouploads.VideoCompressor
+import com.example.physiolens.core.media.VideoCompressor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File

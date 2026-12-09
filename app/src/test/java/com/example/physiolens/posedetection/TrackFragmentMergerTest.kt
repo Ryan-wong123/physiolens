@@ -9,7 +9,7 @@ class TrackFragmentMergerTest {
     fun merge_combinesPlausibleSplitTrackFragments() {
         val first = PoseTrack(
             trackId = "track_1",
-            label = "Dancer 1",
+            label = "Person 1",
             frames = listOf(
                 PoseFrame(tMs = 0L, landmarks = samplePose(0.20f, 0.20f, 0.38f, 0.72f)),
                 PoseFrame(tMs = 125L, landmarks = samplePose(0.22f, 0.20f, 0.40f, 0.72f))
@@ -18,7 +18,7 @@ class TrackFragmentMergerTest {
         )
         val second = PoseTrack(
             trackId = "track_2",
-            label = "Dancer 2",
+            label = "Person 2",
             frames = listOf(
                 PoseFrame(tMs = 500L, landmarks = samplePose(0.27f, 0.21f, 0.45f, 0.73f)),
                 PoseFrame(tMs = 625L, landmarks = samplePose(0.29f, 0.21f, 0.47f, 0.73f))

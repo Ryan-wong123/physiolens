@@ -25,7 +25,7 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target |
 | `usernames/*`, `groups/*`, `members/*`, `groupInvites/*`, `groupInvitations/*`, `communityPosts/*` | as today | as today | add `hidden` handling; hidden posts and replies readable only by author, group owner, admin |
 | `leaderboardStats/{uid}` | signed-in | Fn only | document exists only for opted-in users |
-| `danceLibrary/*`, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards` | read-only (transition) | none after release | removed after migration step 4 |
+| `danceLibrary/*`, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards` | read-only (transition) | none after release | removed after migration step 4. As built (T136, repository only, not deployed): no rule for these, `achievements`, `streaks`, `streak`, `weeklyChallenges`, the dance collection-group rules, or the `danceVideos/`, `danceThumbnails/`, `danceTemplates/` Storage folders; clients get the default deny. Deploy only after the live migration (`DEPLOYMENT.md`) |
 
 ## Storage
 

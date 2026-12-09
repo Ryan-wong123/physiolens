@@ -143,7 +143,8 @@ test("only members post and reply, as themselves", async () => {
   await env.withSecurityRulesDisabled((ctx) =>
     setDoc(doc(ctx.firestore(), "danceLibrary/d1"), { danceId: "d1", educatorUid: "bob", visibility: "public" })
   );
-  await assertSucceeds(setDoc(doc(bob, "groups/pub/posts/p5"), {
+  // Sharing a dance was retired (T136): refused even for the poster's own dance.
+  await assertFails(setDoc(doc(bob, "groups/pub/posts/p5"), {
     ...post, id: "p5", body: "", kind: "dance", danceId: "d1", danceTitle: "Salsa",
   }));
 

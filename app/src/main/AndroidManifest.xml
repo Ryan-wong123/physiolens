@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Background dance analysis runs as a foreground worker so Android doesn't stop it. -->
+    <!-- Analysing a therapist's demo video runs as a foreground worker so Android doesn't stop it. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
@@ -71,10 +71,9 @@
             </intent-filter>
 
             <!--
-                Share links: https://chorevo-dea05.web.app/exercise/<id>, /program/<id> (exerciseShare)
-                and the older /dance/<danceId>
-                and group invites (QR codes): https://chorevo-dea05.web.app/join/<code>
-                (Firebase Hosting -> danceShare function, see functions/index.js).
+                Share links: https://chorevo-dea05.web.app/exercise/<id>, /program/<id>
+                (Firebase Hosting -> exerciseShare function, see functions/index.js)
+                and group invites (QR codes): https://chorevo-dea05.web.app/join/<code>.
                 android:autoVerify="true" enables App Links once
                 /.well-known/assetlinks.json is hosted with the signing cert.
                 chorevo.app is kept so previously shared links still open.
@@ -87,7 +86,6 @@
                 <data android:host="chorevo-dea05.web.app" />
                 <data android:host="chorevo-dea05.firebaseapp.com" />
                 <data android:host="chorevo.app" />
-                <data android:pathPrefix="/dance/" />
                 <data android:pathPrefix="/exercise/" />
                 <data android:pathPrefix="/program/" />
                 <data android:pathPrefix="/join/" />
@@ -95,13 +93,12 @@
 
             <!--
                 Custom scheme used by the web landing page to hand off into the
-                app even when App Links are not verified: chorevo://dance/<danceId>
+                app even when App Links are not verified: chorevo://exercise/<id>, chorevo://join/<code>
             -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="chorevo" android:host="dance" />
                 <data android:scheme="chorevo" android:host="exercise" />
                 <data android:scheme="chorevo" android:host="program" />
                 <data android:scheme="chorevo" android:host="join" />
@@ -148,7 +145,7 @@
                 android:resource="@xml/video_capture_paths" />
         </provider>
 
-        <!-- WorkManager's foreground service, used by VideoTemplateGenerationWorker. -->
+        <!-- WorkManager's foreground service, used by ExerciseReferenceWorker. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

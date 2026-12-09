@@ -177,9 +177,9 @@ class UsernameRepositoryTest {
 
     @Test
     fun suggest_blankDisplayName_usesDancerDefault() = runTest {
-        handleDoc("dancer", taken = false)
+        handleDoc("member", taken = false)
 
-        assertEquals("dancer", repo.suggest(null))
+        assertEquals("member", repo.suggest(null))
     }
 
     // ── claim ───────────────────────────────────────────────────────────

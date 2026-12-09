@@ -1,5 +1,6 @@
-// Storage rules not covered elsewhere: profilePhotos, size caps of thumbnails,
-// danceTemplates writes (typed, scoped, legacy read-only) and the default deny.
+// Storage rules not covered elsewhere: profilePhotos, size caps of group thumbnails
+// and the default deny. The dance folders (danceThumbnails, danceTemplates) were closed in
+// T136; retired-dance.test.js covers them.
 const test = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -75,8 +76,8 @@ test("profile photos: must be an image under 10 MB", async () => {
 
 // ── Thumbnails: type, name and size ─────────────────────────────────────────
 
-test("cover frames: .jpg names, image type, under 10 MB (dance and group thumbnails)", async () => {
-  for (const folder of ["danceThumbnails", "groupThumbnails"]) {
+test("cover frames: .jpg names, image type, under 10 MB (group thumbnails)", async () => {
+  for (const folder of ["groupThumbnails"]) {
     const s = storageAs("alice");
     await assertSucceeds(uploadBytes(ref(s, `${folder}/alice/c1.jpg`), bytes(1024), jpeg));
     await assertFails(uploadBytes(ref(s, `${folder}/alice/c1.png`), bytes(16), { contentType: "image/png" }));
@@ -97,28 +98,6 @@ test("group videos: owner-only .mp4 video uploads, no listing, no reads by other
   await assertFails(getBytes(ref(storageAs("bob"), "groupVideos/alice/p1.mp4")));
   await assertSucceeds(getBytes(ref(storageAs("alice"), "groupVideos/alice/p1.mp4")));
   await assertFails(listAll(ref(storageAs("alice"), "groupVideos/alice")));
-});
-
-// ── Pose templates ──────────────────────────────────────────────────────────
-
-test("pose templates: owner uploads typed JSON in their own folder only", async () => {
-  const json = { contentType: "application/json" };
-  const body = new TextEncoder().encode("{}");
-  await assertSucceeds(uploadBytes(ref(storageAs("alice"), "danceTemplates/alice/d1.json"), body, json));
-  await assertFails(uploadBytes(ref(storageAs("bob"), "danceTemplates/alice/d2.json"), body, json));
-  await assertFails(uploadBytes(ref(storageAs("alice"), "danceTemplates/alice/d3.json"), body, { contentType: "text/plain" }));
-  await assertFails(uploadBytes(ref(storageAs("alice"), "danceTemplates/alice/d4.txt"), body, json));
-  await assertFails(uploadBytes(ref(storageAs("alice"), "danceTemplates/alice/big.json"), bytes(20 * MB), json));
-  await assertFails(listAll(ref(storageAs("alice"), "danceTemplates/alice")));
-  await assertFails(deleteObject(ref(storageAs("bob"), "danceTemplates/alice/d1.json")));
-  await assertSucceeds(deleteObject(ref(storageAs("alice"), "danceTemplates/alice/d1.json")));
-});
-
-test("legacy unscoped pose templates can no longer be written, even by a signed-in user", async () => {
-  const json = { contentType: "application/json" };
-  const body = new TextEncoder().encode("{}");
-  await assertFails(uploadBytes(ref(storageAs("alice"), "danceTemplates/legacy.json"), body, json));
-  await assertFails(listAll(ref(storageAs("alice"), "danceTemplates")));
 });
 
 // ── Default deny ────────────────────────────────────────────────────────────

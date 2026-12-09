@@ -21,7 +21,7 @@ data class PoseTemplate(
         return listOf(
             PoseTrack(
                 trackId = LEGACY_TRACK_ID,
-                label = "Dancer 1",
+                label = "Person 1",
                 frames = frames,
                 avgVisibility = frames.map { it.landmarks.averageVisibility() }.average().toFloat()
             )

@@ -8,8 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -58,18 +56,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.example.physiolens.core.routes.DancePracticeRoute
-import com.example.physiolens.core.routes.HomeRoute
 import com.example.physiolens.core.routes.LeaderboardRoute
 import com.example.physiolens.core.routes.ProfileSectionRoute
-import com.example.physiolens.core.routes.UploadRoute
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
-import com.example.physiolens.dancelibrarylist.viewmodel.DanceLibraryListViewModel
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.safety.SafetyNoticeScreen
 import com.example.physiolens.safety.SafetyStatus
 import com.example.physiolens.safety.SafetyViewModel
-import com.example.physiolens.videouploads.viewmodel.VideoUploadsViewModel
 
 /**
  * Routes the user to the correct top-level screen based on app state and auth status.
@@ -84,13 +76,6 @@ fun AppRouter(
 ) {
     val state = appViewModel.uiState.collectAsStateWithLifecycle().value
     val snackbarHostState = remember { SnackbarHostState() }
-
-    // Show deep-link errors (dance not found, disabled, etc.) as a snackbar.
-    LaunchedEffect(state.deepLinkError) {
-        val error = state.deepLinkError ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(error)
-        appViewModel.clearDeepLinkError()
-    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -153,8 +138,6 @@ fun AppRouter(
             SafetyStatus.DONE -> Unit
         }
 
-        val danceLibraryViewModel: DanceLibraryListViewModel = hiltViewModel()
-        val videoUploadsViewModel: VideoUploadsViewModel = hiltViewModel()
         // Shared with the Groups screen (same activity scope); bound here so the
         // Groups tab can badge invitations from anywhere in the app.
         val groupsViewModel: GroupsViewModel = hiltViewModel()
@@ -200,15 +183,8 @@ fun AppRouter(
                 screen = state.screen,
                 uid = state.profile.uid,
                 onAuthed = appViewModel::onAuthed,
-                onPickDance = appViewModel::pickDance,
-                onBackToHome = appViewModel::backToHome,
-                onOpenProfile = appViewModel::openProfile,
-                selectedDanceItem = state.selectedDanceItem,
-                sharedDance = state.sharedDance,
                 profile = state.profile,
-                appViewModel = appViewModel,
-                danceLibraryViewModel = danceLibraryViewModel,
-                videoUploadsViewModel = videoUploadsViewModel
+                appViewModel = appViewModel
             )
         }
 
@@ -221,6 +197,9 @@ fun AppRouter(
                 onSaved = appViewModel::onUsernameSaved,
                 onDismiss = { usernameLater = true }
             )
+        } else {
+            // Once, after the v8 database update discarded unsynced dance sessions (T153).
+            LegacyDanceNoticeHost()
         }
     }
 }
@@ -242,15 +221,8 @@ private fun AppRouteContent(
     screen: Screen,
     uid: String,
     onAuthed: (UserProfile) -> Unit,
-    onPickDance: (DanceLibraryModel) -> Unit,
-    onBackToHome: () -> Unit,
-    onOpenProfile: () -> Unit,
-    selectedDanceItem: DanceLibraryModel?,
-    sharedDance: DanceLibraryModel?,
     profile: UserProfile,
-    appViewModel: AppViewModel,
-    danceLibraryViewModel: DanceLibraryListViewModel,
-    videoUploadsViewModel: VideoUploadsViewModel
+    appViewModel: AppViewModel
 ) {
     // Predictive back: while the user drags the back gesture the current screen
     // shrinks and rounds its corners; releasing goes to Screen.backTarget.
@@ -279,7 +251,7 @@ private fun AppRouteContent(
     ) {
         AnimatedContent(
             targetState = screen,
-            transitionSpec = { screenTransition(initialState, targetState) },
+            transitionSpec = { screenTransition() },
             label = "screen"
         ) { screen ->
             when (screen) {
@@ -290,51 +262,14 @@ private fun AppRouteContent(
                 }
 
                 Screen.HOME -> {
-                    if (sharedDance != null) {
-                        // A dance link opened from outside (kept until the dance code is removed, Phase 13).
-                        HomeRoute(
-                            uid = uid,
-                            username = profile.displayName ?: "User",
-                            onPickDance = onPickDance,
-                            onBack = {},
-                            vm = danceLibraryViewModel,
-                            sharedDance = sharedDance
-                        )
-                    } else {
-                        // Phase 6 (US2): choose a program, then today's plan (FR-031, FR-032).
-                        // Home is drawn full-bleed, so keep clear of the floating navigation bar.
-                        ProgramHomeRoute(uid = uid, modifier = Modifier.padding(bottom = LocalFloatingBarInset.current))
-                    }
-                }
-
-                Screen.DANCE_PRACTICE -> {
-                    // Leaving practice clears the selection before the exit animation ends;
-                    // keep showing the last dance while this content slides away.
-                    val practiceItem = rememberLastNonNull(selectedDanceItem)
-                    if (practiceItem == null) {
-                        LaunchedEffect(Unit) { onBackToHome() }
-                    } else {
-                        DancePracticeRoute(
-                            item = practiceItem,
-                            uid = uid,
-                            onBack = onBackToHome,
-                            onNavigateToProfile = onOpenProfile,
-                            danceLibraryVm = danceLibraryViewModel
-                        )
-                    }
-                }
-
-                Screen.UPLOAD -> {
-                    UploadRoute(
-                        onBack = onBackToHome,
-                        vm = videoUploadsViewModel
-                    )
+                    // US2: choose a program, then today's plan (FR-031, FR-032).
+                    // Home is drawn full-bleed, so keep clear of the floating navigation bar.
+                    ProgramHomeRoute(uid = uid, modifier = Modifier.padding(bottom = LocalFloatingBarInset.current))
                 }
 
                 Screen.COMMUNITY -> {
                     CommunityRoute(
                         profile = profile,
-                        onOpenDance = appViewModel::openDanceById,
                         pendingInviteCode = appViewModel.uiState.collectAsStateWithLifecycle().value.pendingGroupInvite,
                         onInviteHandled = appViewModel::clearGroupInvite
                     )
@@ -361,13 +296,11 @@ private fun AppRouteContent(
                     )
                 }
 
-                Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES -> {
+                Screen.PROFILE, Screen.SETTINGS -> {
                     ProfileSectionRoute(
                         screen = screen,
                         profile = profile,
-                        appViewModel = appViewModel,
-                        videoUploadsVm = videoUploadsViewModel,
-                        danceLibraryVm = danceLibraryViewModel
+                        appViewModel = appViewModel
                     )
                 }
             }
@@ -375,25 +308,7 @@ private fun AppRouteContent(
     }
 }
 
-/**
- * Practice slides up over the feed like a sheet and back down when closed;
- * everything else uses a quick fade-through with a slight scale.
- */
-private fun screenTransition(from: Screen, to: Screen): ContentTransform = when {
-    to == Screen.DANCE_PRACTICE ->
-        (slideInVertically(tween(320)) { it / 4 } + fadeIn(tween(220))) togetherWith fadeOut(tween(160))
-    from == Screen.DANCE_PRACTICE ->
-        fadeIn(tween(220)) togetherWith (slideOutVertically(tween(280)) { it / 4 } + fadeOut(tween(200)))
-    else ->
-        (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(220, delayMillis = 60), initialScale = 0.96f)) togetherWith
-            fadeOut(tween(90))
-}
-
-/** Returns [value], or the last non-null value seen while it is null. */
-@Composable
-private fun <T : Any> rememberLastNonNull(value: T?): T? {
-    val holder = remember { arrayOfNulls<Any>(1) }
-    if (value != null) holder[0] = value
-    @Suppress("UNCHECKED_CAST")
-    return holder[0] as T?
-}
+/** A quick fade-through with a slight scale between screens. */
+private fun screenTransition(): ContentTransform =
+    (fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(220, delayMillis = 60), initialScale = 0.96f)) togetherWith
+        fadeOut(tween(90))

@@ -166,8 +166,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.compose.runtime)
     ksp(libs.androidx.room.compiler)
-    // KSP2 doesn't pass main's processors to androidTest; DanceSessionDaoTest has its own @Database.
-    kspAndroidTest(libs.androidx.room.compiler)
 
     // --- DataStore ---
     implementation(libs.androidx.datastore.preferences)
@@ -184,7 +182,6 @@ dependencies {
     implementation(libs.tensorflow.lite)
     implementation(libs.tensorflow.lite.gpu)
     implementation(libs.tensorflow.lite.gpu.api)
-    implementation("io.github.sceneview:sceneview:2.2.1")
 
     implementation(libs.coil.compose)
 

@@ -68,94 +68,6 @@ service cloud.firestore {
         && v.matches('https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/' + folder + '%2F' + uid + '%2F[^/]+');
     }
 
-    function hasValidAnalysis(data) {
-      return data.analysis is map
-        && data.analysis.danceId is string
-        && data.analysis.educatorUid is string;
-    }
-
-    function linkedDanceExists(data) {
-      return hasValidAnalysis(data)
-        && exists(/databases/$(database)/documents/danceLibrary/$(data.analysis.danceId));
-    }
-
-    function linkedDanceOwner(data) {
-      return get(/databases/$(database)/documents/danceLibrary/$(data.analysis.danceId)).data.educatorUid;
-    }
-
-    function validSessionWrite(data) {
-      return linkedDanceExists(data)
-        && linkedDanceOwner(data) == data.analysis.educatorUid;
-    }
-
-    // A practice session. Scores feed the server-computed leaderboard, so the
-    // headline score must be a real 0..1 value. `analysis` (which dance and
-    // creator it was) is optional; when present it must name a real dance.
-    function isScore(v) {
-      return v is number && v >= 0 && v <= 1;
-    }
-
-    function validSessionDoc(data, sessionId) {
-      return data.keys().hasOnly(['sessionId', 'tsStart', 'tsEnd', 'activityName', 'activityType', 'durationMs',
-          'smoothnessScore', 'balanceScore', 'timingConsistencyScore', 'alignmentScore', 'qualityFlag',
-          'extraAnalytics', 'analysis', 'tzOffsetMinutes'])
-        && data.sessionId == sessionId
-        && isScore(data.alignmentScore)
-        && isScore(data.get('timingConsistencyScore', 0))
-        && isScore(data.get('smoothnessScore', 0))
-        && isScore(data.get('balanceScore', 0))
-        && data.get('durationMs', 0) is int
-        && data.get('durationMs', 0) >= 0
-        && (!('tzOffsetMinutes' in data)
-          || (data.tzOffsetMinutes is int && data.tzOffsetMinutes >= -840 && data.tzOffsetMinutes <= 840))
-        && isShortText(data.get('activityName', ''), 200)
-        && isShortText(data.get('activityType', ''), 100)
-        && isShortText(data.get('qualityFlag', ''), 100)
-        && (!('extraAnalytics' in data) || data.extraAnalytics is map)
-        && (!('analysis' in data) || validSessionWrite(data));
-    }
-
-    // The dance owner may clean up likes/comments when deleting their dance.
-    function isDanceOwner(danceId) {
-      return get(/databases/$(database)/documents/danceLibrary/$(danceId)).data.educatorUid == request.auth.uid;
-    }
-
-    // A dance is readable when it is public or the reader uploaded it. Read
-    // visibility directly: a get('visibility', 'public') default lets list
-    // queries through unchecked. Every dance has the field (set on upload,
-    // by the danceDerivedFields function and by the backfill script).
-    function canReadDance(dance) {
-      return signedIn()
-        && (dance.visibility == 'public'
-          || dance.educatorUid == request.auth.uid);
-    }
-
-    function canReadDanceById(danceId) {
-      return canReadDance(get(/databases/$(database)/documents/danceLibrary/$(danceId)).data);
-    }
-
-    // Fields a dance's creator writes, checked when they're set or changed.
-    // Media must be the creator's own Storage files for this dance.
-    function validDanceFields(d, changed, danceId) {
-      let uid = request.auth.uid;
-      return (!('title' in changed) || (d.title is string && d.title.size() <= 120))
-        && (!('description' in changed) || isShortText(d.description, 2000))
-        && (!('danceType' in changed) || isShortText(d.danceType, 40))
-        && (!('educatorName' in changed) || isShortText(d.educatorName, 60))
-        && (!('visibility' in changed) || d.visibility in ['public', 'private'])
-        && (!('videoUrl' in changed) || isStorageUrl(d.videoUrl, 'danceVideos', uid))
-        && (!('thumbnailUrl' in changed) || d.thumbnailUrl == '' || isStorageUrl(d.thumbnailUrl, 'danceThumbnails', uid))
-        && (!('storagePath' in changed) || d.storagePath == 'danceVideos/' + uid + '/' + danceId + '.mp4')
-        && (!('templateStoragePath' in changed) || d.templateStoragePath == ''
-          || d.templateStoragePath == 'danceTemplates/' + uid + '/' + danceId + '.json');
-    }
-
-    // Kept up to date by Cloud Functions (functions/discovery.js); clients may
-    // not set or change them.
-    function serverManagedDanceFields() {
-      return ['likeCount', 'trendingScore', 'feedReady', 'danceTypeKey', 'searchTokens', 'searchTrigrams', 'shuffleKey', 'linksRevokedAt'];
-    }
-
     // A username on a profile must be claimed by that user in /usernames.
     function usernameClaimOk(uid) {
       return !('username' in request.resource.data)
@@ -350,37 +262,12 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // Rewards are computed by Cloud Functions from synced practice
-      // sessions (functions/rewards.js); the app can only read them.
-      match /points/{docId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
-      }
-
-      // Per-session reward summaries (points, badges, challenges) the app
-      // shows after practice.
-      match /sessionRewards/{sessionId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
-      }
-
       // Push tokens of the user's devices (read by Cloud Functions).
       match /fcmTokens/{token} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
           && request.resource.data.token == token;
-      }
-
-      match /achievements/{docId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
-      }
-
-      // Legacy path; nothing writes it any more.
-      match /streak/{docId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
       }
 
       // Consistency record (streak, week, milestones), rebuilt by the consistencyFromSession
@@ -390,120 +277,26 @@ service cloud.firestore {
         allow write: if false;
       }
 
-      // Weekly streak, kept by Cloud Functions from synced sessions.
-      match /streaks/{docId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
-      }
-
-      // Created and updated by Cloud Functions (weeklyChallenges callable,
-      // rewardsFromSession).
-      match /weeklyChallenges/{weekId} {
-        allow read: if isOwner(uid);
-        allow write: if false;
-      }
-
       match /friends/{friendUid} {
         allow read, write: if isOwner(uid);
       }
 
-      match /danceLearningSessions/{sessionId} {
-        allow read: if isOwner(uid) || (
-          signedIn()
-          && resource.data.analysis is map
-          && resource.data.analysis.educatorUid is string
-          && resource.data.analysis.educatorUid == request.auth.uid
-        );
-
-        allow create: if isOwner(uid)
-          && validSessionDoc(request.resource.data, sessionId);
-
-        // Sessions are final once uploaded: they drive points, badges and the
-        // leaderboard (rewardsFromSession runs once, on create).
-        allow update: if false;
-
-        allow delete: if false;
-      }
+      // Retired with the dance version (T136, research R15 step 4): danceLearningSessions,
+      // points, sessionRewards, achievements, streaks, the legacy streak and weeklyChallenges
+      // have no rule, so clients can neither read nor write them (default deny). The migration
+      // deletes them; Cloud Functions (Admin SDK) are not bound by these rules.
     }
 
-    match /{path=**}/danceLearningSessions/{sessionId} {
-      allow read: if signedIn()
-        && resource.data.analysis is map
-        && resource.data.analysis.educatorUid is string
-        && resource.data.analysis.educatorUid == request.auth.uid;
-    }
-
-    match /danceLibrary/{danceId} {
-      // Likes: one document per user, keyed by their uid.
-      match /likes/{likerUid} {
-        allow read: if canReadDanceById(danceId);
-        // uid/createdAt let the liked-videos query find a user's likes.
-        allow create, update: if signedIn()
-          && request.auth.uid == likerUid
-          && request.resource.data.keys().hasOnly(['liked', 'uid', 'createdAt'])
-          && request.resource.data.liked == true
-          && request.resource.data.get('uid', likerUid) == likerUid
-          && request.resource.data.get('createdAt', 0) is int
-          && canReadDanceById(danceId);
-        allow delete: if signedIn()
-          && (request.auth.uid == likerUid || isDanceOwner(danceId));
-      }
-
-      // Comments: authored by the caller, no edits, deletable by the author.
-      match /comments/{commentId} {
-        allow read: if canReadDanceById(danceId);
-        allow create: if canReadDanceById(danceId)
-          && request.resource.data.keys().hasOnly(['commentId', 'uid', 'username', 'text', 'createdAt'])
-          && request.resource.data.commentId == commentId
-          && request.resource.data.uid == request.auth.uid
-          && isName(request.resource.data.username)
-          && request.resource.data.text is string
-          && request.resource.data.text.size() > 0
-          && request.resource.data.text.size() <= 1000
-          && isRecent(request.resource.data.createdAt, hourMs());
-        allow update: if false;
-        allow delete: if signedIn()
-          && (resource.data.uid == request.auth.uid || isDanceOwner(danceId));
-      }
-
-      // Private dances are readable only by their uploader. List queries must
-      // filter on visibility == "public" or on educatorUid == the reader.
-      allow read: if canReadDance(resource.data);
-
-      allow create: if signedIn()
-        && request.resource.data.educatorUid == request.auth.uid
-        && request.resource.data.danceId == danceId
-        && !request.resource.data.keys().hasAny(serverManagedDanceFields())
-        && isRecent(request.resource.data.createdAt, 24 * hourMs())
-        && request.resource.data.get('enabled', true) == true
-        && validDanceFields(request.resource.data, request.resource.data.keys(), danceId);
-
-      // Upload time, creator name and media can't be changed afterwards, and
-      // `enabled` is for moderation (set by an admin through the console).
-      allow update: if signedIn()
-        && resource.data.educatorUid == request.auth.uid
-        && request.resource.data.educatorUid == resource.data.educatorUid
-        && request.resource.data.danceId == resource.data.danceId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverManagedDanceFields())
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt', 'educatorName', 'videoUrl', 'thumbnailUrl', 'enabled'])
-        && validDanceFields(request.resource.data, request.resource.data.diff(resource.data).affectedKeys(), danceId);
-
-      allow delete: if signedIn()
-        && resource.data.educatorUid == request.auth.uid;
-    }
-
-    // Liked videos: a user's own like documents across all dances.
-    match /{path=**}/likes/{likerUid} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
-    }
-
-    // Written only by Cloud Functions (category chip counts).
+    // Written only by Cloud Functions (exercise discovery). The retired
+    // meta/danceCategories document is deleted by the migration. danceLibrary (with its
+    // likes and comments) and the collection-group rules for dance sessions and liked
+    // videos were removed in T136: closed by the default deny.
     match /meta/{docId} {
       allow read: if signedIn();
       allow write: if false;
     }
 
-    // Computed by Cloud Functions from synced sessions and streaks
+    // Computed by Cloud Functions from the opt-in choice and the consistency record
     // (functions/leaderboard.js); clients can't write their own rank.
     match /leaderboardStats/{uid} {
       allow read: if signedIn();
@@ -543,23 +336,15 @@ service cloud.firestore {
         && data.description.size() <= 500;
     }
 
-    // A post's attachment: none (text), one of the author's public dances, or
-    // a group video the author uploaded for this post. Media URLs must be
-    // files in this project's Storage, in the right owner's folder.
+    // A post's attachment: none (text) or a group video the author uploaded for this
+    // post. Media URLs must be files in this project's Storage, in the author's folder.
+    // Sharing a dance (kind 'dance') was retired with the dance feed (T136).
     function validPostAttachment(d, postId) {
       let uid = request.auth.uid;
       let noFiles = !d.keys().hasAny(['storagePath', 'thumbnailPath'])
         || (d.get('storagePath', null) == null && d.get('thumbnailPath', null) == null);
       return (d.kind == 'text' && d.body.size() > 0
-          && !d.keys().hasAny(['danceId', 'videoUrl', 'thumbnailUrl']) && noFiles)
-        || (d.kind == 'dance'
-          && d.danceId is string
-          && isShortText(d.get('danceTitle', ''), 120)
-          && canReadDanceById(d.danceId)
-          && get(/databases/$(database)/documents/danceLibrary/$(d.danceId)).data.educatorUid == uid
-          && (d.get('videoUrl', null) == null || isStorageUrl(d.videoUrl, 'danceVideos', uid))
-          && (d.get('thumbnailUrl', null) == null || isStorageUrl(d.thumbnailUrl, 'danceThumbnails', uid))
-          && noFiles)
+          && !d.keys().hasAny(['videoUrl', 'thumbnailUrl']) && noFiles)
         || (d.kind == 'video'
           // New posts store only paths; the app gets short-lived links from groupMediaUrls.
           && (d.get('videoUrl', null) == null || isStorageUrl(d.videoUrl, 'groupVideos', uid))
@@ -659,7 +444,7 @@ service cloud.firestore {
         allow read: if canReadGroup(groupId) && visibleOrMine(resource.data, resource.data.uid, isGroupOwner(groupId));
 
         allow create: if isGroupMember(groupId)
-          && request.resource.data.keys().hasOnly(['id', 'uid', 'displayName', 'photoUrl', 'body', 'kind', 'danceId', 'danceTitle', 'videoUrl', 'thumbnailUrl', 'storagePath', 'thumbnailPath', 'createdAt', 'hidden'])
+          && request.resource.data.keys().hasOnly(['id', 'uid', 'displayName', 'photoUrl', 'body', 'kind', 'videoUrl', 'thumbnailUrl', 'storagePath', 'thumbnailPath', 'createdAt', 'hidden'])
           && request.resource.data.get('hidden', false) == false
           && request.resource.data.id == postId
           && request.resource.data.uid == request.auth.uid

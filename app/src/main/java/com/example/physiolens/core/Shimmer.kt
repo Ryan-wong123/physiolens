@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -85,30 +84,6 @@ fun ShimmerList(rows: Int = 4, modifier: Modifier = Modifier) {
                 ) {
                     ShimmerBlock(Modifier.fillMaxWidth(0.7f).height(14.dp))
                     ShimmerBlock(Modifier.fillMaxWidth(0.45f).height(12.dp))
-                }
-            }
-        }
-    }
-}
-
-/** Placeholder for a 3-column thumbnail grid. */
-@Composable
-fun ShimmerGrid(cells: Int = 6, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("shimmerGrid"),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        (0 until cells).chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                row.forEach {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .aspectRatio(9f / 16f)
-                            .shimmer()
-                    )
                 }
             }
         }

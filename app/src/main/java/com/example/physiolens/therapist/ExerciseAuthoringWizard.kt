@@ -40,7 +40,7 @@ import com.example.physiolens.exercise.Exercise
 import com.example.physiolens.exercise.FeedbackMode
 import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.Visibility
-import com.example.physiolens.videouploads.LocalVideoFrame
+import com.example.physiolens.core.media.LocalVideoFrame
 
 /** Readable names for the body-area values (data-model.md Recovery context.bodyAreas). */
 fun bodyAreaLabel(value: String): String = when (value) {

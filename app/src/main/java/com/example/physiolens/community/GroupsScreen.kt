@@ -83,7 +83,6 @@ import com.example.physiolens.ui.theme.PillShape
 fun GroupsScreen(
     profile: UserProfile,
     vm: GroupsViewModel,
-    onOpenDance: (String) -> Unit,
     pendingInviteCode: String? = null,
     onInviteHandled: () -> Unit = {}
 ) {
@@ -134,8 +133,7 @@ fun GroupsScreen(
             state = state,
             myUid = profile.uid,
             vm = vm,
-            snackbar = snackbar,
-            onOpenDance = onOpenDance
+            snackbar = snackbar
         )
         return
     }
@@ -408,7 +406,7 @@ private fun DiscoverList(
             state.discoverGroups.isEmpty() -> AnimatedEmptyState(
                 icon = Icons.Filled.Public,
                 title = if (state.discoverQuery.isBlank()) "No public groups yet" else "No groups match",
-                message = "Start one and invite your dance friends."
+                message = "Start one and invite people on the same recovery path."
             )
             else -> GroupList(groups = state.discoverGroups, joinedIds = state.myGroupIds, onOpen = onOpen)
         }

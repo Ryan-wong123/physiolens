@@ -51,7 +51,7 @@ class PostPrivacyTest {
         fx.posts.value = posts
         vm.bind("u1", "knee_ann", null)
         vm.openGroup(group.id)
-        composeRule.setContent { GroupsScreen(profile = fx.profile, vm = vm, onOpenDance = {}) }
+        composeRule.setContent { GroupsScreen(profile = fx.profile, vm = vm) }
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("groupPostList").fetchSemanticsNodes().isNotEmpty() }
     }
 

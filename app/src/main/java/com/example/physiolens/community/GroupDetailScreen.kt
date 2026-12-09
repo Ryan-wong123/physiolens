@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Public
@@ -51,7 +50,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,16 +103,14 @@ import com.example.physiolens.core.AnimatedEmptyState
 import com.example.physiolens.core.SharedPlayerView
 import com.example.physiolens.core.ShimmerList
 import com.example.physiolens.core.rememberFeedPlayerFactory
-import com.example.physiolens.core.isTrustedMediaUrl
 import com.example.physiolens.core.share.ShareLinks
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 import com.example.physiolens.ui.theme.PhysioLensTheme
 import com.example.physiolens.ui.theme.PillShape
-import com.example.physiolens.videouploads.VideoCaptureFileProvider
+import com.example.physiolens.core.media.VideoCaptureFileProvider
 
 /**
- * One open group: its header, posts (text, shared dances and group-only
+ * One open group: its header, posts (text and group-only
  * videos), a composer for members, and replies in a bottom sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,8 +119,7 @@ fun GroupDetailScreen(
     state: GroupsUiState,
     myUid: String,
     vm: GroupsViewModel,
-    snackbar: SnackbarHostState,
-    onOpenDance: (String) -> Unit
+    snackbar: SnackbarHostState
 ) {
     val context = LocalContext.current
     val group = state.openGroup
@@ -132,7 +127,6 @@ fun GroupDetailScreen(
     var showMembers by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var showDancePicker by rememberSaveable { mutableStateOf(false) }
     var playingUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var showQr by rememberSaveable { mutableStateOf(false) }
     var showInvite by rememberSaveable { mutableStateOf(false) }
@@ -213,9 +207,7 @@ fun GroupDetailScreen(
             if (state.isMember) {
                 Composer(
                     composer = state.composer,
-                    hasDances = state.myDances.isNotEmpty(),
                     onTextChange = vm::setComposerText,
-                    onPickDance = { showDancePicker = true },
                     onVideo = vm::attachVideo,
                     onClearAttachment = vm::clearAttachment,
                     onPost = { vm.submitPost(context) }
@@ -259,7 +251,6 @@ fun GroupDetailScreen(
                         post = post,
                         media = state.postMedia[post.id],
                         canDelete = post.uid == myUid || state.isOwner,
-                        onOpenDance = onOpenDance,
                         onPlayVideo = { vm.playPost(post.id) },
                         onReplies = { vm.openPost(post.id) },
                         onDelete = { vm.deletePost(post) },
@@ -296,13 +287,6 @@ fun GroupDetailScreen(
             onRemove = vm::removeMember,
             onUnban = vm::unbanMember,
             onDismiss = { showMembers = false }
-        )
-    }
-    if (showDancePicker) {
-        DancePickerDialog(
-            dances = state.myDances,
-            onPick = { vm.attachDance(it); showDancePicker = false },
-            onDismiss = { showDancePicker = false }
         )
     }
     if (confirmLeave) {
@@ -428,7 +412,7 @@ private fun JoinBanner(working: Boolean, onJoin: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Join to post your dances and reply to others.",
+                "Join to post and reply to others.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -451,7 +435,6 @@ private fun PostCard(
     post: GroupPost,
     media: PostMedia?,
     canDelete: Boolean,
-    onOpenDance: (String) -> Unit,
     onPlayVideo: () -> Unit,
     onReplies: () -> Unit,
     onDelete: () -> Unit,
@@ -473,23 +456,6 @@ private fun PostCard(
                 Text(post.body, style = MaterialTheme.typography.bodyMedium)
             }
             when (post.kind) {
-                GroupPostKind.DANCE -> {
-                    val danceId = post.danceId
-                    Thumbnail(
-                        url = post.thumbnailUrl?.takeIf(::isTrustedMediaUrl),
-                        label = post.danceTitle ?: "Dance",
-                        icon = Icons.Filled.MusicNote,
-                        onClick = { if (danceId != null) onOpenDance(danceId) }
-                    )
-                    if (danceId != null) {
-                        AssistChip(
-                            onClick = { onOpenDance(danceId) },
-                            label = { Text("Open dance") },
-                            leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
-                            modifier = Modifier.testTag("openDance_${post.id}")
-                        )
-                    }
-                }
                 GroupPostKind.VIDEO -> {
                     // Group videos have no permanent link: the cover and video use
                     // short-lived links from groupMediaUrls (GroupsViewModel).
@@ -622,9 +588,7 @@ private fun Thumbnail(
 @Composable
 private fun Composer(
     composer: PostComposer,
-    hasDances: Boolean,
     onTextChange: (String) -> Unit,
-    onPickDance: () -> Unit,
     onVideo: (Uri) -> Unit,
     onClearAttachment: () -> Unit,
     onPost: () -> Unit
@@ -667,8 +631,7 @@ private fun Composer(
                 }
                 Spacer(Modifier.size(6.dp))
             }
-            val attachment = composer.dance?.title?.let { "Dance: $it" }
-                ?: composer.videoUri?.let { "Video attached" }
+            val attachment = composer.videoUri?.let { "Video attached" }
             if (attachment != null) {
                 InputChip(
                     selected = true,
@@ -687,13 +650,6 @@ private fun Composer(
                 modifier = Modifier.padding(bottom = 4.dp).testTag("postingWarning")
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onPickDance,
-                    enabled = hasDances && !composer.isPosting,
-                    modifier = Modifier.testTag("attachDanceButton")
-                ) {
-                    Icon(Icons.Filled.MusicNote, contentDescription = "Share one of your dances")
-                }
                 Box {
                     IconButton(
                         onClick = { showVideoChoice = true },
@@ -897,52 +853,6 @@ private fun MembersDialog(
 }
 
 @Composable
-private fun DancePickerDialog(
-    dances: List<DanceLibraryModel>,
-    onPick: (DanceLibraryModel) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Share one of your dances") },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(dances, key = { it.danceId }) { dance ->
-                    Surface(
-                        onClick = { onPick(dance) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pickDance_${dance.danceId}")
-                    ) {
-                        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(
-                                model = dance.thumbnailUrl.ifBlank { null },
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(Color.Black)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(dance.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (dance.danceType.isNotBlank()) {
-                                    Text(dance.danceType, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@Composable
 private fun ConfirmDialog(
     title: String,
     text: String,
@@ -1125,7 +1035,7 @@ private fun copyToClipboard(context: Context, code: String) {
 
 private fun shareInvite(context: Context, group: DanceGroup) {
     val code = group.inviteCode ?: return
-    val text = "Join my dance group \"${group.name}\" on PhysioLens: ${ShareLinks.groupInviteLink(code)}\n" +
+    val text = "Join my recovery group \"${group.name}\" on PhysioLens: ${ShareLinks.groupInviteLink(code)}\n" +
         "Or open Groups, tap the key icon and enter code $code."
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"

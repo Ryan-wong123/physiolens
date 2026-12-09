@@ -32,8 +32,8 @@ class UsernamesTest {
     @Test
     fun suggestionFor_usesDisplayName_orFallsBack() {
         assertEquals("ryan_wong", Usernames.suggestionFor("Ryan  Wong"))
-        assertEquals("dancer", Usernames.suggestionFor("李"))
-        assertEquals("dancer", Usernames.suggestionFor(null))
+        assertEquals("member", Usernames.suggestionFor("李"))
+        assertEquals("member", Usernames.suggestionFor(null))
         assertTrue(Usernames.isValid(Usernames.suggestionFor("A very long display name indeed")))
     }
 

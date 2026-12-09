@@ -4,12 +4,9 @@ import com.example.physiolens.notification.ReminderScheduler
 import com.example.physiolens.notification.PushTokens
 import android.app.AlarmManager
 import android.content.Context
-import android.util.Log
 import com.example.physiolens.core.viewmodel.AppViewModel
 import com.example.physiolens.core.viewmodel.Screen
 import com.example.physiolens.core.viewmodel.ThemeMode
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
-import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
 import com.example.physiolens.firebase.UserProfile
@@ -19,7 +16,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,7 +43,6 @@ class AppViewModelTest {
     private lateinit var authRepository: FirebaseAuthRepository
     private lateinit var retryUploader: AutoRetryUploaderService
     private lateinit var settings: NotificationPreferencesDataStore
-    private lateinit var danceLibraryRepository: DanceLibraryRepository
     private lateinit var pushTokens: PushTokens
     private lateinit var vm: AppViewModel
 
@@ -60,7 +55,6 @@ class AppViewModelTest {
         authRepository = mockk(relaxed = true)
         retryUploader = mockk(relaxed = true)
         settings = mockk(relaxed = true)
-        danceLibraryRepository = mockk(relaxed = true)
         pushTokens = mockk(relaxed = true)
 
         // The real ReminderScheduler is used — provide AlarmManager
@@ -73,7 +67,7 @@ class AppViewModelTest {
         every { settings.themeModeFlow } returns flowOf(null)
         every { settings.onboardingSeenFlow } returns flowOf(false)
 
-        vm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
+        vm = AppViewModel(context, authRepository, retryUploader, settings, ReminderScheduler(context, settings), pushTokens)
     }
 
     @After
@@ -89,18 +83,6 @@ class AppViewModelTest {
         displayName: String? = "Alice",
         email: String? = "alice@example.com"
     ) = UserProfile(uid = uid, email = email, displayName = displayName)
-
-    private fun makeDanceItem(
-        danceId: String = "d1",
-        title: String = "Salsa Basics"
-    ) = DanceLibraryModel(
-        danceId = danceId,
-        title = title,
-        educatorName = "Coach A",
-        description = "Intro dance",
-        videoUrl = "https://example.com/$danceId.mp4",
-        enabled = true
-    )
 
     // ── Init: auth check ──────────────────────────────────────────────────────
 
@@ -119,7 +101,7 @@ class AppViewModelTest {
         val profile = makeProfile()
         coEvery { authRepository.getCurrentUserProfile() } returns profile
 
-        val newVm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
+        val newVm = AppViewModel(context, authRepository, retryUploader, settings, ReminderScheduler(context, settings), pushTokens)
         advanceUntilIdle()
 
         val state = newVm.uiState.value
@@ -164,17 +146,6 @@ class AppViewModelTest {
     }
 
     @Test
-    fun logout_clearsSelectedDanceItem() {
-        vm.onAuthed(makeProfile())
-        vm.pickDance(makeDanceItem())
-
-        vm.logout()
-
-        assertNull(vm.uiState.value.selectedDanceItem)
-        assertNull(vm.uiState.value.profile)
-    }
-
-    @Test
     fun logout_fromAnyScreen_alwaysGoesToAuth() {
         vm.onAuthed(makeProfile())
         vm.openLeaderboard()
@@ -185,56 +156,25 @@ class AppViewModelTest {
         assertEquals(Screen.AUTH, vm.uiState.value.screen)
     }
 
-    // ── pickDance ─────────────────────────────────────────────────────────────
-
-    @Test
-    fun pickDance_setsScreenToDancePractice_andStoresItem() {
-        val item = makeDanceItem()
-
-        vm.pickDance(item)
-
-        assertEquals(Screen.DANCE_PRACTICE, vm.uiState.value.screen)
-        assertEquals(item, vm.uiState.value.selectedDanceItem)
-    }
-
-    @Test
-    fun pickDance_replacesAnyPreviouslySelectedItem() {
-        vm.pickDance(makeDanceItem(danceId = "d1", title = "Salsa"))
-        val newItem = makeDanceItem(danceId = "d2", title = "Hip Hop")
-
-        vm.pickDance(newItem)
-
-        assertEquals(newItem, vm.uiState.value.selectedDanceItem)
-    }
-
     // ── backToHome ────────────────────────────────────────────────────────────
 
     @Test
-    fun backToHome_setsScreenToHome_andClearsDanceItem() {
-        vm.pickDance(makeDanceItem())
+    fun backToHome_fromAnyTab_goesHome_andKeepsTheProfile() {
+        val profile = makeProfile()
+        vm.onAuthed(profile)
+        vm.openLeaderboard()
 
         vm.backToHome()
 
         assertEquals(Screen.HOME, vm.uiState.value.screen)
-        assertNull(vm.uiState.value.selectedDanceItem)
+        assertEquals(profile, vm.uiState.value.profile)
     }
 
     @Test
-    fun backToHome_fromUpload_goesToHome() {
-        vm.onAuthed(makeProfile())
-        vm.openUpload()
-
-        vm.backToHome()
-
-        assertEquals(Screen.HOME, vm.uiState.value.screen)
-    }
-
-    // ── openUpload ────────────────────────────────────────────────────────────
-
-    @Test
-    fun openUpload_setsScreenToUpload() {
-        vm.openUpload()
-        assertEquals(Screen.UPLOAD, vm.uiState.value.screen)
+    fun screens_noLongerIncludeTheRetiredDanceScreens() {
+        // T134 / FR-070: dance practice, uploads and weekly challenges are gone.
+        val names = Screen.entries.map { it.name }
+        assertTrue(names.none { it in listOf("DANCE_PRACTICE", "UPLOAD", "WEEKLY_CHALLENGES") })
     }
 
     // ── openLeaderboard ───────────────────────────────────────────────────────
@@ -264,21 +204,9 @@ class AppViewModelTest {
     // ── Navigation sequences ──────────────────────────────────────────────────
 
     @Test
-    fun authThenPickDanceThenBackToHome_restoresHomeWithNoItem() {
-        vm.onAuthed(makeProfile())
-        vm.pickDance(makeDanceItem())
-        assertEquals(Screen.DANCE_PRACTICE, vm.uiState.value.screen)
-
-        vm.backToHome()
-
-        assertEquals(Screen.HOME, vm.uiState.value.screen)
-        assertNull(vm.uiState.value.selectedDanceItem)
-    }
-
-    @Test
     fun multipleTabSwitches_lastOneWins() {
         vm.onAuthed(makeProfile())
-        vm.openUpload()
+        vm.openCommunity()
         vm.openLeaderboard()
         vm.openProfile()
         vm.openLeaderboard()
@@ -286,61 +214,12 @@ class AppViewModelTest {
         assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
     }
 
-    @Test
-    fun backToHome_doesNotAffectProfile() {
-        val profile = makeProfile()
-        vm.onAuthed(profile)
-        vm.openUpload()
-
-        vm.backToHome()
-
-        assertEquals(profile, vm.uiState.value.profile)
-        assertEquals(Screen.HOME, vm.uiState.value.screen)
-    }
-
-    // ── Share links ───────────────────────────────────────────────────────────
-
-    @Test
-    fun openDanceById_whenSignedIn_showsSharedVideoInHomeFeed() = runTest {
-        mockkStatic(Log::class)
-        every { Log.d(any(), any()) } returns 0
-        val dance = makeDanceItem(danceId = "shared1")
-        coEvery { authRepository.getCurrentUserProfile() } returns makeProfile()
-        coEvery { danceLibraryRepository.getDanceById("shared1", "uid1") } returns Result.success(dance)
-        vm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
-        advanceUntilIdle()
-
-        vm.openDanceById("shared1")
-        advanceUntilIdle()
-
-        val state = vm.uiState.value
-        assertEquals(Screen.HOME, state.screen)
-        assertEquals(dance, state.sharedDance)
-        assertNull(state.selectedDanceItem)
-    }
-
-    @Test
-    fun backToHome_clearsSharedDance() = runTest {
-        mockkStatic(Log::class)
-        every { Log.d(any(), any()) } returns 0
-        coEvery { authRepository.getCurrentUserProfile() } returns makeProfile()
-        coEvery { danceLibraryRepository.getDanceById(any(), any()) } returns Result.success(makeDanceItem())
-        vm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
-        advanceUntilIdle()
-        vm.openDanceById("d1")
-        advanceUntilIdle()
-
-        vm.backToHome()
-
-        assertNull(vm.uiState.value.sharedDance)
-    }
-
     // ── Group invites (QR codes / links) ──────────────────────────────────────
 
     @Test
     fun openGroupInvite_whenSignedIn_opensGroupsWithTheCode() = runTest {
         coEvery { authRepository.getCurrentUserProfile() } returns makeProfile()
-        vm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
+        vm = AppViewModel(context, authRepository, retryUploader, settings, ReminderScheduler(context, settings), pushTokens)
         advanceUntilIdle()
 
         vm.openGroupInvite("ABCD2345")
@@ -384,20 +263,9 @@ class AppViewModelTest {
     // ── navigateBack (system back gesture) ────────────────────────────────────
 
     @Test
-    fun navigateBack_fromPractice_goesHome_andClearsDance() {
-        vm.onAuthed(makeProfile())
-        vm.pickDance(makeDanceItem())
-
-        assertTrue(vm.navigateBack())
-
-        assertEquals(Screen.HOME, vm.uiState.value.screen)
-        assertNull(vm.uiState.value.selectedDanceItem)
-    }
-
-    @Test
     fun navigateBack_fromTabs_goesHome() {
         vm.onAuthed(makeProfile())
-        listOf<() -> Unit>(vm::openUpload, vm::openCommunity, vm::openLeaderboard, vm::openProfile).forEach { open ->
+        listOf<() -> Unit>(vm::openCommunity, vm::openLeaderboard, vm::openProfile).forEach { open ->
             open()
             assertTrue(vm.navigateBack())
             assertEquals(Screen.HOME, vm.uiState.value.screen)
@@ -405,14 +273,14 @@ class AppViewModelTest {
     }
 
     @Test
-    fun navigateBack_fromSettingsAndChallenges_goesToProfile() {
+    fun navigateBack_fromSettingsAndMyTherapist_goesToProfile() {
         vm.onAuthed(makeProfile())
 
         vm.openSettings()
         assertTrue(vm.navigateBack())
         assertEquals(Screen.PROFILE, vm.uiState.value.screen)
 
-        vm.openWeeklyChallenges()
+        vm.openMyTherapist()
         assertTrue(vm.navigateBack())
         assertEquals(Screen.PROFILE, vm.uiState.value.screen)
     }
@@ -480,7 +348,7 @@ class AppViewModelTest {
     fun themeMode_loadsSavedChoice() = runTest {
         every { settings.themeModeFlow } returns flowOf("light")
 
-        val newVm = AppViewModel(context, authRepository, retryUploader, settings, danceLibraryRepository, ReminderScheduler(context, settings), pushTokens)
+        val newVm = AppViewModel(context, authRepository, retryUploader, settings, ReminderScheduler(context, settings), pushTokens)
         advanceUntilIdle()
 
         assertEquals(ThemeMode.LIGHT, newVm.uiState.value.themeMode)

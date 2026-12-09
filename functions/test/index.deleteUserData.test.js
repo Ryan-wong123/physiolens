@@ -44,12 +44,63 @@ const seed = () => ({
   "groupInvitations/in1": { inviteeUid: "u1", inviterUid: "u2" },
   "groupInvitations/out1": { inviteeUid: "u2", inviterUid: "u1" },
   "groupInvitations/other": { inviteeUid: "u2", inviterUid: "u3" },
+  // PhysioLens data under the profile (T133): goes with users/u1
+  "users/u1/consents/safety": { version: 1, acknowledgedAt: 1 },
+  "users/u1/recovery/context": { bodyAreas: ["KNEE"], conditionLabel: "ACL" },
+  "users/u1/exerciseSessions/s1": { exerciseId: "eTheirs", repsTotal: 10 },
+  "users/u1/painLogs/p1": { level: 4 },
+  "users/u1/enrollments/en1": { programId: "pTheirs", source: "therapist", assignedBy: "u2", status: "active" },
+  "users/u1/consistency/current": { streak: 2 },
+  // u1 as a therapist: authored content (with others' likes and comments), invites, verification
+  "exercises/eMine": { authorUid: "u1", title: "Mine" },
+  "exercises/eMine/likes/u2": { uid: "u2" },
+  "exercises/eMine/comments/c1": { uid: "u2", text: "Thanks" },
+  "exercises/eTheirs": { authorUid: "u2", title: "Theirs" },
+  "exercises/eTheirs/likes/u1": { uid: "u1" },
+  "exercises/eTheirs/likes/u2": { uid: "u2" },
+  "exercises/eTheirs/comments/c1": { uid: "u1", text: "Mine" },
+  "exercises/eTheirs/comments/c2": { uid: "u2", text: "Theirs" },
+  "programs/pMine": { authorUid: "u1", title: "Mine" },
+  "programs/pMine/comments/c1": { uid: "u2", text: "Hi" },
+  "programs/pTheirs": { authorUid: "u2", title: "Theirs" },
+  "programs/pTheirs/likes/u1": { uid: "u1" },
+  "therapistInvites/CODEMINE": { therapistUid: "u1", usedBy: null },
+  "therapistInvites/CODETHEM": { therapistUid: "u2", usedBy: null },
+  "therapistVerification/u1": { status: "verified", body: "Council", licenceRef: "PT-1" },
+  "therapistVerification/u2": { status: "verified", body: "Council", licenceRef: "PT-2" },
+  "adminQueue/verification_u1": { type: "verification", subjectUid: "u1", status: "open" },
+  "adminQueue/verification_u2": { type: "verification", subjectUid: "u2", status: "open" },
+  // links and summaries in both roles (u1 is the therapist of u3 and the patient of u2)
+  "therapistLinks/u1_u3": { therapistUid: "u1", patientUid: "u3", status: "active" },
+  "therapistLinks/u2_u1": { therapistUid: "u2", patientUid: "u1", status: "active" },
+  "therapistLinks/u2_u3": { therapistUid: "u2", patientUid: "u3", status: "active" },
+  "patientSummaries/u1_u3": { therapistUid: "u1", patientUid: "u3" },
+  "patientSummaries/u2_u1": { therapistUid: "u2", patientUid: "u1" },
+  "patientSummaries/u2_u3": { therapistUid: "u2", patientUid: "u3" },
+  "users/u3/enrollments/en9": { programId: "pMine", source: "therapist", assignedBy: "u1", status: "active" }, // the patient keeps the snapshot
+  // access records in both roles
+  "programAccess/pMine_u3": { programId: "pMine", patientUid: "u3", therapistUid: "u1" },
+  "exerciseAccess/eMine_u3": { exerciseId: "eMine", patientUid: "u3", therapistUid: "u1" },
+  "programAccess/pTheirs_u1": { programId: "pTheirs", patientUid: "u1", therapistUid: "u2" },
+  "exerciseAccess/eTheirs_u1": { exerciseId: "eTheirs", patientUid: "u1", therapistUid: "u2" },
+  "exerciseAccess/eTheirs_u3": { exerciseId: "eTheirs", patientUid: "u3", therapistUid: "u2" },
+  // reports filed by u1, and the pain-alert rate counter
+  "reports/u1_groups~gMem~posts~p2": { reporterUid: "u1", targetPath: "groups/gMem/posts/p2", reason: "spam" },
+  "reports/u2_exercises~eMine": { reporterUid: "u2", targetPath: "exercises/eMine", reason: "spam" },
+  "painAlertCounts/u1_2026-12-09": { count: 1, patientUid: "u1" },
+  "painAlertCounts/u3_2026-12-09": { count: 1, patientUid: "u3" },
 });
 const files = () => ({
   "danceVideos/u1/a.mp4": {}, "danceThumbnails/u1/a.jpg": {}, "danceTemplates/u1/a.json": {},
   "groupVideos/u1/a.mp4": {}, "groupThumbnails/u1/a.jpg": {}, "profilePhotos/u1/me.jpg": {},
+  "exerciseMedia/u1/eMine/demo.mp4": {}, "exerciseRefs/eMine/v1.json": {}, "verification/u1/licence.pdf": {},
   "danceVideos/u10/a.mp4": {}, "profilePhotos/u2/you.jpg": {},
+  "exerciseMedia/u2/eTheirs/demo.mp4": {}, "exerciseRefs/eTheirs/v1.json": {}, "verification/u10/licence.pdf": {},
 });
+const KEPT_FILES = [
+  "danceVideos/u10/a.mp4", "exerciseMedia/u2/eTheirs/demo.mp4", "exerciseRefs/eTheirs/v1.json",
+  "profilePhotos/u2/you.jpg", "verification/u10/licence.pdf",
+];
 
 test("deleteUserData removes the user's data everywhere and leaves other users' data alone", async () => {
   const c = h.reset({ docs: seed(), files: files() });
@@ -71,11 +122,39 @@ test("deleteUserData removes the user's data everywhere and leaves other users' 
   for (const other of ["leaderboardStats/u2", "pushRate/u2", "usernames/bob", "groups/gOwn/members/u2"]) assert.ok(c.db.has(other), other);
 });
 
-test("deleteUserData deletes all of the user's Storage folders but not look-alike ids", async () => {
+test("deleteUserData removes every PhysioLens data type of the user (SC-008) and nobody else's", async () => {
   const c = h.reset({ docs: seed(), files: files() });
   await idx.deleteUserData({ uid: UID });
-  assert.deepEqual(c.bucket.deleteFilesCalls, userStoragePrefixes(UID));
-  assert.deepEqual([...c.bucket.files.keys()].sort(), ["danceVideos/u10/a.mp4", "profilePhotos/u2/you.jpg"]);
+
+  // Health and session data lives under the profile and goes with it.
+  for (const p of ["consents/safety", "recovery/context", "exerciseSessions/s1", "painLogs/p1", "enrollments/en1", "consistency/current"]) {
+    assert.equal(c.db.has(`users/u1/${p}`), false, p);
+  }
+  // Authored content, with every like and comment on it; their likes and comments elsewhere.
+  assert.deepEqual(c.db.paths("exercises/"), ["exercises/eTheirs", "exercises/eTheirs/comments/c2", "exercises/eTheirs/likes/u2"]);
+  assert.deepEqual(c.db.paths("programs/"), ["programs/pTheirs"]);
+  // Invites, verification record and its admin queue item.
+  assert.deepEqual(c.db.paths("therapistInvites/"), ["therapistInvites/CODETHEM"]);
+  assert.deepEqual(c.db.paths("therapistVerification/"), ["therapistVerification/u2"]);
+  assert.deepEqual(c.db.paths("adminQueue/"), ["adminQueue/verification_u2"]);
+  // Links and summaries in both roles; other people's links stay.
+  assert.deepEqual(c.db.paths("therapistLinks/"), ["therapistLinks/u2_u3"]);
+  assert.deepEqual(c.db.paths("patientSummaries/"), ["patientSummaries/u2_u3"]);
+  // Access records in both roles.
+  assert.deepEqual(c.db.paths("programAccess/"), []);
+  assert.deepEqual(c.db.paths("exerciseAccess/"), ["exerciseAccess/eTheirs_u3"]);
+  // Reports the user filed, and their pain-alert counter; a report by someone else stays.
+  assert.deepEqual(c.db.paths("reports/"), ["reports/u2_exercises~eMine"]);
+  assert.deepEqual(c.db.paths("painAlertCounts/"), ["painAlertCounts/u3_2026-12-09"]);
+  // A patient keeps the snapshot of a program the deleted therapist assigned (research R18).
+  assert.ok(c.db.has("users/u3/enrollments/en9"));
+});
+
+test("deleteUserData deletes all of the user's Storage folders, their exercises' reference files, and not look-alike ids", async () => {
+  const c = h.reset({ docs: seed(), files: files() });
+  await idx.deleteUserData({ uid: UID });
+  assert.deepEqual(c.bucket.deleteFilesCalls, [...userStoragePrefixes(UID), "exerciseRefs/eMine/"]);
+  assert.deepEqual([...c.bucket.files.keys()].sort(), KEPT_FILES);
 });
 
 test("deleteUserData deletes an owned group document but only the membership of groups owned by others", async () => {
@@ -92,7 +171,8 @@ test("deleteUserData logs how much it removed", async () => {
   const [msg, info] = c.logger.entries.info.at(-1);
   assert.equal(msg, "Deleted user data");
   assert.deepEqual(info, {
-    uid: UID, dances: 1, likes: 1, comments: 1, posts: 1, replies: 1, invitationsReceived: 1, invitationsSent: 1, usernames: 1,
+    uid: UID, dances: 1, likes: 3, comments: 2, posts: 1, replies: 1, invitationsReceived: 1, invitationsSent: 1, usernames: 1,
+    exercises: 1, programs: 1, therapistInvites: 1, summaries: 2, links: 2, accessRecords: 4, reports: 1, alertCounters: 1,
   });
 });
 

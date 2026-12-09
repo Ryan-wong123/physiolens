@@ -1,10 +1,9 @@
 package com.example.physiolens.community
 
 import android.net.Uri
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 
-/** A dance group. Public groups are listed and open to anyone; private ones need an invite code. */
+/** A recovery group. Public groups are listed and open to anyone; private ones need an invite code. */
 data class DanceGroup(
     val id: String = "",
     val name: String = "",
@@ -46,12 +45,11 @@ data class GroupMember(
 /** What a group post carries besides its text. */
 enum class GroupPostKind(val key: String) {
     TEXT("text"),
-    /** One of the author's public dances from the main feed. */
-    DANCE("dance"),
     /** A video uploaded only for this group. */
     VIDEO("video");
 
     companion object {
+        /** Unknown kinds, such as "dance" posts from the app's earlier dance version, show as text. */
         fun fromKey(key: String?): GroupPostKind = entries.firstOrNull { it.key == key } ?: TEXT
     }
 }
@@ -64,8 +62,6 @@ data class GroupPost(
     val photoUrl: String? = null,
     val body: String = "",
     val kind: GroupPostKind = GroupPostKind.TEXT,
-    val danceId: String? = null,
-    val danceTitle: String? = null,
     val videoUrl: String? = null,
     val thumbnailUrl: String? = null,
     val storagePath: String? = null,
@@ -111,8 +107,6 @@ data class InviteSearch(
 /** The post being written in an open group. */
 data class PostComposer(
     val text: String = "",
-    /** A public dance of the author's to share, or null. */
-    val dance: DanceLibraryModel? = null,
     /** A local video to upload for the group only, or null. */
     val videoUri: Uri? = null,
     val isPosting: Boolean = false,
@@ -120,7 +114,7 @@ data class PostComposer(
     val progress: Float? = null
 ) {
     val canPost: Boolean
-        get() = !isPosting && (text.isNotBlank() || dance != null || videoUri != null)
+        get() = !isPosting && (text.isNotBlank() || videoUri != null)
 }
 
 enum class GroupsTab { MY_GROUPS, DISCOVER }
@@ -153,8 +147,6 @@ data class GroupsUiState(
     val posts: List<GroupPost> = emptyList(),
     val isLoadingPosts: Boolean = false,
     val composer: PostComposer = PostComposer(),
-    /** The user's public dances, for "share a dance". */
-    val myDances: List<DanceLibraryModel> = emptyList(),
 
     // The open post's replies.
     val openPostId: String? = null,

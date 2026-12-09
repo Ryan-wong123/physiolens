@@ -81,9 +81,11 @@ app/src/main/java/com/example/physiolens/
 ├── firebase/              # KEPT: auth, profile, usernames; role choice at sign-up
 ├── notification/          # KEPT: reminders follow enrollment schedule, neutral text
 ├── posedetection/         # KEPT: landmarkers, templates; single-person selection
-├── videouploads/          # ADAPTED: therapist demo upload and reference generation worker
-├── core/                  # KEPT: navigation changes, database migration, share links
-├── danceactivity/  dancelibrarylist/  analytics/  weeklychallenge/   # RETIRED in phases
+├── core/                  # KEPT: navigation changes, database migration, share links;
+│                          #      core/media/ holds video capture and compression (from videouploads/)
+│                          # RETIRED and deleted (T134): danceactivity/, dancelibrarylist/, analytics/,
+│                          #      weeklychallenge/, videouploads/ (the therapist demo upload and the
+│                          #      reference worker live in therapist/), the dance leaderboard, avatar
 └── ui/theme               # new brand colours, copy and icon through resources
 
 app/src/test/              # unit tests for counting, rules evaluation, mappers, Room migration

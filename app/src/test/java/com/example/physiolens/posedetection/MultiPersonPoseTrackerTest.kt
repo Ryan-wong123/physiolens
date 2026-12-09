@@ -41,7 +41,7 @@ class MultiPersonPoseTrackerTest {
 
         assertEquals(2, template.tracks.size)
         assertEquals("track_1", template.defaultTrackId)
-        assertEquals(listOf("Dancer 1", "Dancer 2"), template.tracks.map { it.label })
+        assertEquals(listOf("Person 1", "Person 2"), template.tracks.map { it.label })
         assertEquals(listOf(2, 2), template.tracks.map { it.frames.size })
 
         val preview = template.selectionPreview
@@ -197,7 +197,7 @@ class MultiPersonPoseTrackerTest {
 
         assertEquals(1, tracks.size)
         assertEquals(PoseTemplate.LEGACY_TRACK_ID, tracks.first().trackId)
-        assertEquals("Dancer 1", tracks.first().label)
+        assertEquals("Person 1", tracks.first().label)
     }
 
     @Test

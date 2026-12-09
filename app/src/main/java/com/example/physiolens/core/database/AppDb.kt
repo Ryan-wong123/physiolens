@@ -1,12 +1,9 @@
 package com.example.physiolens.core.database
 
-import android.content.Context
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.physiolens.danceactivity.repository.DanceSessionDao
-import com.example.physiolens.danceactivity.DanceSessionEntity
 import com.example.physiolens.progress.ExerciseSessionDao
 import com.example.physiolens.progress.ExerciseSessionEntity
 import com.example.physiolens.progress.PainLogDao
@@ -14,20 +11,17 @@ import com.example.physiolens.progress.PainLogEntity
 
 
 /**
- * The local database (practice sessions waiting to sync). Every schema change
- * needs a version bump, a [Migration] added to DatabaseModule, and the new
- * exported schema in app/schemas committed; there is no destructive fallback,
- * so unsynced sessions are never wiped by an update.
+ * The local database (exercise sessions and pain logs waiting to sync). Every
+ * schema change needs a version bump, a [Migration] added to DatabaseModule, and
+ * the new exported schema in app/schemas committed; there is no destructive
+ * fallback, so unsynced sessions are never wiped by an update.
  */
 @Database(
-    entities = [DanceSessionEntity::class, ExerciseSessionEntity::class, PainLogEntity::class],
-    version = 7,
+    entities = [ExerciseSessionEntity::class, PainLogEntity::class],
+    version = 8,
     exportSchema = true
 )
 abstract class AppDb : RoomDatabase() {
-    /** Handles dance session dao. */
-    abstract fun danceSessionDao(): DanceSessionDao
-
     /** Exercise sessions waiting to sync. */
     abstract fun exerciseSessionDao(): ExerciseSessionDao
 
@@ -52,6 +46,22 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `pain_logs` (`painId` TEXT NOT NULL, `ownerUid` TEXT NOT NULL, `level` INTEGER NOT NULL, `note` TEXT, `sessionId` TEXT, `createdAt` INTEGER NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`painId`))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_pain_logs_ownerUid` ON `pain_logs` (`ownerUid`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_pain_logs_synced` ON `pain_logs` (`synced`)")
+            }
+        }
+
+        /**
+         * v8 drops the old dance_sessions table (T153, research R15). Dance sessions that
+         * never synced cannot be uploaded any more, so they are counted first and
+         * [onDiscarded] gets the count for the one-time notice ([LegacyDanceNotice]);
+         * nothing is reported when every session had synced. Other tables are untouched.
+         */
+        fun migration7To8(onDiscarded: (Int) -> Unit): Migration = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val unsynced = db.query("SELECT COUNT(*) FROM dance_sessions WHERE synced = 0").use { c ->
+                    if (c.moveToFirst()) c.getInt(0) else 0
+                }
+                db.execSQL("DROP TABLE IF EXISTS `dance_sessions`")
+                if (unsynced > 0) onDiscarded(unsynced)
             }
         }
     }

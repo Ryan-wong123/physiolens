@@ -1,4 +1,4 @@
-package com.example.physiolens.videouploads
+package com.example.physiolens.core.media
 
 import android.content.Context
 import android.net.Uri
@@ -59,7 +59,7 @@ class VideoCompressor @Inject constructor(
             )
             .build()
 
-        // A fixed bitrate keeps a 5-minute 720p dance well under the 200 MB upload limit.
+        // A fixed bitrate keeps a 5-minute 720p video well under the 200 MB upload limit.
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder().setBitrate(VIDEO_BITRATE).build()

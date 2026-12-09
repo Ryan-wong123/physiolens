@@ -91,14 +91,22 @@ import com.example.physiolens.firebase.UserProfile
 import java.util.Calendar
 import java.util.Locale
 
-/** Updates tings screen. */
+/**
+ * Settings: account, appearance, reminders, safety entries, data export and account deletion.
+ *
+ * [dataExport] draws the export card (US7); tests replace it because the real card
+ * gets its view model from Hilt.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     appViewModel: AppViewModel,
     profile: UserProfile,
     onBack: () -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    dataExport: @Composable (cardColor: Color) -> Unit = { cardColor ->
+        com.example.physiolens.progress.DataExportCard(uid = profile.uid, cardColor = cardColor)
+    }
 ) {
     val context = LocalContext.current
     val uiState by appViewModel.uiState.collectAsStateWithLifecycle()
@@ -257,7 +265,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            com.example.physiolens.progress.DataExportCard(uid = profile.uid, cardColor = cardBg)
+            dataExport(cardBg)
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -335,7 +343,8 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "This permanently deletes your account and everything you've shared: your " +
-                            "profile, username, dances and videos, likes, comments, practice history, " +
+                            "profile, username, exercise sessions, pain logs and recovery details, " +
+                            "exercises and programs you wrote, physiotherapist links, likes, comments, " +
                             "groups you own and your posts in other groups. It can't be undone."
                     )
                     deleteAccountError?.let { Text(it, color = MaterialTheme.colorScheme.error) }

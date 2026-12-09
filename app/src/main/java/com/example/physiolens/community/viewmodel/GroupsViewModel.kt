@@ -20,11 +20,9 @@ import com.example.physiolens.community.isValidGroupName
 import com.example.physiolens.community.ReportReason
 import com.example.physiolens.community.ReportSink
 import com.example.physiolens.community.normalizeInviteCode
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
 import com.example.physiolens.firebase.repository.UsernameRepository
 import com.example.physiolens.firebase.Usernames
-import com.example.physiolens.videouploads.repository.VideoUploadsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,7 +37,6 @@ import javax.inject.Inject
 @HiltViewModel
 class GroupsViewModel @Inject constructor(
     private val repository: GroupsRepository,
-    private val uploads: VideoUploadsRepository,
     private val usernames: UsernameRepository,
     private val claims: com.example.physiolens.therapist.TherapistClaims,
     private val reports: ReportSink,
@@ -432,7 +429,6 @@ class GroupsViewModel @Inject constructor(
                 }
             }
         )
-        loadMyDances()
     }
 
     fun closeGroup() {
@@ -457,35 +453,18 @@ class GroupsViewModel @Inject constructor(
         }
     }
 
-    /** The user's public dances, offered when sharing a dance in a group. */
-    private fun loadMyDances() {
-        val me = author ?: return
-        if (_uiState.value.myDances.isNotEmpty()) return
-        viewModelScope.launch {
-            uploads.loadVideos(me.uid).onSuccess { dances ->
-                _uiState.update { s ->
-                    s.copy(myDances = dances.filter { !it.isPrivate && it.enabled && it.isTemplateReady })
-                }
-            }
-        }
-    }
-
     // ── Composer ────────────────────────────────────────────────────────
 
     fun setComposerText(text: String) {
         _uiState.update { it.copy(composer = it.composer.copy(text = text.take(1_500))) }
     }
 
-    fun attachDance(dance: DanceLibraryModel) {
-        _uiState.update { it.copy(composer = it.composer.copy(dance = dance, videoUri = null)) }
-    }
-
     fun attachVideo(uri: Uri) {
-        _uiState.update { it.copy(composer = it.composer.copy(videoUri = uri, dance = null)) }
+        _uiState.update { it.copy(composer = it.composer.copy(videoUri = uri)) }
     }
 
     fun clearAttachment() {
-        _uiState.update { it.copy(composer = it.composer.copy(dance = null, videoUri = null)) }
+        _uiState.update { it.copy(composer = it.composer.copy(videoUri = null)) }
     }
 
     fun submitPost(context: Context) {
@@ -500,7 +479,6 @@ class GroupsViewModel @Inject constructor(
                 composer.videoUri != null -> repository.createVideoPost(
                     context.applicationContext, groupId, me, composer.text, composer.videoUri
                 ) { p -> _uiState.update { it.copy(composer = it.composer.copy(progress = p)) } }
-                composer.dance != null -> repository.createDancePost(groupId, me, composer.text, composer.dance)
                 else -> repository.createTextPost(groupId, me, composer.text)
             }
             result

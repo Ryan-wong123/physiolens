@@ -33,7 +33,7 @@ class MediaPipeCropPoseEstimator(
                     WARNING_CROP_POSE_MISSING,
                     PoseAnalysisWarning(
                         code = WARNING_CROP_POSE_MISSING,
-                        message = "Some tracked dancer crops were too small for reliable pose estimation."
+                        message = "Some tracked person crops were too small for reliable pose estimation."
                     )
                 )
                 continue
@@ -49,7 +49,7 @@ class MediaPipeCropPoseEstimator(
                     WARNING_CROP_POSE_MISSING,
                     PoseAnalysisWarning(
                         code = WARNING_CROP_POSE_MISSING,
-                        message = "Some tracked dancer crops were invalid and were treated as missing."
+                        message = "Some tracked person crops were invalid and were treated as missing."
                     )
                 )
                 continue
@@ -68,7 +68,7 @@ class MediaPipeCropPoseEstimator(
                     WARNING_CROP_POSE_MISSING,
                     PoseAnalysisWarning(
                         code = WARNING_CROP_POSE_MISSING,
-                        message = "Some tracked dancer crops failed and were treated as missing."
+                        message = "Some tracked person crops failed and were treated as missing."
                     )
                 )
                 null
@@ -92,7 +92,7 @@ class MediaPipeCropPoseEstimator(
                         WARNING_CROP_POSE_MISSING,
                         PoseAnalysisWarning(
                             code = WARNING_CROP_POSE_MISSING,
-                            message = "Some tracked dancer crops produced no landmarks and were treated as missing."
+                            message = "Some tracked person crops produced no landmarks and were treated as missing."
                         )
                     )
                     continue
@@ -115,7 +115,7 @@ class MediaPipeCropPoseEstimator(
                     WARNING_CROP_POSE_MISSING,
                     PoseAnalysisWarning(
                         code = WARNING_CROP_POSE_MISSING,
-                        message = "Some tracked dancer crop pose estimations failed and were treated as missing."
+                        message = "Some tracked person crop pose estimations failed and were treated as missing."
                     )
                 )
             } finally {
@@ -183,7 +183,7 @@ class MediaPipeCropHolisticEstimator(
                 expandedBox.width < config.minBoxWidth ||
                 expandedBox.height < config.minBoxHeight
             ) {
-                warnings.putHandWarning("Some tracked dancer crops were too small for reliable hand extraction.")
+                warnings.putHandWarning("Some tracked person crops were too small for reliable hand extraction.")
                 fallbackDancers += trackedDancer
                 continue
             }
@@ -194,7 +194,7 @@ class MediaPipeCropHolisticEstimator(
                 frameHeight = frame.height
             )
             if (!cropRect.isValid) {
-                warnings.putHandWarning("Some tracked dancer crops were invalid for hand extraction.")
+                warnings.putHandWarning("Some tracked person crops were invalid for hand extraction.")
                 fallbackDancers += trackedDancer
                 continue
             }
@@ -208,7 +208,7 @@ class MediaPipeCropHolisticEstimator(
                     cropRect.height
                 )
             } catch (_: Exception) {
-                warnings.putHandWarning("Some tracked dancer crops failed before hand extraction.")
+                warnings.putHandWarning("Some tracked person crops failed before hand extraction.")
                 null
             }
             if (cropBitmap == null) {
@@ -219,7 +219,7 @@ class MediaPipeCropHolisticEstimator(
             try {
                 val landmarks = holisticLandmarkerHelper.detect(cropBitmap)
                 if (landmarks.pose.isEmpty()) {
-                    warnings.putHandWarning("Some tracked dancer crops produced no Holistic body pose and used body-only fallback.")
+                    warnings.putHandWarning("Some tracked person crops produced no Holistic body pose and used body-only fallback.")
                     fallbackDancers += trackedDancer
                     continue
                 }
@@ -250,7 +250,7 @@ class MediaPipeCropHolisticEstimator(
                         )
                     )
                 } else {
-                    warnings.putHandWarning("Some tracked dancer crops had body pose but no hand landmarks.")
+                    warnings.putHandWarning("Some tracked person crops had body pose but no hand landmarks.")
                 }
             } catch (_: Exception) {
                 warnings.putHandWarning("Some Holistic crop estimations failed and used body-only fallback.")

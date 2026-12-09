@@ -1,5 +1,11 @@
 # Mission: test the app as a real new user
 
+> **Not runnable as is (noted 2026-12-09, PhysioLens Phase 13):** this brief and
+> the `agent-testers` workflow read a `personas.json` that was removed with the
+> old app's brief (commit `336d618`). Add a PhysioLens persona file before
+> running them. The app under test is PhysioLens, described in
+> `specs/001-physio-self-guided-rehab/spec.md`.
+
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real phone (Android emulator or iOS
 Simulator, see PLATFORM) where the app is already installed and open, or, with

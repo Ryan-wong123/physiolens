@@ -4,7 +4,6 @@ import com.example.physiolens.community.repository.GroupsRepository
 import com.example.physiolens.community.viewmodel.GroupsViewModel
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.repository.UsernameRepository
-import com.example.physiolens.videouploads.repository.VideoUploadsRepository
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class GroupsTestFixture {
 
     val repo: GroupsRepository = mockk(relaxed = true)
-    val uploads: VideoUploadsRepository = mockk(relaxed = true)
     val usernames: UsernameRepository = mockk(relaxed = true)
     val claims: com.example.physiolens.therapist.TherapistClaims = mockk(relaxed = true)
     /** A plain fake: mockk cannot return a kotlin.Result from a mock reliably. */
@@ -56,10 +54,9 @@ class GroupsTestFixture {
             val query = firstArg<String>().trim()
             Result.success(discoverGroups.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) })
         }
-        coEvery { uploads.loadVideos(any()) } returns Result.success(emptyList())
     }
 
-    fun newViewModel() = GroupsViewModel(repo, uploads, usernames, claims, reports)
+    fun newViewModel() = GroupsViewModel(repo, usernames, claims, reports)
 
     companion object {
         fun publicGroup(

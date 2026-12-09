@@ -79,13 +79,13 @@ enum class BottomNavItem(val label: String, val contentDescription: String) {
 
         /** The tab that appears selected on [screen]. */
         fun forScreen(screen: Screen): BottomNavItem = when (screen) {
-            Screen.AUTH, Screen.HOME, Screen.DANCE_PRACTICE, Screen.UPLOAD, Screen.LEADERBOARD -> HOME
+            Screen.AUTH, Screen.HOME, Screen.LEADERBOARD -> HOME
             Screen.EXERCISES -> EXERCISES
             Screen.PROGRESS -> PROGRESS
             Screen.MY_CONTENT -> MY_CONTENT
             Screen.MY_PATIENTS -> MY_PATIENTS
             Screen.COMMUNITY -> COMMUNITY
-            Screen.PROFILE, Screen.SETTINGS, Screen.WEEKLY_CHALLENGES, Screen.MY_THERAPIST -> PROFILE
+            Screen.PROFILE, Screen.SETTINGS, Screen.MY_THERAPIST -> PROFILE
         }
     }
 }

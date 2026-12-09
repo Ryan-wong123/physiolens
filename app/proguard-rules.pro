@@ -26,10 +26,9 @@
 
 # Firestore maps these classes by reflection (toObject / set(object)): keep
 # their fields, getters/setters and no-arg constructors.
--keep class com.example.physiolens.dancelibrarylist.DanceLibraryModel { *; }
--keep class com.example.physiolens.dancelibrarylist.DanceComment { *; }
 -keep class com.example.physiolens.community.GroupInvitation { *; }
-# DanceLibraryModel.template and everything inside it (PoseTemplateModels.kt).
+# Pose templates (exercise references, PoseTemplateModels.kt). PoseTemplateJson maps them by
+# hand; kept from the dance version, where Firestore mapped them by reflection.
 -keep class com.example.physiolens.posedetection.PoseTemplate { *; }
 -keep class com.example.physiolens.posedetection.PoseTrack { *; }
 -keep class com.example.physiolens.posedetection.PoseFrame { *; }
@@ -39,17 +38,13 @@
 -keep class com.example.physiolens.posedetection.PoseSelectionPreview { *; }
 -keep class com.example.physiolens.posedetection.PoseSelectionCandidate { *; }
 
-# Native-backed ML and 3D libraries (JNI looks classes up by name).
+# Native-backed ML libraries (JNI looks classes up by name).
 -keep class com.google.mediapipe.** { *; }
 -keep class org.tensorflow.lite.** { *; }
--keep class io.github.sceneview.** { *; }
--keep class com.google.android.filament.** { *; }
 -dontwarn com.google.mediapipe.**
 -dontwarn org.tensorflow.lite.**
 -dontwarn com.google.auto.value.**
 -dontwarn javax.lang.model.**
--dontwarn io.github.sceneview.**
--dontwarn com.google.android.filament.**
 
 # No verbose/debug/info logging in release builds.
 -assumenosideeffects class android.util.Log {

@@ -110,7 +110,7 @@ class PoseTrackingTest {
         assertEquals(1, template.tracks.size)
         val track = template.tracks.single()
         assertEquals("track_1", track.trackId)
-        assertEquals("Dancer 1", track.label)
+        assertEquals("Person 1", track.label)
         assertEquals("track_1", template.defaultTrackId)
         assertEquals(listOf(0L, 100L, 200L), track.frames.map { it.tMs })
         assertEquals(track.frames, template.frames)
@@ -149,7 +149,7 @@ class PoseTrackingTest {
         assertNotNull(template)
         template!!
         assertEquals(listOf("track_2", "track_1"), template.tracks.map { it.trackId })
-        assertEquals(listOf("Dancer 1", "Dancer 2"), template.tracks.map { it.label })
+        assertEquals(listOf("Person 1", "Person 2"), template.tracks.map { it.label })
         assertEquals("track_2", template.defaultTrackId)
         assertEquals(listOf(3, 2), template.tracks.map { it.frames.size })
         assertEquals(3, template.frames.size)

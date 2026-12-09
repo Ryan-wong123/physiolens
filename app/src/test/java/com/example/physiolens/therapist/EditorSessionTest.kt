@@ -5,7 +5,7 @@ import com.example.physiolens.exercise.BodySide
 import com.example.physiolens.exercise.LandmarkName
 import com.example.physiolens.exercise.RepModel
 import com.example.physiolens.therapist.ReferenceReviewViewModel.Companion.sanitized
-import com.example.physiolens.videouploads.VideoCompressor
+import com.example.physiolens.core.media.VideoCompressor
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

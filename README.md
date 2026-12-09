@@ -1,120 +1,82 @@
 # PhysioLens
 
-PhysioLens is an Android dance-learning app built with Kotlin and Jetpack Compose. It combines a TikTok-style dance library, live AR practice with pose detection, analytics dashboards, educator uploads, reminders, streaks, achievements, and leaderboards.
+PhysioLens is an Android app for self-guided physiotherapy, built with Kotlin
+and Jetpack Compose. Patients do their home exercises with live, on-device form
+guidance, follow a recovery program, log pain and track progress. Verified
+physiotherapists create exercises and programs, link with patients and assign
+programs to them.
+
+The requirements, design and task list are in
+[`specs/001-physio-self-guided-rehab/`](specs/001-physio-self-guided-rehab/)
+(`spec.md`, `plan.md`, `tasks.md`, `quickstart.md`). They are the single source
+of truth; this README only explains how to build, test and set up the project.
 
 > Kotlin package: `com.example.physiolens` (Gradle `applicationId` stays `com.example.chorevo`; see `specs/001-physio-self-guided-rehab/plan.md` Structure Decision)  
 > Module: `:app`  
 > Min SDK: `26`  
 > Compile / Target SDK: `36`
 
+PhysioLens is not a medical device and gives no diagnosis. Onboarding asks for
+clinician clearance, and the app stops a session when the patient reports pain
+(see the spec, User Story 3).
+
 ## What the App Does
 
-PhysioLens supports two main user journeys:
-
-- Learners can sign in, browse dance videos, start guided practice sessions, review their analytics, track streaks and achievements, and appear on leaderboards.
-- Educators can upload dance demo videos, generate pose templates from the uploaded video, and review how other users perform on their uploaded dances.
+- **Patients** sign in, confirm the safety notice, choose the body areas they
+  are recovering, then do exercises with live form feedback (or a timer when
+  the camera isn't used). They follow a program day by day, log pain, review
+  their progress, get reminders, and can share a summary with a linked
+  physiotherapist or export their data.
+- **Physiotherapists** submit their licence details for verification. Once
+  verified, they write exercises (with a demo video and a reference movement)
+  and programs, invite patients, assign and adjust programs, and see only the
+  data each patient chooses to share.
+- **Everyone** can browse the public exercise library, comment on and like
+  exercises and programs, join recovery groups, report content and opt in to
+  the consistency board.
 
 ## Main Features
 
-### Authentication and profile
+Each feature maps to a user story in `spec.md`.
 
-- Email/password sign up and login
-- Firebase-backed user profiles
-- Profile screen with:
-  - activity history
-  - uploaded videos
-  - analytics for other users dancing to the user’s uploads
-- Profile photo upload from gallery
-- Settings screen with sign out
+| Feature | User story | Main packages |
+|---|---|---|
+| Exercise with live form guidance (camera pose detection on the phone, audio cues, pain stop) | US1 | `exercise`, `posedetection`, `safety` |
+| Personal recovery programs and today's plan | US2 | `program` |
+| Safe onboarding: safety notice, recovery context, pain-stop flow | US3 | `safety`, `firebase` |
+| Pain logging and recovery progress | US4 | `progress` |
+| Reminders and consistency streaks | US5 | `notification`, `progress` |
+| Exercise library, detail and demo playback, education cards | US6 | `exercise` |
+| Share a progress summary with a clinician, export my data | US7 | `progress`, `therapist` |
+| Therapist verification, exercise and program authoring | US8 | `therapist` |
+| Patient links and program assignment | US9 | `therapist`, `program` |
+| Recovery community: groups, comments, reports, consistency board | US10 | `community`, `leaderboard` |
 
-### Dance library
-
-- Vertical swipe feed built with a pager
-- Video playback using Media3 / ExoPlayer
-- Dance metadata including title, educator, type, and description
-- One-tap transition from library to AR practice
-
-### AR practice
-
-- CameraX live camera preview
-- MediaPipe Pose Landmarker inference on camera frames
-- Optional MediaPipe Holistic Landmarker inference for body pose + left/right hand/finger landmarks
-- Overlay of learner pose and reference/template pose
-- Live metrics for:
-  - alignment
-  - timing consistency
-  - smoothness
-- Session submission with analytics payload generation
-- Achievement and level-up dialog after completed sessions
-
-### Analytics
-
-- Expandable session list
-- Detailed analytics view per session
-- Template video playback
-- Timeline chart
-- Performance segment visualizations
-- Session metrics such as duration, pose error, and frame count
-
-### Uploads
-
-- Dance video upload flow for educators
-- Video compression before upload
-- Upload progress display
-- Firebase Storage upload
-- Firestore metadata creation in `danceLibrary`
-- Pose template generation from uploaded videos
-- My uploads management tab for educator-owned content
-
-### Leaderboard and progress
-
-- Global leaderboard
-- Friends-only leaderboard
-- Metrics for:
-  - total sessions
-  - average similarity
-  - total active days
-- Weekly streak tracking
-- Points and achievement levels
-
-### Notifications and offline support
-
-- Reminder scheduling with a chosen time
-- Notification permission flow
-- Exact alarm support for reminders
-- Local session persistence with Room
-- Retry support for unsynced session uploads
+Notifications use Firebase Cloud Messaging. Exercise sessions and pain logs
+are saved on the phone first (Room) and synced when online, so a session or
+pain log is never lost offline.
 
 ## Project Structure
 
 ```text
 .
-├── .github/
-│   └── workflows/
-│       └── android.yml
-├── app/
-│   ├── build.gradle.kts
-│   ├── google-services.json
-│   ├── proguard-rules.pro
+├── .github/workflows/         android.yml, firebase.yml (CI and Firebase deploy)
+├── app/                       the Android app (single module)
 │   └── src/
 │       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── assets/
-│       │   │   ├── pose_landmarker_lite.task
-│       │   │   ├── pose_landmarker_full.task
-│       │   │   └── holistic_landmarker.task
+│       │   ├── assets/        MediaPipe and YOLO model files
 │       │   ├── java/com/example/physiolens/
 │       │   └── res/
-│       ├── test/
-│       └── androidTest/
-├── gradle/
-│   ├── libs.versions.toml
-│   └── wrapper/
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── gradlew
-└── gradlew.bat
+│       ├── test/              JVM unit tests
+│       └── androidTest/       instrumented tests
+├── functions/                 Cloud Functions (Node.js) and their tests
+├── rules-tests/               Firestore and Storage rules tests (emulator)
+├── scripts/admin/             admin CLI: therapist verification, moderation queue
+├── scripts/migrate-dance/     one-off migration of the retired dance data (Phase 13)
+├── public/                    Firebase Hosting: share pages, invite page, account deletion page
+├── specs/001-physio-self-guided-rehab/   spec, plan, tasks, contracts, security notes
+├── firebase.json, firestore.rules, firestore.indexes.json, storage.rules
+└── gradle/, build.gradle.kts, settings.gradle.kts, gradlew
 ```
 
 ## Code Organization
@@ -123,72 +85,53 @@ The main source package is `app/src/main/java/com/example/physiolens/`.
 
 ### Entry points
 
-- `PhysioLens.kt`
-  - Application class
-  - Initializes Firebase
-  - Installs Firebase App Check debug provider in debug builds
-- `MainActivity.kt`
-  - Main activity
-  - Hosts the Compose UI
-  - Starts the top-level app router
+- `PhysioLens.kt`: Application class. Initializes Firebase and installs the
+  App Check debug provider in debug builds.
+- `MainActivity.kt`: hosts the Compose UI and starts the top-level router.
 
-### Shared app infrastructure
+### Packages
 
-- `core/`
-  - Navigation routes
-  - app-level UI state
-  - camera binding and preview helpers
-  - shared video player utilities
-  - Room database setup
-  - Hilt dependency modules
+- `core/`: navigation routes, app-level UI state, camera and video player
+  helpers, Room database, Hilt modules, telemetry.
+- `exercise/`: exercise library, detail, live session controller, pose
+  detector, audio cues, education cards.
+- `program/`: programs, enrollments, schedule resolver, today's plan.
+- `progress/`: pain logs, consistency streaks, progress screen, data export.
+- `safety/`: safety notice, recovery context, pain-stop flow.
+- `therapist/`: verification, exercise and program authoring, reference
+  generation worker, patient links, program assignment.
+- `community/`: groups, comments, reports and moderation.
+- `leaderboard/`: the opt-in consistency board.
+- `notification/`: reminders, notification channels, push tokens, settings.
+- `firebase/`: sign-in, onboarding, profile, usernames.
+- `posedetection/`: MediaPipe integration, pose templates, tracking and
+  comparison.
+- `ui/theme/`: Compose colors, typography and theme.
 
-### Feature packages
-
-- `analytics/`
-  - analytics models, dashboard UI, charts, and analytics view model
-- `danceactivity/`
-  - AR practice flow, session entities, streaks, achievements, and repositories
-- `dancelibrarylist/`
-  - dance feed UI, repository, models, and view model
-- `firebase/`
-  - auth UI, user profile UI, auth/profile repositories, and retry upload service
-- `leaderboard/`
-  - leaderboard UI, metrics, models, repository, and view model
-- `notification/`
-  - reminder scheduling, receivers, notification channels, and settings UI
-- `posedetection/`
-  - pose landmarking, overlay rendering, pose comparison, and template generation
-- `ui/theme/`
-  - Compose colors, typography, and theme
-- `videouploads/`
-  - upload screen, upload repository, compressor, state, and view model
+**Removed:** the dance packages left over from the app's earlier version
+(`danceactivity/`, `dancelibrarylist/`, `analytics/`, `weeklychallenge/`,
+`videouploads/`, the dance leaderboard and the 3D instructor avatar) were
+deleted by `tasks.md` T134. `core/database/AppDb` version 8 drops the old
+`dance_sessions` table and tells the person once if unsynced dance sessions
+were discarded (T153). The matching functions and rules go with T135 and T136,
+after the dance data migration.
 
 ## Important Files
 
-- `build.gradle.kts`
-  - root Gradle plugin declarations
-- `settings.gradle.kts`
-  - project name and included modules
-- `app/build.gradle.kts`
-  - Android config, SDK versions, dependencies, build types, and test settings
-- `gradle/libs.versions.toml`
-  - dependency and plugin version catalog
-- `app/src/main/AndroidManifest.xml`
-  - permissions, receivers, application class, and launcher activity
-- `.github/workflows/android.yml`
-  - CI workflow for tests and build assembly
-- `app/src/main/assets/pose_landmarker_lite.task`
-  - MediaPipe model used by real-time pose detection
-- `app/src/main/assets/pose_landmarker_full.task`
-  - Optional higher-accuracy body-only MediaPipe fallback for uploaded video template generation when holistic hand extraction is unavailable or disabled.
-- `app/src/main/assets/holistic_landmarker.task`
-  - MediaPipe Holistic model for pose + hands. Live practice uses this for body pose plus left/right hand/finger landmarks. Hand-enabled upload generation also uses it after dancer crops are produced by the high-recall YOLO pipeline. Face output is intentionally ignored.
-- `app/google-services.json`
-  - Firebase configuration required at runtime
-- `DEPLOYMENT.md`
-  - deploying Firebase by hand and the full Play Store release checklist
-- `specs/001-physio-self-guided-rehab/SECURITY.md`
-  - how the app protects users and data, and known limitations
+- `app/build.gradle.kts`: Android config, SDK versions, dependencies, build
+  types and test settings.
+- `gradle/libs.versions.toml`: dependency and plugin version catalog.
+- `app/src/main/AndroidManifest.xml`: permissions, receivers, services and
+  the launcher activity.
+- `app/google-services.json`: Firebase configuration needed at runtime.
+- `firestore.rules`, `storage.rules`, `firestore.indexes.json`: Firebase
+  security rules and indexes (see Firebase Setup).
+- `.github/workflows/android.yml` and `firebase.yml`: CI (see CI).
+- `DEPLOYMENT.md`: deploying Firebase by hand and the full Play Store release
+  checklist.
+- `specs/001-physio-self-guided-rehab/SECURITY.md`: how the app protects
+  users and data, and known limitations.
+- `coding_guidelines.md`: coding conventions for this repository.
 
 ## Build Requirements
 
@@ -277,12 +220,17 @@ Instrumentation tests require an emulator or physical device.
 
 ## CI
 
-GitHub Actions workflow: `.github/workflows/android.yml`
+GitHub Actions workflows:
 
-The workflow runs on:
+- `.github/workflows/android.yml`: the app (jobs below).
+- `.github/workflows/firebase.yml`: Cloud Functions, rules and migration
+  tests, then the Firebase deploy on `main` (see Automatic Firebase deploys).
+- `.github/workflows/ios.yml`: builds the `shared/` Kotlin module and the iOS
+  app for the simulator. iOS is out of scope for PhysioLens; the workflow is
+  left as is.
 
-- every push to any branch
-- every pull request to any branch
+`android.yml` runs on every pull request (not on pushes). `firebase.yml`
+runs its tests on every pull request and on pushes to `main`.
 
 ### CI jobs
 
@@ -385,8 +333,8 @@ Then add the SHA-1 and SHA-256 fingerprints of **both** keys:
 
 - to the Android app in the Firebase console (Google sign-in and App Check
   need them), and
-- to `public/.well-known/assetlinks.json` (App Links for shared dance and
-  invite links), then deploy Hosting.
+- to `public/.well-known/assetlinks.json` (App Links for shared exercise,
+  program and invite links), then deploy Hosting.
 
 Your upload key's fingerprints:
 
@@ -465,7 +413,7 @@ SHA-256: ...
 
 #### Share links opening the app (App Links)
 
-Share links (`https://chorevo-dea05.web.app/dance/...`) open the app directly only on builds whose signing certificate is listed in `public/.well-known/assetlinks.json`:
+Share links (`https://chorevo-dea05.web.app/exercise/...`, `/program/...`) and invite links (`/join/...`) open the app directly only on builds whose signing certificate is listed in `public/.well-known/assetlinks.json`:
 
 1. Copy the `SHA-256` value from `signingReport` (see above).
 2. Add it to the `sha256_cert_fingerprints` array in `public/.well-known/assetlinks.json` (keep the file UTF-8).
@@ -475,373 +423,111 @@ Share links (`https://chorevo-dea05.web.app/dance/...`) open the app directly on
 Builds signed with an unlisted key (including CI's per-run debug key) still open links, through the app chooser or the browser page.
 - If the fingerprint is missing or wrong, Google sign-in may fail even if the app builds correctly.
 
+
 ### Firestore indexes
 
-The app includes deployable Firestore index configuration:
-
-- `firebase.json`
-- `firestore.indexes.json`
-
-Deploy the indexes after creating or switching Firebase projects:
+Composite indexes are defined in `firestore.indexes.json`, and Firestore's
+automatic single-field indexes cover every other query. Deploy them after
+creating or switching Firebase projects:
 
 ```bash
 firebase login
 firebase deploy --only firestore:indexes --project YOUR_FIREBASE_PROJECT_ID
 ```
 
-Replace `YOUR_FIREBASE_PROJECT_ID` with the Firebase project ID shown in Firebase Console.
+| Collection | Fields | Used by |
+|---|---|---|
+| `exercises`, `programs` | visibility, status, hidden, bodyArea | the public library (published, public, not hidden), filtered by body area |
+| `comments` | hidden, createdAt | comments under an exercise or program, oldest first |
+| `posts` | hidden, createdAt descending | group posts, newest first |
+| `replies` | hidden, createdAt | replies to a post |
+| `groups` | visibility, memberCount descending; visibility, nameLower | group list and group search |
 
-The required indexes are:
+Collection-group field overrides on `uid` (likes, members, comments, posts,
+replies) and `posts.kind` support account deletion and "my likes and groups"
+queries.
 
-#### `danceLibrary` collection index
+**Deploy order:** this index file no longer includes the old dance indexes.
+Don't deploy it to a project that still runs the dance code (before `tasks.md`
+T134 and T135): the CI deploy uses `--force`, which deletes indexes missing
+from the file.
 
-Used by the educator uploads list:
+### Firestore and Storage security rules
 
-```kotlin
-db.collection("danceLibrary")
-    .whereEqualTo("educatorUid", educatorUid)
-    .orderBy("createdAt", Query.Direction.DESCENDING)
-```
-
-Create this composite index:
-
-```text
-Collection ID: danceLibrary
-Query scope: Collection
-Fields:
-- educatorUid Ascending
-- createdAt Descending
-```
-
-#### `danceLearningSessions` collection-group single-field index
-
-Used by educator analytics across all learner session subcollections:
-
-```kotlin
-db.collectionGroup("danceLearningSessions")
-    .whereEqualTo("analysis.educatorUid", uploaderUid)
-```
-
-Create this single-field index:
-
-```text
-Collection ID: danceLearningSessions
-Query scope: Collection group
-Field:
-- analysis.educatorUid Ascending
-```
-
-#### `danceLearningSessions` collection-group composite index
-
-Used when educator analytics are filtered to one uploaded dance:
-
-```kotlin
-db.collectionGroup("danceLearningSessions")
-    .whereEqualTo("analysis.educatorUid", uploaderUid)
-    .whereEqualTo("analysis.danceId", uploadedDanceId)
-```
-
-Create this composite index:
-
-```text
-Collection ID: danceLearningSessions
-Query scope: Collection group
-Fields:
-- analysis.educatorUid Ascending
-- analysis.danceId Ascending
-```
-
-You can also create these manually in Firebase Console:
-
-1. Open Firebase Console.
-2. Go to Firestore Database.
-3. Open the Indexes tab.
-4. Click Add Index.
-5. Enter each index above.
-6. Wait for each index status to become Enabled.
-
-Most other app queries are covered by Firestore's automatic collection-scope single-field indexes.
-
-### Firestore security rules
-
-Add these Firestore rules in Firebase Console under Firestore Database -> Rules, or save them in a local `firestore.rules` file and deploy with Firebase CLI.
-
-```text
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-
-    function signedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
-
-    function hasValidAnalysis(data) {
-      return data.analysis is map
-        && data.analysis.danceId is string
-        && data.analysis.educatorUid is string;
-    }
-
-    function linkedDanceExists(data) {
-      return hasValidAnalysis(data)
-        && exists(/databases/$(database)/documents/danceLibrary/$(data.analysis.danceId));
-    }
-
-    function linkedDanceOwner(data) {
-      return get(/databases/$(database)/documents/danceLibrary/$(data.analysis.danceId)).data.educatorUid;
-    }
-
-    function validSessionWrite(data) {
-      return linkedDanceExists(data)
-        && linkedDanceOwner(data) == data.analysis.educatorUid;
-    }
-
-    match /users/{uid} {
-      allow read: if isOwner(uid) || (signedIn() && request.auth.uid != uid);
-      allow create, update: if isOwner(uid);
-      allow delete: if false;
-
-      match /points/{docId} {
-        allow read, write: if isOwner(uid);
-      }
-
-      match /achievements/{docId} {
-        allow read, write: if isOwner(uid);
-      }
-
-      match /streak/{docId} {
-        allow read, write: if isOwner(uid);
-      }
-
-      match /streaks/{docId} {
-        allow read, write: if isOwner(uid);
-      }
-
-      match /friends/{friendUid} {
-        allow read, write: if isOwner(uid);
-      }
-
-      match /danceLearningSessions/{sessionId} {
-        allow read: if isOwner(uid) || (
-          signedIn()
-          && resource.data.analysis is map
-          && resource.data.analysis.educatorUid is string
-          && resource.data.analysis.educatorUid == request.auth.uid
-        );
-
-        allow create: if isOwner(uid)
-          && validSessionWrite(request.resource.data);
-
-        allow update: if isOwner(uid)
-          && validSessionWrite(request.resource.data)
-          && resource.data.analysis is map
-          && request.resource.data.analysis is map
-          && request.resource.data.analysis.danceId == resource.data.analysis.danceId
-          && request.resource.data.analysis.educatorUid == resource.data.analysis.educatorUid;
-
-        allow delete: if false;
-      }
-    }
-
-    match /{path=**}/danceLearningSessions/{sessionId} {
-      allow read: if signedIn()
-        && resource.data.analysis is map
-        && resource.data.analysis.educatorUid is string
-        && resource.data.analysis.educatorUid == request.auth.uid;
-    }
-
-    match /danceLibrary/{danceId} {
-      allow read: if signedIn();
-
-      allow create: if signedIn()
-        && request.resource.data.educatorUid == request.auth.uid
-        && request.resource.data.danceId == danceId;
-
-      allow update: if signedIn()
-        && resource.data.educatorUid == request.auth.uid
-        && request.resource.data.educatorUid == resource.data.educatorUid
-        && request.resource.data.danceId == resource.data.danceId;
-
-      allow delete: if signedIn()
-        && resource.data.educatorUid == request.auth.uid;
-    }
-
-    match /leaderboardStats/{uid} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid;
-      allow delete: if false;
-    }
-  }
-}
-```
-
-If using Firebase CLI, deploy rules with:
+The rules are in `firestore.rules` and `storage.rules`. They are the
+authoritative copy: don't paste rules into the Firebase Console. The rules
+tests in `rules-tests/` run them against the Firebase emulator (see How to
+Test), and the rules a client may rely on are listed in
+`specs/001-physio-self-guided-rehab/contracts/`.
 
 ```bash
+# Firestore rules go last, after functions and indexes (see DEPLOYMENT.md)
+firebase deploy --only storage --project YOUR_FIREBASE_PROJECT_ID
 firebase deploy --only firestore:rules --project YOUR_FIREBASE_PROJECT_ID
 ```
 
-### Storage security rules
+### Admin tasks
 
-The app also includes deployable Firebase Storage rules:
-
-- `storage.rules`
-
-Add these rules in Firebase Console under Storage -> Rules, or deploy them with Firebase CLI.
-
-```text
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(uid) {
-      return isSignedIn() && request.auth.uid == uid;
-    }
-
-    match /danceVideos/{userId}/{fileName} {
-      allow read: if true;
-
-      allow write: if isOwner(userId)
-        && request.resource.size < 200 * 1024 * 1024
-        && request.resource.contentType.matches('video/.*');
-    }
-
-    match /danceThumbnails/{userId}/{fileName} {
-      allow read: if true;
-
-      allow write: if isOwner(userId)
-        && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-    }
-
-    match /profilePhotos/{userId}/{fileName} {
-      allow read: if isSignedIn();
-
-      allow write: if isOwner(userId)
-        && request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-    }
-
-    match /danceTemplates/{fileName} {
-      allow read: if isSignedIn();
-
-      allow create, update: if isSignedIn()
-        && request.resource.size < 20 * 1024 * 1024
-        && request.resource.contentType == 'application/json';
-
-      allow delete: if isSignedIn();
-    }
-
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}
-```
-
-Deploy Storage rules with:
-
-```bash
-firebase deploy --only storage --project YOUR_FIREBASE_PROJECT_ID
-```
+Therapist verification and the moderation queue are handled with the scripts
+in `scripts/admin/` (there is no admin app). They need an authorized admin's
+credentials; see `specs/001-physio-self-guided-rehab/quickstart.md`.
 
 ## Pose Landmark Models
 
-The app may use three MediaPipe model assets:
+All pose detection runs on the phone; camera frames never leave it. The model
+files are in `app/src/main/assets/`:
 
-```text
-app/src/main/assets/pose_landmarker_lite.task
-app/src/main/assets/pose_landmarker_full.task
-app/src/main/assets/holistic_landmarker.task
-```
-
-Recommended usage:
-
-- `pose_landmarker_lite.task`: fast body-only fallback for real-time AR practice.
-- `pose_landmarker_full.task`: higher-accuracy body-only fallback for uploaded video template generation when holistic hand extraction is unavailable, disabled, or fails.
-- `holistic_landmarker.task`: primary model for pose + hands in live practice and hand-enabled uploaded-video template generation.
-
-The `holistic_landmarker.task` asset is already expected to exist at:
-
-```text
-app/src/main/assets/holistic_landmarker.task
-```
-
-Implementation rules for this model:
-
-- Use pose output for the existing body score.
-- Use left/right hand output for optional finger/hand feedback.
-- Ignore all face output. Do not store, score, render, or upload face landmarks.
-- Keep old pose-only templates working. If a template has no hand data, the final score must remain body-only.
-
-Uploaded dance video analysis uses two paths:
-
-```text
-Normal single-dancer hand-enabled generation:
-holistic_landmarker.task
-→ extract pose + leftHand + rightHand
-→ discard face
-→ save optional handTracks with the pose template
-
-High-recall multi-dancer hand-enabled generation:
-person_detector_yolo.tflite
-→ detect dancer boxes
-→ track dancer IDs
-→ crop each dancer with padding
-→ holistic_landmarker.task on each crop
-→ extract pose + leftHand + rightHand
-→ discard face
-→ remap pose and hand landmarks back to full-frame coordinates
-→ save pose + optional hand template per dancer track
-
-Fallback upload generation:
-person_detector_yolo.tflite + pose_landmarker_full.task
-→ body-only templates when Holistic fails or hand mode is disabled
-```
-
-`pose_landmarker_full.task` should no longer be treated as the preferred high-recall model when the goal is multi-dancer + hands/fingers. It is the fallback body-only path.
+- `pose_landmarker_full.task`: live form feedback during an exercise
+  (`exercise/ExercisePoseDetector.kt`).
+- `pose_landmarker_lite.task`, `pose_landmarker_full.task`,
+  `pose_landmarker_heavy.task`, `holistic_landmarker.task` and
+  `person_detector_yolo.tflite`: used by `posedetection/VideoPoseTemplateGenerator.kt`,
+  which turns a therapist's demo video into the reference movement that live
+  feedback compares against (`therapist/ExerciseReferenceWorker.kt`). The
+  generator ignores face output: it never stores, scores, draws or uploads
+  face landmarks.
 
 ## Permissions Used
 
-The app declares support for:
+| Permission | Why |
+|---|---|
+| `CAMERA` | live form feedback (optional: timer mode works without it) |
+| `INTERNET` | Firebase |
+| `POST_NOTIFICATIONS` | reminders and therapist or community notifications |
+| `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED` | the daily reminder at the time the user picks, kept after a restart |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | analysing a therapist's demo video in the background ("Preparing live feedback") |
 
-- camera access
-- internet access
-- media read access
-- notifications
-- exact alarm scheduling
-- boot completed handling
+Camera features work best on a real device.
 
-Camera-heavy features work best on a real device.
+## Tests
 
-## Existing Test Coverage
+| Suite | Command | Needs |
+|---|---|---|
+| App unit tests | `./gradlew testDebugUnitTest` | JDK 17 |
+| Instrumented tests | `./gradlew connectedDebugAndroidTest` | emulator or device |
+| Cloud Functions | `cd functions && npm ci && npm test` | Node 22 (in-memory fakes, no emulator) |
+| Firestore and Storage rules | `cd rules-tests && npm ci && npm test` | Node 22, JDK 21 (starts the Firebase emulators) |
+| Dance data migration | `cd functions && npm run test:migration` | the rules-tests install, JDK 21 (starts its own emulators) |
 
-The repository currently contains tests around:
-
-- analytics view model and repository behavior
-- dance library repository logic
-- Firebase authentication repository logic
-- video upload flows
-- Compose UI and instrumentation flows
-- dance session DAO and AR practice screens
+The test plan per user story is in `specs/001-physio-self-guided-rehab/tasks.md`.
 
 ## Notes
 
-- The app is implemented as a single Android module.
-- Hilt is used for dependency injection.
-- Firebase App Check debug provider is enabled in debug builds.
-- Release builds use R8 (minify + resource shrinking); keep rules are in `app/proguard-rules.pro`.
+- The app is a single Android module; Hilt is used for dependency injection.
+- Firebase App Check's debug provider is enabled in debug builds.
+- Release builds use R8 (minify and resource shrinking); keep rules are in
+  `app/proguard-rules.pro`.
 
 ## Automatic Firebase deploys
 
-`.github/workflows/firebase.yml` runs the Cloud Function tests and the Firestore rules tests on every push and pull request. On pushes to `main` it then deploys Firestore indexes, Storage rules, Cloud Functions and Hosting, runs the data backfill (`functions/scripts/backfill.js`, safe to repeat), and deploys the Firestore rules last.
+`.github/workflows/firebase.yml` runs the Cloud Function tests, the Firestore
+and Storage rules tests and the migration tests on every pull request and
+push to `main`. On pushes to `main` it then deploys Firestore indexes, Storage rules,
+Cloud Functions and Hosting, runs `functions/scripts/backfill.js`, and deploys
+the Firestore rules last. The backfill (safe to repeat) removes email
+addresses that older app versions stored on profiles, and still fills fields
+on the old dance documents; that dance part goes with the dance functions
+(`tasks.md` T135).
 
 The deploy needs a service account key stored as a GitHub secret. Without it the deploy job is skipped with a notice.
 
@@ -850,4 +536,3 @@ The deploy needs a service account key stored as a GitHub secret. Without it the
 3. Open the account → Keys → Add key → JSON. A file downloads.
 4. GitHub → repository Settings → Secrets and variables → Actions → New repository secret: name `FIREBASE_SERVICE_ACCOUNT`, value = the whole JSON file.
 5. Delete the downloaded key file. Merging to `main` now deploys.
-

@@ -316,14 +316,6 @@ class PoseTemplateJsonTest {
         assertFloatListEquals(trackTwoFrame.landmarks, restored.tracks[1].frames[0].landmarks)
     }
 
-    @Test
-    fun jsonPath_preservesDanceTemplateStorageLocation() {
-        assertEquals("danceTemplates/uid1/dance123.json", PoseTemplateStorage.jsonPath("uid1", "dance123"))
-        assertEquals("danceTemplates/dance123.json", PoseTemplateStorage.legacyJsonPath("dance123"))
-        assertEquals("uid1", PoseTemplateStorage.ownerUidFromVideoPath("danceVideos/uid1/dance123.mp4"))
-        assertEquals(null, PoseTemplateStorage.ownerUidFromVideoPath("other/uid1/dance123.mp4"))
-    }
-
     private fun assertFloatListEquals(expected: List<Float>, actual: List<Float>) {
         assertEquals(expected.size, actual.size)
         expected.zip(actual).forEach { (expectedValue, actualValue) ->

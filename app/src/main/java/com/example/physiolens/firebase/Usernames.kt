@@ -32,7 +32,7 @@ object Usernames {
             .replace(Regex("_+"), "_")
             .trim('_')
             .take(MAX_LENGTH - 4)
-        return if (base.length >= MIN_LENGTH) base else "dancer"
+        return if (base.length >= MIN_LENGTH) base else "member"
     }
 
     /** [base] with a number on the end, kept within [MAX_LENGTH], for when [base] is taken. */

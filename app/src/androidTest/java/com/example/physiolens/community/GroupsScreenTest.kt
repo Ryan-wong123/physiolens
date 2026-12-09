@@ -64,14 +64,12 @@ class GroupsScreenTest {
 
     private fun setScreen(
         pendingInviteCode: String? = null,
-        onInviteHandled: () -> Unit = {},
-        onOpenDance: (String) -> Unit = {}
+        onInviteHandled: () -> Unit = {}
     ) {
         composeRule.setContent {
             GroupsScreen(
                 profile = fx.profile,
                 vm = vm,
-                onOpenDance = onOpenDance,
                 pendingInviteCode = pendingInviteCode,
                 onInviteHandled = onInviteHandled
             )
@@ -278,7 +276,7 @@ class GroupsScreenTest {
         composeRule.onNodeWithTag("groupsTab_discover").performClick()
 
         waitForTextExists("No public groups yet")
-        composeRule.onNodeWithText("Start one and invite your dance friends.").assertIsDisplayed()
+        composeRule.onNodeWithText("Start one and invite people on the same recovery path.").assertIsDisplayed()
     }
 
     @Test

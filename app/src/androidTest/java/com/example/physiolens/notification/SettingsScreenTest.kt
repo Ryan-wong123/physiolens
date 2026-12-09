@@ -15,7 +15,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.physiolens.core.viewmodel.AppViewModel
-import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
@@ -80,7 +79,6 @@ class SettingsScreenTest {
         authRepository = authRepo,
         retryUploader = mockk<AutoRetryUploaderService>(relaxed = true),
         settings = settings,
-        danceLibraryRepository = mockk<DanceLibraryRepository>(relaxed = true),
         reminderScheduler = scheduler,
         pushTokens = mockk<PushTokens>(relaxed = true)
     )
@@ -109,7 +107,8 @@ class SettingsScreenTest {
     ) {
         if (!::vm.isInitialized) vm = newViewModel()
         composeRule.setContent {
-            SettingsScreen(appViewModel = vm, profile = p, onBack = onBack, onLogout = onLogout)
+            // The export card needs Hilt; its logic is covered by DataExportRepositoryTest.
+            SettingsScreen(appViewModel = vm, profile = p, onBack = onBack, onLogout = onLogout, dataExport = {})
         }
     }
 

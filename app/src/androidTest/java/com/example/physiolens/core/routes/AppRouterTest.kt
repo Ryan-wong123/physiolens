@@ -32,7 +32,6 @@ import com.example.physiolens.core.viewmodel.AppViewModel
 import com.example.physiolens.core.BottomNavItem
 import com.example.physiolens.core.viewmodel.Screen
 import com.example.physiolens.firebase.UserRole
-import com.example.physiolens.dancelibrarylist.repository.DanceLibraryRepository
 import com.example.physiolens.firebase.AutoRetryUploaderService
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.repository.FirebaseAuthRepository
@@ -99,7 +98,6 @@ class AppRouterTest {
         authRepository = authRepo,
         retryUploader = mockk<AutoRetryUploaderService>(relaxed = true),
         settings = settings,
-        danceLibraryRepository = mockk<DanceLibraryRepository>(relaxed = true),
         reminderScheduler = mockk<ReminderScheduler>(relaxed = true),
         pushTokens = mockk<PushTokens>(relaxed = true)
     )
@@ -238,14 +236,8 @@ class AppRouterTest {
     }
 
     @Test
-    fun bottomBar_isHiddenOnAuthAndPracticeScreens() {
+    fun bottomBar_isHiddenOnAuthScreen() {
         setNavigation(start = Screen.AUTH)
-        composeRule.onAllNodesWithTag("floatingBottomBar").assertCountEquals(0)
-    }
-
-    @Test
-    fun bottomBar_isHiddenWhilePractising() {
-        setNavigation(start = Screen.DANCE_PRACTICE)
         composeRule.onAllNodesWithTag("floatingBottomBar").assertCountEquals(0)
     }
 
@@ -256,8 +248,8 @@ class AppRouterTest {
     }
 
     @Test
-    fun bottomBar_staysVisibleOnWeeklyChallenges() {
-        setNavigation(start = Screen.WEEKLY_CHALLENGES)
+    fun bottomBar_staysVisibleOnMyTherapist() {
+        setNavigation(start = Screen.MY_THERAPIST)
         composeRule.onNodeWithTag("floatingBottomBar").assertIsDisplayed()
     }
 
@@ -345,9 +337,9 @@ class AppRouterTest {
 
     @Test
     fun screenBackTargets_matchTheNavigationHierarchy() {
-        listOf(Screen.DANCE_PRACTICE, Screen.UPLOAD, Screen.COMMUNITY, Screen.LEADERBOARD, Screen.PROFILE)
+        listOf(Screen.COMMUNITY, Screen.LEADERBOARD, Screen.PROFILE, Screen.EXERCISES, Screen.PROGRESS)
             .forEach { assertEquals("$it", Screen.HOME, it.backTarget) }
-        listOf(Screen.SETTINGS, Screen.WEEKLY_CHALLENGES)
+        listOf(Screen.SETTINGS, Screen.MY_THERAPIST)
             .forEach { assertEquals("$it", Screen.PROFILE, it.backTarget) }
         assertNull(Screen.HOME.backTarget)
         assertNull(Screen.AUTH.backTarget)
@@ -389,12 +381,11 @@ class AppRouterTest {
         coEvery { authRepo.getCurrentUserProfile() } returns profile
         val vm = readyViewModel()
 
-        vm.openUpload(); assertEquals(Screen.UPLOAD, vm.uiState.value.screen)
         vm.openCommunity(); assertEquals(Screen.COMMUNITY, vm.uiState.value.screen)
         vm.openLeaderboard(); assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
         vm.openProfile(); assertEquals(Screen.PROFILE, vm.uiState.value.screen)
         vm.openSettings(); assertEquals(Screen.SETTINGS, vm.uiState.value.screen)
-        vm.openWeeklyChallenges(); assertEquals(Screen.WEEKLY_CHALLENGES, vm.uiState.value.screen)
+        vm.openMyTherapist(); assertEquals(Screen.MY_THERAPIST, vm.uiState.value.screen)
         vm.backToHome(); assertEquals(Screen.HOME, vm.uiState.value.screen)
     }
 
@@ -414,11 +405,11 @@ class AppRouterTest {
     }
 
     @Test
-    fun navigateBack_fromWeeklyChallenges_returnsToProfile() {
+    fun navigateBack_fromMyTherapist_returnsToProfile() {
         coEvery { authRepo.getCurrentUserProfile() } returns profile
         val vm = readyViewModel()
 
-        vm.openWeeklyChallenges()
+        vm.openMyTherapist()
 
         assertTrue(vm.navigateBack())
         assertEquals(Screen.PROFILE, vm.uiState.value.screen)

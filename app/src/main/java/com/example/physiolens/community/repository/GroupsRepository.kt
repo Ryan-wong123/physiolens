@@ -17,9 +17,8 @@ import com.example.physiolens.community.invitationId
 import com.example.physiolens.community.isValidGroupName
 import com.example.physiolens.core.VideoFrames
 import com.example.physiolens.core.putFileWithProgress
-import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
-import com.example.physiolens.videouploads.VideoCompressor
+import com.example.physiolens.core.media.VideoCompressor
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
@@ -43,7 +42,7 @@ import javax.inject.Singleton
  * Firestore layout (see firestore.rules):
  * - groups/{groupId}: name, description, visibility, owner, memberCount (server), inviteCode (private)
  * - groups/{groupId}/members/{uid}: role owner|member
- * - groups/{groupId}/posts/{postId}: text, a shared dance, or a group-only video
+ * - groups/{groupId}/posts/{postId}: text or a group-only video (old "dance" posts read as text)
  * - groups/{groupId}/posts/{postId}/replies/{replyId}
  * - groupInvites/{code}: groupId, so a code opens a private group
  * Group-only videos live in Storage at groupVideos/{uid}/ and groupThumbnails/{uid}/.
@@ -359,19 +358,6 @@ class GroupsRepository @Inject constructor(
         ref.set(postData(ref.id, author, body, GroupPostKind.TEXT)).await()
     }
 
-    /** Shares one of the author's public dances (from the main feed) in the group. */
-    suspend fun createDancePost(groupId: String, author: Author, body: String, dance: DanceLibraryModel): Result<Unit> =
-        runCatching {
-            val ref = groupRef(groupId).collection(POSTS).document()
-            val data = postData(ref.id, author, body, GroupPostKind.DANCE) + mapOf(
-                "danceId" to dance.danceId,
-                "danceTitle" to dance.title,
-                "videoUrl" to dance.videoUrl,
-                "thumbnailUrl" to dance.thumbnailUrl.ifBlank { null }
-            )
-            ref.set(data).await()
-        }
-
     /**
      * Uploads a video for this group only: compressed to 720p when that makes
      * it smaller, plus a cover thumbnail, then posts it.
@@ -547,8 +533,6 @@ class GroupsRepository @Inject constructor(
             photoUrl = getString("photoUrl"),
             body = body,
             kind = kind,
-            danceId = getString("danceId"),
-            danceTitle = getString("danceTitle"),
             videoUrl = getString("videoUrl"),
             thumbnailUrl = getString("thumbnailUrl"),
             storagePath = getString("storagePath"),

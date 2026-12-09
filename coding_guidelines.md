@@ -1,14 +1,10 @@
 # PhysioLens Coding Guidelines
 
-The app is being revamped from a dance-learning app (formerly "Chorevo") into a
-self-guided physiotherapy app; see `specs/001-physio-self-guided-rehab/` for the
-current spec, plan and tasks. Until that migration lands, the sections below
-(package list, dance/AR-specific rules) describe the app as it exists in the
-code today, including packages such as `danceactivity` and `dancelibrarylist`
-that are scheduled for retirement per `tasks.md` Phase 13. New feature work
-should follow the package names in `plan.md`'s Source Code tree (`exercise`,
-`program`, `progress`, `safety`, `therapist`) instead of adding to the dance
-packages.
+PhysioLens is a self-guided physiotherapy app. The requirements, design and
+task list are in `specs/001-physio-self-guided-rehab/` (`spec.md`, `plan.md`,
+`tasks.md`), and the project principles in `.specify/memory/constitution.md`.
+These guidelines cover how code is written; where they disagree with the
+constitution or the plan, those win.
 
 ## 1. Project Defaults
 
@@ -25,16 +21,20 @@ packages.
 
 Keep new code near the feature it supports:
 
-- `core`: app-wide navigation, shared UI helpers, camera/player infrastructure, database setup, Hilt modules.
-- `analytics`: analytics models, repository, ViewModel, and dashboard UI.
-- `danceactivity`: AR practice, scoring submission, sessions, streaks, achievements, and points.
-- `dancelibrarylist`: dance feed/list models, repository, ViewModel, and UI.
-- `firebase`: authentication, profile, retry upload service, and related screens.
-- `leaderboard`: leaderboard models, repository, ViewModel, and UI.
-- `notification`: reminder settings, scheduling, receivers, channels, and settings UI.
+- `core`: app-wide navigation, shared UI helpers, camera/player infrastructure, database setup, Hilt modules, telemetry.
+- `exercise`: exercise library and detail, the live session controller, pose detector, audio cues, education cards.
+- `program`: programs, enrollments, schedule resolution, today's plan.
+- `progress`: pain logs, consistency streaks, the progress screen, data export.
+- `safety`: safety notice, recovery context, pain-stop flow.
+- `therapist`: verification, exercise and program authoring, the reference generation worker, patient links, program assignment.
+- `community`: groups, comments, reports and moderation.
+- `leaderboard`: the opt-in consistency board.
+- `notification`: reminder settings, scheduling, receivers, channels, push tokens, and settings UI.
+- `firebase`: authentication, onboarding, profile, usernames, and related screens.
 - `posedetection`: MediaPipe integration, pose template models, serialization, tracking, and similarity evaluation.
-- `videouploads`: upload UI, upload ViewModel/state, compression, repository, and template generation worker.
 - `ui/theme`: colors, typography, and app theme.
+
+The dance packages from the app's earlier version (`danceactivity`, `dancelibrarylist`, `analytics`, `weeklychallenge`, `videouploads`) were deleted in `tasks.md` T134; don't bring dance features back. Video capture and compression helpers now live in `core/media/`.
 
 When adding a feature, prefer a small model/repository/ViewModel/UI grouping inside the relevant feature package over placing feature behavior in `MainActivity` or `AppViewModel`.
 
@@ -96,13 +96,14 @@ val uiState: StateFlow<MyUiState> = _uiState.asStateFlow()
 - Keep Firestore writes compatible with `firestore.rules`.
 - Use `SetOptions.merge()` for partial metadata updates where overwriting full documents would be risky.
 - Store large pose templates in Storage, not inline Firestore documents.
-- Preserve ownership fields such as `uid`, `educatorUid`, and `danceId` during updates.
+- Preserve ownership and link fields such as `uid`, `authorUid`, `therapistUid` and `patientUid` during updates.
+- Never put health data (pain, body areas, conditions, scores) in logs, analytics events or notification text (constitution principle II).
 - Do not trust client-only scores for future official ranking or monetized features without server-side verification.
 - Keep `google-services.json` environment-specific and avoid committing secret backend credentials.
 
 ## 9. Local Persistence Guidelines
 
-- Practice sessions should be inserted into Room before cloud upload.
+- Exercise sessions and pain logs are inserted into Room before cloud upload.
 - Preserve the `synced` flag semantics: `false` means retry is still needed.
 - Every Room schema change: bump the version, add a `Migration` in `DatabaseModule`, and commit the new schema JSON that the build writes to `app/schemas`. There is no destructive fallback.
 - Keep DAO methods small and explicit.
@@ -116,8 +117,8 @@ val uiState: StateFlow<MyUiState> = _uiState.asStateFlow()
 - Treat all landmark arrays as `x, y, z, visibility` groups.
 - For hands, expect 21 landmarks per hand, flattened as `21 * 4` values.
 - Do not store, render, score, or upload face landmarks for the pose + hands upgrade.
-- Keep scoring changes covered by tests because small math changes can affect analytics, achievements, and leaderboards.
-- Avoid storing raw learner practice video unless a future privacy review explicitly requires it.
+- Keep scoring changes covered by tests because small math changes affect form feedback, progress and what a therapist sees.
+- Never store or upload camera frames from a patient's session; only scores leave the phone.
 
 ## 11. Error Handling
 
@@ -158,6 +159,14 @@ gradlew.bat connectedDebugAndroidTest
 gradlew.bat assembleDebug assembleRelease
 ```
 
+When a change touches `functions/`, `firestore.rules`, `storage.rules` or `scripts/migrate-dance/`, also run:
+
+```bash
+cd functions && npm test                # Cloud Functions (in-memory fakes)
+cd rules-tests && npm test              # rules, on the Firebase emulators
+cd functions && npm run test:migration  # dance data migration, on its own emulators
+```
+
 ## 13. Pull Request Checklist
 
 - The feature follows existing package boundaries.
@@ -169,7 +178,9 @@ gradlew.bat assembleDebug assembleRelease
 - Unit or instrumentation tests cover risky logic.
 - The app builds locally or in CI.
 
-## 14. Multi-Dancer AI Coding Guidelines
+## 14. Multi-Person Detection Guidelines (`posedetection/`)
+
+These rules apply to the YOLO detection and tracking pipeline in `posedetection/`, which `VideoPoseTemplateGenerator` uses to turn a therapist's demo video into an exercise reference. Some types still carry their original names (`DancerTracker`, `ByteTrackDancerTracker`); "dancer" below means the person being tracked.
 
 ### Interfaces First
 
@@ -210,7 +221,7 @@ interface CropPoseEstimator
 - Expand dancer boxes with padding to avoid cutting off hands, fingers, and feet.
 - For hand-enabled uploaded-video high-recall analysis, use `person_detector_yolo.tflite` to locate/track dancers and `holistic_landmarker.task` on each padded dancer crop to extract pose + left/right hands.
 - Use `pose_landmarker_full.task` only as the body-only fallback when Holistic initialization/crop inference fails or hand mode is disabled.
-- Keep `pose_landmarker_lite.task` as the live camera body-only fallback.
+- Live exercise feedback uses `pose_landmarker_full.task` (body-only) in `exercise/ExercisePoseDetector.kt`; it does not go through this pipeline.
 - Remap both pose and hand landmarks from crop coordinates back to full-frame normalized coordinates.
 - Always close `PoseLandmarkerHelper`, `HolisticLandmarkerHelper`, and detector resources.
 
@@ -236,7 +247,7 @@ Use instrumentation tests only where Android bitmap/model runtime behavior is re
 
 ## 15. Pose + Hands Holistic Coding Guidelines
 
-This section is the active guidance for adding hand/finger awareness to live AR practice and hand-enabled uploaded-video template generation.
+These rules apply to the pose + hands code in `posedetection/` (`HolisticLandmarkerHelper`, hand-enabled template generation). Live exercise feedback (`exercise/ExercisePoseDetector.kt`) is body-only and uses `pose_landmarker_full.task`; treat the live-practice rules below as applying only if hands are added to it.
 
 ### Model and Helper Rules
 
@@ -279,7 +290,7 @@ Rules:
 - Normalize hand landmarks relative to the wrist before comparing finger shape.
 - Score left and right hands independently when possible.
 - Skip hand scoring when the reference hand is missing.
-- Surface visibility feedback when the reference expects a hand but the learner hand is missing.
+- Surface visibility feedback when the reference expects a hand but the patient's hand is missing.
 - Keep final score body-only unless reliable hand reference data exists.
 
 

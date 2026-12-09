@@ -91,4 +91,4 @@ fun AppNavigationRoute(
 }
 
 /** Hides shared navigation on immersive screens that need the full viewport. */
-private fun Screen.shouldShowBottomBar(): Boolean = this != Screen.AUTH && this != Screen.DANCE_PRACTICE
+private fun Screen.shouldShowBottomBar(): Boolean = this != Screen.AUTH
