@@ -221,9 +221,9 @@ exports.groupCleanup = onDocumentDeleted(
 const leaderboard = require("./leaderboard");
 
 /**
- * The leaderboard is opt-in and shows consistency only (spec FR-114). Opting in creates the person's
- * entry (username and habit numbers); opting out, or having no username, removes it. This replaces the
- * dance leaderboard's name-and-photo refresh (rewardsFromSession was removed in T135).
+ * The leaderboard is joined by default and shows consistency only (spec FR-114). A person with a username
+ * has an entry (username and habit numbers); leaving, or having no username, removes it. This replaces the
+ * dance leaderboard's name-and-photo refresh (pointsFromSession was removed in T135).
  */
 exports.leaderboardFromProfile = onDocumentWritten(
   { document: "users/{uid}", region: "us-central1" },
@@ -491,6 +491,7 @@ const { requireTherapist } = require("./roles");
 const links = require("./links");
 const summaries = require("./summaries");
 const consistency = require("./consistency");
+const rewards = require("./rewards");
 const painAlerts = require("./painAlert");
 
 /** A verified therapist creates a 7-day invitation code. */
@@ -551,6 +552,8 @@ exports.weeklyGoals = onCall({ region: "us-central1", enforceAppCheck: true, inv
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
   const status = await consistency.recompute(getFirestore(), uid, Date.now());
+  // The week's days and points follow the same clock, so a new week resets them here too.
+  await rewards.recompute(getFirestore(), uid, Date.now());
   return { status };
 });
 
@@ -561,6 +564,16 @@ exports.consistencyFromSession = onDocumentWritten(
     if (!createdOrDeleted(event)) return;
     const out = await consistency.recompute(getFirestore(), event.params.uid, Date.now());
     logger.info("Consistency recomputed", { patientUid: event.params.uid, out });
+  }
+);
+
+/** A session was saved or deleted: rebuild the person's points, badges and week (T166). */
+exports.pointsFromSession = onDocumentWritten(
+  { document: "users/{uid}/exerciseSessions/{sessionId}", region: "us-central1" },
+  async (event) => {
+    if (!createdOrDeleted(event)) return;
+    const out = await rewards.recompute(getFirestore(), event.params.uid, Date.now());
+    logger.info("Rewards recomputed", { out });
   }
 );
 

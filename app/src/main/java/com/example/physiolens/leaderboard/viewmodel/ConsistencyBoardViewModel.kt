@@ -3,6 +3,7 @@ package com.example.physiolens.leaderboard.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.physiolens.leaderboard.BoardEntry
+import com.example.physiolens.leaderboard.BoardMetric
 import com.example.physiolens.leaderboard.BoardRanking
 import com.example.physiolens.leaderboard.BoardStat
 import com.example.physiolens.leaderboard.BoardStore
@@ -17,17 +18,15 @@ import javax.inject.Inject
 
 data class BoardUiState(
     val loading: Boolean = true,
-    val optedIn: Boolean = false,
     /** Taking part needs a username, because that is all other people see (FR-110). */
     val hasUsername: Boolean = false,
     val entries: List<BoardEntry> = emptyList(),
-    val working: Boolean = false,
-    val message: String? = null
+    val metric: BoardMetric = BoardMetric.STREAK,
 ) {
     val me: BoardEntry? get() = entries.firstOrNull { it.isMe }
 }
 
-/** Opt in or out and see the consistency board (FR-114). Off until the person chooses. */
+/** The consistency board (FR-114): everyone with a username is on it. */
 @HiltViewModel
 class ConsistencyBoardViewModel @Inject constructor(private val store: BoardStore) : ViewModel() {
     private val _state = MutableStateFlow(BoardUiState())
@@ -44,29 +43,17 @@ class ConsistencyBoardViewModel @Inject constructor(private val store: BoardStor
         jobs.forEach { it.cancel() }
         jobs = listOf(
             viewModelScope.launch {
-                store.optedIn(uid).collect { on -> _state.update { it.copy(optedIn = on, loading = false) } }
-            },
-            viewModelScope.launch {
                 store.entries().collect { list ->
                     stats = list
-                    _state.update { it.copy(entries = BoardRanking.rank(list, uid), loading = false) }
+                    _state.update { it.copy(entries = BoardRanking.rank(list, uid, it.metric), loading = false) }
                 }
             }
         )
     }
 
-    fun setOptIn(on: Boolean) {
-        if (on && !_state.value.hasUsername) {
-            _state.update { it.copy(message = "Choose a username in your profile first. It is the only name others see.") }
-            return
-        }
-        _state.update { it.copy(working = true, message = null) }
-        viewModelScope.launch {
-            store.setOptIn(uid, on)
-                .onSuccess { _state.update { it.copy(working = false, optedIn = on) } }
-                .onFailure { _state.update { it.copy(working = false, message = "Could not save your choice. Try again.") } }
-        }
+    /** Re-ranks the same entries by [metric]. */
+    fun setMetric(metric: BoardMetric) {
+        _state.update { it.copy(metric = metric, entries = BoardRanking.rank(stats, uid, metric)) }
     }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
 }

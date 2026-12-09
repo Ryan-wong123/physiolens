@@ -150,48 +150,29 @@ class ExerciseSocialViewModelTest {
         assertTrue(vm.state.value.reported.isEmpty())
     }
 
-    // ── The opt-in board ────────────────────────────────────────────────────
+    // ── The board ────────────────────────────────────────────────────────────
 
     private class FakeBoard : BoardStore {
-        val opt = MutableStateFlow(false)
         val list = MutableStateFlow(listOf(BoardStat("u2", "bob", 4, 6, 2, 3)))
-        var fail = false
         override fun entries(): Flow<List<BoardStat>> = list
-        override fun optedIn(uid: String): Flow<Boolean> = opt
-        override suspend fun setOptIn(uid: String, on: Boolean): Result<Unit> =
-            if (fail) Result.failure(RuntimeException("x")) else { opt.value = on; Result.success(Unit) }
     }
 
-    @Test fun board_isOffUntilThePersonJoinsAndTheyCanLeave() = runTest(dispatcher) {
+    @Test fun board_showsEveryoneWithAUsername_andMarksTheCurrentPerson() = runTest(dispatcher) {
         val board = FakeBoard()
+        board.list.value = listOf(BoardStat("u2", "bob", 4, 6, 2, 3), BoardStat("u1", "ann", 7, 7, 3, 5))
         val vm = ConsistencyBoardViewModel(board)
         vm.bind("u1", hasUsername = true); advanceUntilIdle()
-        assertFalse(vm.state.value.optedIn)
+        assertEquals(listOf("ann", "bob"), vm.state.value.entries.map { it.username })
+        assertEquals("ann", vm.state.value.me?.username)
+        assertFalse(vm.state.value.loading)
+    }
+
+    @Test fun board_canBeRankedByThisWeek() = runTest(dispatcher) {
+        val vm = ConsistencyBoardViewModel(FakeBoard())
+        vm.bind("u1", hasUsername = true); advanceUntilIdle()
+        assertEquals(com.example.physiolens.leaderboard.BoardMetric.STREAK, vm.state.value.metric)
+        vm.setMetric(com.example.physiolens.leaderboard.BoardMetric.THIS_WEEK); advanceUntilIdle()
+        assertEquals(com.example.physiolens.leaderboard.BoardMetric.THIS_WEEK, vm.state.value.metric)
         assertEquals(listOf("bob"), vm.state.value.entries.map { it.username })
-        assertNull(vm.state.value.me)
-        vm.setOptIn(true); advanceUntilIdle()
-        assertTrue(vm.state.value.optedIn)
-        vm.setOptIn(false); advanceUntilIdle()
-        assertFalse(vm.state.value.optedIn)
-        assertFalse(board.opt.value)
-    }
-
-    @Test fun board_cannotBeJoinedWithoutAUsername() = runTest(dispatcher) {
-        val board = FakeBoard()
-        val vm = ConsistencyBoardViewModel(board)
-        vm.bind("u1", hasUsername = false); advanceUntilIdle()
-        vm.setOptIn(true); advanceUntilIdle()
-        assertFalse(board.opt.value)
-        assertTrue(vm.state.value.message!!.contains("username"))
-    }
-
-    @Test fun board_failureToSaveLeavesTheChoiceUnchanged() = runTest(dispatcher) {
-        val board = FakeBoard().also { it.fail = true }
-        val vm = ConsistencyBoardViewModel(board)
-        vm.bind("u1", true); advanceUntilIdle()
-        vm.setOptIn(true); advanceUntilIdle()
-        assertFalse(vm.state.value.optedIn)
-        assertEquals("Could not save your choice. Try again.", vm.state.value.message)
-        assertFalse(vm.state.value.working)
     }
 }

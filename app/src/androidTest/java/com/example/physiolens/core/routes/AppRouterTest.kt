@@ -174,7 +174,6 @@ class AppRouterTest {
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }
         composeRule.onAllNodesWithTag("bottomNav_UPLOAD").assertCountEquals(0)
-        composeRule.onAllNodesWithTag("bottomNav_LEADERBOARD").assertCountEquals(0)
     }
 
     @Test
@@ -244,12 +243,6 @@ class AppRouterTest {
     @Test
     fun bottomBar_staysVisibleOnProfileSubScreens() {
         setNavigation(start = Screen.SETTINGS)
-        composeRule.onNodeWithTag("floatingBottomBar").assertIsDisplayed()
-    }
-
-    @Test
-    fun bottomBar_staysVisibleOnMyTherapist() {
-        setNavigation(start = Screen.MY_THERAPIST)
         composeRule.onNodeWithTag("floatingBottomBar").assertIsDisplayed()
     }
 
@@ -337,9 +330,9 @@ class AppRouterTest {
 
     @Test
     fun screenBackTargets_matchTheNavigationHierarchy() {
-        listOf(Screen.COMMUNITY, Screen.LEADERBOARD, Screen.PROFILE, Screen.EXERCISES, Screen.PROGRESS)
+        listOf(Screen.COMMUNITY, Screen.PROFILE, Screen.EXERCISES, Screen.PROGRESS)
             .forEach { assertEquals("$it", Screen.HOME, it.backTarget) }
-        listOf(Screen.SETTINGS, Screen.MY_THERAPIST)
+        listOf(Screen.SETTINGS)
             .forEach { assertEquals("$it", Screen.PROFILE, it.backTarget) }
         assertNull(Screen.HOME.backTarget)
         assertNull(Screen.AUTH.backTarget)
@@ -382,10 +375,8 @@ class AppRouterTest {
         val vm = readyViewModel()
 
         vm.openCommunity(); assertEquals(Screen.COMMUNITY, vm.uiState.value.screen)
-        vm.openLeaderboard(); assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
         vm.openProfile(); assertEquals(Screen.PROFILE, vm.uiState.value.screen)
         vm.openSettings(); assertEquals(Screen.SETTINGS, vm.uiState.value.screen)
-        vm.openMyTherapist(); assertEquals(Screen.MY_THERAPIST, vm.uiState.value.screen)
         vm.backToHome(); assertEquals(Screen.HOME, vm.uiState.value.screen)
     }
 
@@ -402,17 +393,6 @@ class AppRouterTest {
         // Home is a root: the system handles back.
         assertFalse(vm.navigateBack())
         assertEquals(Screen.HOME, vm.uiState.value.screen)
-    }
-
-    @Test
-    fun navigateBack_fromMyTherapist_returnsToProfile() {
-        coEvery { authRepo.getCurrentUserProfile() } returns profile
-        val vm = readyViewModel()
-
-        vm.openMyTherapist()
-
-        assertTrue(vm.navigateBack())
-        assertEquals(Screen.PROFILE, vm.uiState.value.screen)
     }
 
     @Test

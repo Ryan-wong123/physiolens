@@ -24,16 +24,25 @@ test("leaderboardFromProfile is wired to the opt-in rules: in creates, out remov
   await idx.leaderboardFromProfile(profileEvent(c, ON, undefined)); // account deleted
 });
 
-test("leaderboardFromProfile never writes for someone who is not opted in", async () => {
+test("leaderboardFromProfile writes nothing when nothing relevant changed, and nothing for someone who left", async (t) => {
+  h.freezeTime(t, NOW);
   const c = h.reset();
   await idx.leaderboardFromProfile(profileEvent(c, { displayName: "A" }, { displayName: "B" }));
-  await idx.leaderboardFromProfile(profileEvent(c, undefined, { displayName: "New", username: "new_one" }));
   assert.deepEqual(c.db.log, []);
+  await idx.leaderboardFromProfile(profileEvent(c, undefined, { displayName: "Gone", username: "gone_one", leaderboardOptIn: false }));
+  assert.equal(c.db.has("leaderboardStats/u1"), false);
 });
 
-test("leaderboardFromConsistency refreshes an opted-in entry and ignores everyone else", async (t) => {
+test("leaderboardFromProfile: a new person with a username is on the board without choosing", async (t) => {
   h.freezeTime(t, NOW);
-  const c = h.reset({ docs: { "users/u1": ON, "users/u1/consistency/current": { streak: 6 }, "users/u2": { username: "bob" }, "users/u2/consistency/current": { streak: 9 } } });
+  const c = h.reset({ docs: { "users/u1": { displayName: "New", username: "new_one" } } });
+  await idx.leaderboardFromProfile(profileEvent(c, undefined, { displayName: "New", username: "new_one" }));
+  assert.equal(c.db.data("leaderboardStats/u1").username, "new_one");
+});
+
+test("leaderboardFromConsistency refreshes the entry of everyone on the board and ignores those who left", async (t) => {
+  h.freezeTime(t, NOW);
+  const c = h.reset({ docs: { "users/u1": ON, "users/u1/consistency/current": { streak: 6 }, "users/u2": { username: "bob", leaderboardOptIn: false }, "users/u2/consistency/current": { streak: 9 } } });
   await idx.leaderboardFromConsistency(h.change(c.db, "users/u1/consistency/current", {}, { streak: 6 }, { uid: "u1", docId: "current" }));
   await idx.leaderboardFromConsistency(h.change(c.db, "users/u2/consistency/current", {}, { streak: 9 }, { uid: "u2", docId: "current" }));
   assert.equal(c.db.data("leaderboardStats/u1").streak, 6);

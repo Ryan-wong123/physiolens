@@ -75,8 +75,8 @@ import com.example.physiolens.ui.theme.PhysioLensTheme
 import com.example.physiolens.ui.theme.PillShape
 
 /**
- * Groups tab: the user's groups and public groups to discover, with create
- * and join-by-code. Opening a group shows [GroupDetailScreen].
+ * Community tab: the consistency board (first tab, [board]), the user's groups and public groups to
+ * discover, with create and join-by-code. Opening a group shows [GroupDetailScreen].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +84,8 @@ fun GroupsScreen(
     profile: UserProfile,
     vm: GroupsViewModel,
     pendingInviteCode: String? = null,
-    onInviteHandled: () -> Unit = {}
+    onInviteHandled: () -> Unit = {},
+    board: @Composable () -> Unit = {}
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -161,7 +162,7 @@ fun GroupsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (state.tab != GroupsTab.BOARD) ExtendedFloatingActionButton(
                 onClick = { showCreate = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("New group") },
@@ -188,6 +189,12 @@ fun GroupsScreen(
                 }
             ) {
                 Tab(
+                    selected = state.tab == GroupsTab.BOARD,
+                    onClick = { vm.selectTab(GroupsTab.BOARD) },
+                    text = { Text("Board") },
+                    modifier = Modifier.testTag("groupsTab_board")
+                )
+                Tab(
                     selected = state.tab == GroupsTab.MY_GROUPS,
                     onClick = { vm.selectTab(GroupsTab.MY_GROUPS) },
                     text = {
@@ -210,6 +217,7 @@ fun GroupsScreen(
             }
 
             when (state.tab) {
+                GroupsTab.BOARD -> board()
                 GroupsTab.MY_GROUPS -> MyGroupsList(
                     state = state,
                     onOpen = vm::openGroup,

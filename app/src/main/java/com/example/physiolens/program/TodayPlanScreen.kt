@@ -138,7 +138,7 @@ fun TodayPlanScreen(
         // A therapist's plan is changed by the therapist; the person ends it by ending the link.
         if (enrollment.isTherapistAssigned) {
             Text(
-                "Your physiotherapist manages this plan. You can end the link under Profile, My therapist.",
+                "Your physiotherapist manages this plan. You can end the link under Profile, Therapist.",
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("therapistManaged")
             )
             return@Column

@@ -42,7 +42,6 @@ import com.example.physiolens.core.LocalFloatingBarInset
 import com.example.physiolens.exercise.ExercisesRoute
 import com.example.physiolens.progress.ProgressRoute
 import com.example.physiolens.program.ProgramHomeRoute
-import com.example.physiolens.therapist.PatientLinkRoute
 import com.example.physiolens.therapist.TherapistContentRoute
 import com.example.physiolens.therapist.TherapistPatientsRoute
 import com.example.physiolens.core.routes.AuthRoute
@@ -56,7 +55,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.example.physiolens.core.routes.LeaderboardRoute
 import com.example.physiolens.core.routes.ProfileSectionRoute
 import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.safety.SafetyNoticeScreen
@@ -286,15 +284,6 @@ private fun AppRouteContent(
 
                 // Phase 7 (US9): link with patients, assign programs, see consented summaries.
                 Screen.MY_PATIENTS -> TherapistPatientsRoute(uid = uid)
-
-                Screen.MY_THERAPIST -> PatientLinkRoute(uid = uid)
-
-                Screen.LEADERBOARD -> {
-                    LeaderboardRoute(
-                        myUid = uid,
-                        hasUsername = !profile.username.isNullOrBlank()
-                    )
-                }
 
                 Screen.PROFILE, Screen.SETTINGS -> {
                     ProfileSectionRoute(

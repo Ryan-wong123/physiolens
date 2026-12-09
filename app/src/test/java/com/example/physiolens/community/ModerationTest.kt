@@ -86,6 +86,16 @@ class ModerationTest {
         assertFalse(ranked.single { it.uid == "a" }.isMe)
     }
 
+    @Test fun ranking_byThisWeek_ordersByWeekThenStreakThenName_andSharesTies() {
+        val ranked = BoardRanking.rank(
+            listOf(stat("a", "ann", 9, 1), stat("b", "bob", 2, 4), stat("c", "cat", 5, 4), stat("d", "dan", 5, 4)),
+            myUid = "a",
+            metric = com.example.physiolens.leaderboard.BoardMetric.THIS_WEEK
+        )
+        assertEquals(listOf("c", "d", "b", "a"), ranked.map { it.uid })
+        assertEquals(listOf(1, 1, 3, 4), ranked.map { it.rank })
+    }
+
     @Test fun ranking_leavesOutEntriesWithoutAUsername() {
         val ranked = BoardRanking.rank(listOf(stat("a", "", 9), stat("b", "bob", 1)), myUid = "x")
         assertEquals(listOf("b"), ranked.map { it.uid })

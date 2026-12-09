@@ -6,51 +6,119 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Healing
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.physiolens.progress.ConsistencyCardHost
+import com.example.physiolens.exercise.ExerciseSessionRecord
+import com.example.physiolens.firebase.viewmodel.ProfileUiState
+import com.example.physiolens.progress.ALL_BADGES
+import com.example.physiolens.progress.AchievementLevel
+import com.example.physiolens.progress.PainLogRecord
+import com.example.physiolens.progress.levelForPoints
+import com.example.physiolens.progress.nextLevelForPoints
+import com.example.physiolens.ui.theme.PhysioLensTheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * The signed-in person's profile: name, photo and email, their own consistency
- * (FR-051, FR-052), and the way to the optional consistency board (FR-114) and,
- * for patients, to "My therapist" (US9). Settings and sign-out are in the header.
- *
- * [consistency] draws the consistency card; tests replace it because the real
- * card gets its view model from Hilt.
+ * The sections under the stats. They are the old profile's tabs with exercise wording: a
+ * physiotherapist's exercises (was Uploads), private ones, liked exercises, activity and patients
+ * (was Learners); a patient has liked exercises, activity and pain entries.
  */
+private enum class ProfileTab(val title: String, val icon: ImageVector) {
+    PUBLIC("Exercises", Icons.Outlined.GridView),
+    PRIVATE("Private", Icons.Outlined.Lock),
+    LIKED("Liked", Icons.Outlined.FavoriteBorder),
+    ACTIVITY("Activity", Icons.Outlined.Insights),
+    PAIN("Pain", Icons.Outlined.Healing),
+    THERAPIST("Therapist", Icons.Outlined.Person),
+    PATIENTS("Patients", Icons.Outlined.Groups);
+
+    companion object {
+        fun forRole(role: UserRole): List<ProfileTab> =
+            if (role == UserRole.THERAPIST) listOf(PUBLIC, PRIVATE, LIKED, ACTIVITY, PATIENTS)
+            else listOf(LIKED, ACTIVITY, PAIN, THERAPIST)
+    }
+}
+
+/**
+ * The signed-in person's profile: name, photo and email, a few numbers about their own activity,
+ * the week's streak and their points and level (FR-051, FR-052) and, for patients, a Therapist tab to link
+ * with a physiotherapist (US9). The consistency board is in Community, not here. Settings and sign-out
+ * are in the header.
+ *
+ * A patient sees their sessions, streak and pain entries; a physiotherapist sees their exercises,
+ * programs and linked patients. [state] holds those numbers and lists.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserProfileScreen(
     profile: UserProfile,
     onLogout: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenMyTherapist: (() -> Unit)? = null,
-    onOpenBoard: (() -> Unit)? = null,
-    consistency: @Composable (Modifier) -> Unit = { modifier -> ConsistencyCardHost(uid = profile.uid, modifier = modifier) }
+    state: ProfileUiState = ProfileUiState(role = profile.role),
+    /** The patient's link with a physiotherapist, shown in the Therapist tab. */
+    therapist: @Composable () -> Unit = {},
 ) {
+    val accent = PhysioLensTheme.colors.accent
     val secondaryTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val isTherapist = profile.role == UserRole.THERAPIST
+    val tabs = ProfileTab.forRole(profile.role)
+    var selected by remember(profile.role) { mutableStateOf(tabs.first()) }
     val name = profile.displayName?.ifBlank { "User" } ?: "User"
     val email = profile.email ?: "-"
 
@@ -91,7 +159,8 @@ fun UserProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ProfileAvatar(photoUrl = profile.photoUrl)
+                // The ring lights up when the person exercised this week; the badge counts those days.
+                ProfileAvatar(photoUrl = profile.photoUrl, activeDays = state.rewards.weekDays)
                 profile.username?.takeIf { it.isNotBlank() }?.let {
                     Text("@$it", style = MaterialTheme.typography.titleSmall)
                 }
@@ -102,61 +171,386 @@ fun UserProfileScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (state.loadFailed) {
+                    Text(
+                        "Some details could not be loaded. Leave and come back to this screen to try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor,
+                        modifier = Modifier.testTag("profileLoadFailed")
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .testTag("profileStats"),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    if (isTherapist) {
+                        ProfileStat(value = state.exercises.size.toString(), label = "Exercises")
+                    } else {
+                        ProfileStat(value = state.sessionCount.toString(), label = "Sessions")
+                    }
+                    ProfileStat(value = state.likedExercises.size.toString(), label = "Liked")
+                    ProfileStat(value = "${state.rewards.weekDays}/7", label = "Streak")
+                    ProfileStat(value = state.rewards.totalPoints.toString(), label = "Points")
+                }
             }
         }
 
-        // The person's own consistency: streak and this week's plan, no ranking (FR-051, FR-052).
-        item { consistency(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+        item {
+            WeeklyStreakCard(
+                daysMask = state.rewards.weekDaysMask,
+                totalActiveDays = state.rewards.totalActiveDays,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
 
-        // The optional consistency board (FR-114): off until the person joins.
-        if (onOpenBoard != null) {
-            item {
-                OutlinedButton(
-                    onClick = onOpenBoard,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                        .heightIn(min = 56.dp).testTag("openConsistencyBoard")
-                ) { Text("Consistency board") }
+        item {
+            AchievementPanel(
+                currentLevel = levelForPoints(state.rewards.totalPoints),
+                nextLevel = nextLevelForPoints(state.rewards.totalPoints),
+                totalPoints = state.rewards.totalPoints,
+                badges = state.rewards.badges,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+
+        item {
+            TabRow(
+                selectedTabIndex = tabs.indexOf(selected).coerceAtLeast(0),
+                containerColor = Color.Transparent,
+                contentColor = accent,
+                indicator = { positions ->
+                    val index = tabs.indexOf(selected).coerceAtLeast(0)
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(positions[index]),
+                        height = 3.dp,
+                        color = accent
+                    )
+                },
+                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) }
+            ) {
+                tabs.forEach { t ->
+                    val on = t == selected
+                    Tab(
+                        selected = on,
+                        onClick = { selected = t },
+                        modifier = Modifier.testTag("profileTab_${t.name}"),
+                        icon = {
+                            Icon(t.icon, contentDescription = null, tint = if (on) accent else secondaryTextColor)
+                        },
+                        text = {
+                            Text(
+                                t.title,
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (on) accent else secondaryTextColor
+                            )
+                        }
+                    )
+                }
             }
         }
 
-        // Patients link with a physiotherapist here (US9).
-        if (onOpenMyTherapist != null && profile.role == UserRole.PATIENT) {
-            item {
-                OutlinedButton(
-                    onClick = onOpenMyTherapist,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-                        .heightIn(min = 56.dp).testTag("openMyTherapist")
-                ) { Text("My therapist") }
+        item { Spacer(Modifier.height(8.dp)) }
+
+        when (selected) {
+            ProfileTab.LIKED -> {
+                if (state.likedExercises.isEmpty()) {
+                    item { EmptyNote("No liked exercises yet. Like an exercise and it will appear here.", "profileLikedEmpty") }
+                } else {
+                    items(state.likedExercises, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
+                }
+            }
+            ProfileTab.ACTIVITY -> if (isTherapist) {
+                // How people respond to a physiotherapist's published exercises.
+                val list = state.publicExercises
+                if (list.isEmpty()) {
+                    item { EmptyNote("Publish an exercise to see how people respond to it.", "profileActivityEmpty") }
+                } else {
+                    items(list, key = { it.id }) {
+                        ListItem(
+                            headlineContent = { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = { Text("${it.likeCount} likes, ${it.commentCount} comments") },
+                            modifier = Modifier.testTag("profileResponseRow")
+                        )
+                    }
+                }
+            } else {
+                if (state.recentSessions.isEmpty()) {
+                    item { EmptyNote("No sessions yet. Do an exercise and it will appear here.", "profileActivityEmpty") }
+                } else {
+                    items(state.recentSessions, key = { it.sessionId }) { SessionLine(it) }
+                }
+            }
+            ProfileTab.PAIN -> {
+                if (state.recentPain.isEmpty()) {
+                    item { EmptyNote("No pain entries yet. You can log how you feel after an exercise.", "profilePainEmpty") }
+                } else {
+                    items(state.recentPain, key = { it.painId }) { PainLine(it) }
+                }
+            }
+            ProfileTab.THERAPIST -> item { therapist() }
+            ProfileTab.PUBLIC -> {
+                val list = state.publicExercises
+                if (list.isEmpty()) {
+                    item { EmptyNote("No published exercises yet.", "profilePublicEmpty") }
+                } else {
+                    items(list, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
+                }
+            }
+            ProfileTab.PRIVATE -> {
+                val list = state.privateExercises
+                if (list.isEmpty()) {
+                    item { EmptyNote("No drafts or private exercises.", "profilePrivateEmpty") }
+                } else {
+                    items(list, key = { it.id }) {
+                        ExerciseLine(it.title, it.bodyArea, it.difficulty, if (it.hidden) "Hidden" else "Draft or private")
+                    }
+                }
+            }
+            ProfileTab.PATIENTS -> {
+                if (state.patients.isEmpty()) {
+                    item { EmptyNote("No linked patients yet. Invite one from My Patients.", "profilePatientsEmpty") }
+                } else {
+                    items(state.patients, key = { it.id }) { link ->
+                        ListItem(
+                            headlineContent = { Text(link.patientUsername?.let { "@$it" } ?: "Patient") },
+                            supportingContent = { Text("Linked ${dateText(link.createdAt)}") },
+                            modifier = Modifier.testTag("profilePatientRow")
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** The profile photo, or a person icon when there is none. */
+private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+
+private fun dateText(epochMillis: Long): String =
+    dayFormat.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
+
 @Composable
-private fun ProfileAvatar(photoUrl: String?) {
-    Box(
-        modifier = Modifier
-            .size(96.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .testTag("profileAvatar"),
-        contentAlignment = Alignment.Center
+private fun SessionLine(s: ExerciseSessionRecord) {
+    val detail = if (s.repsTotal > 0) {
+        "${s.repsGood} of ${s.repsTotal} good reps, form ${(s.formScore * 100).roundToInt()}%"
+    } else {
+        "${(s.durationMs / 60_000L).coerceAtLeast(1L)} min"
+    }
+    ListItem(
+        headlineContent = { Text("Session on ${dateText(s.startedAt)}") },
+        supportingContent = { Text(detail) },
+        modifier = Modifier.testTag("profileSessionRow")
+    )
+}
+
+@Composable
+private fun PainLine(p: PainLogRecord) {
+    ListItem(
+        headlineContent = { Text("Pain ${p.level}/10") },
+        supportingContent = {
+            Text(
+                listOfNotNull(dateText(p.createdAt), p.note?.takeIf { it.isNotBlank() }).joinToString(" - "),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        modifier = Modifier.testTag("profilePainRow")
+    )
+}
+
+@Composable
+private fun ExerciseLine(title: String, bodyArea: String, difficulty: Int, note: String?) {
+    val detail = listOfNotNull(bodyArea.takeIf { it.isNotBlank() }, "Difficulty $difficulty", note).joinToString(" - ")
+    ListItem(
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(detail) },
+        modifier = Modifier.testTag("profileExerciseRow")
+    )
+}
+
+@Composable
+private fun EmptyNote(text: String, tag: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(tag)
+    )
+}
+
+/** This week's days as a row of ticks, and how many days the person has exercised in all. */
+@Composable
+private fun WeeklyStreakCard(daysMask: Int, totalActiveDays: Int, modifier: Modifier = Modifier) {
+    val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    Card(
+        modifier = modifier.fillMaxWidth().testTag("weeklyStreakCard"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(6.dp)
     ) {
-        if (!photoUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = photoUrl,
-                contentDescription = "Profile photo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(CircleShape)
+        Column(Modifier.padding(16.dp)) {
+            Text("Weekly Streak", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                days.forEachIndexed { idx, label ->
+                    val done = ((daysMask shr idx) and 1) == 1
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(CircleShape)
+                                .background(if (done) PhysioLensTheme.colors.success else MaterialTheme.colorScheme.surfaceVariant)
+                                .testTag(if (done) "streakDayDone" else "streakDayOpen"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (done) Text("\u2713", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("$totalActiveDays active days", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** The person's level with progress to the next one, and the badges they have earned. */
+@Composable
+private fun AchievementPanel(
+    currentLevel: AchievementLevel,
+    nextLevel: AchievementLevel?,
+    totalPoints: Int,
+    badges: List<String>,
+    modifier: Modifier = Modifier
+) {
+    val progress = if (nextLevel != null) {
+        val range = nextLevel.pointsRequired - currentLevel.pointsRequired
+        ((totalPoints - currentLevel.pointsRequired).toFloat() / range.toFloat()).coerceIn(0f, 1f)
+    } else 1f
+    val earned = ALL_BADGES.filter { it.id in badges }
+
+    Card(
+        modifier = modifier.fillMaxWidth().testTag("achievementPanel"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(6.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Achievements", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "${currentLevel.emoji} ${currentLevel.title}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "$totalPoints pts",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                }
+                if (nextLevel != null) {
+                    Text(
+                        "${nextLevel.pointsRequired - totalPoints} to ${nextLevel.title}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                } else {
+                    Text("Top level", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                color = PhysioLensTheme.colors.accent,
+                trackColor = PhysioLensTheme.colors.accent.copy(alpha = 0.2f)
             )
-        } else {
-            Icon(
-                Icons.Outlined.Person,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(48.dp)
-            )
+            if (earned.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    earned.joinToString("  ") { "${it.emoji} ${it.name}" },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("earnedBadges")
+                )
+            }
+        }
+    }
+}
+
+/** One number and its label in the stats row. */
+@Composable
+private fun ProfileStat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The profile photo, or a person icon when there is none. When the person exercised on
+ * [activeDays] days this week (above 0) it sits in a gradient ring with that count beneath.
+ */
+@Composable
+private fun ProfileAvatar(photoUrl: String?, activeDays: Int) {
+    val colors = PhysioLensTheme.colors
+    val ring = if (activeDays > 0) colors.brandGradient else Brush.linearGradient(
+        listOf(MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.outline)
+    )
+    Box(contentAlignment = Alignment.BottomCenter) {
+        Box(
+            modifier = Modifier
+                .size(104.dp)
+                .clip(CircleShape)
+                .background(ring)
+                .padding(4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .testTag("profileAvatar"),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!photoUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = photoUrl,
+                    contentDescription = "Profile photo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+        }
+        if (activeDays > 0) {
+            Row(
+                modifier = Modifier
+                    .offset(y = 8.dp)
+                    .clip(CircleShape)
+                    .background(colors.brandGradient)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .testTag("streakBadge"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = colors.onGradient,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text("$activeDays", style = MaterialTheme.typography.labelMedium, color = colors.onGradient)
+            }
         }
     }
 }

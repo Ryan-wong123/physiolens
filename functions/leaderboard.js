@@ -8,16 +8,16 @@ function clampCount(value) {
 }
 
 // ── Consistency leaderboard (spec FR-114, FR-110; contracts/cloud-functions.md) ──────────
-// Opt-in only. It ranks the habit (days in a row, planned days done this week), never form, reps,
+// Joined by default, and a person can leave at any time. It ranks the habit (days in a row, planned days done this week), never form, reps,
 // pain or anything about the body. Others see only the username, never a real name or photo.
 
-/** True when the person chose to be on the leaderboard and has a username to show. */
+/** True unless the person left the leaderboard (leaderboardOptIn === false), and they have a username to show. */
 function isOptedIn(user) {
-  return !!user && user.leaderboardOptIn === true && typeof user.username === "string" && user.username.trim() !== "";
+  return !!user && user.leaderboardOptIn !== false && typeof user.username === "string" && user.username.trim() !== "";
 }
 
 /**
- * The `leaderboardStats/{uid}` document for a person who opted in: username and consistency
+ * The `leaderboardStats/{uid}` document for a person who is on the board: username and consistency
  * numbers only. [consistency] is `users/{uid}/consistency/current` (may be missing).
  */
 function consistencyEntry(uid, user, consistency, nowMs) {

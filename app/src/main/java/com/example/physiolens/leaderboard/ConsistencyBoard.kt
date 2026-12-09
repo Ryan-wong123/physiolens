@@ -10,7 +10,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The recovery leaderboard (T125, FR-114): consistency only, and only for people who opted in. It shows
+ * The recovery leaderboard (T125, FR-114): consistency only, for everyone who has a username (and has not left, an older choice that is still honoured). It shows
  * a username, the days in a row and the planned days done this week. It never ranks form quality, pain,
  * reps or anything about the condition. Entries are written by Cloud Functions (`functions/leaderboard.js`).
  */
@@ -34,20 +34,30 @@ data class BoardEntry(
     val isMe: Boolean
 )
 
+/** What the board is ranked by. Both are about showing up, never about how well an exercise was done (FR-114). */
+enum class BoardMetric(val label: String) {
+    STREAK("Streak"),
+    THIS_WEEK("This week")
+}
+
 object BoardRanking {
     /**
-     * Longest current streak first, then the most planned days done this week, then the name. People
-     * with the same streak and week count share a rank. Entries with no username are left out
-     * (older dance entries, which have none).
+     * By [metric]: the longest current streak first (then the most planned days done this week), or the
+     * most planned days done this week first (then the longest streak); the name breaks any remaining tie.
+     * People with the same pair of numbers share a rank. Entries with no username are left out (older
+     * entries, which have none).
      */
-    fun rank(stats: List<BoardStat>, myUid: String): List<BoardEntry> {
+    fun rank(stats: List<BoardStat>, myUid: String, metric: BoardMetric = BoardMetric.STREAK): List<BoardEntry> {
+        val byStreak = metric == BoardMetric.STREAK
+        val order = if (byStreak) compareByDescending<BoardStat> { it.streak }.thenByDescending { it.weekCompleted }
+        else compareByDescending<BoardStat> { it.weekCompleted }.thenByDescending { it.streak }
         val sorted = stats
             .filter { it.username.isNotBlank() }
-            .sortedWith(compareByDescending<BoardStat> { it.streak }.thenByDescending { it.weekCompleted }.thenBy { it.username })
+            .sortedWith(order.thenBy { it.username })
         var lastKey: Pair<Int, Int>? = null
         var lastRank = 0
         return sorted.mapIndexed { i, s ->
-            val key = s.streak to s.weekCompleted
+            val key = if (byStreak) s.streak to s.weekCompleted else s.weekCompleted to s.streak
             val rank = if (key == lastKey) lastRank else i + 1
             lastKey = key; lastRank = rank
             BoardEntry(rank, s.uid, s.username, s.streak, s.bestStreak, s.weekCompleted, s.weekPlanned, s.uid == myUid)
@@ -61,11 +71,9 @@ object BoardRanking {
         if (entry.weekPlanned > 0) "${entry.weekCompleted} of ${entry.weekPlanned} planned days this week" else "No planned days this week"
 }
 
-/** Where the board and the person's own choice live. */
+/** Where the board's entries live. */
 interface BoardStore {
     fun entries(): Flow<List<BoardStat>>
-    fun optedIn(uid: String): Flow<Boolean>
-    suspend fun setOptIn(uid: String, on: Boolean): Result<Unit>
 }
 
 @Singleton
@@ -92,16 +100,6 @@ class FirestoreBoardStore @Inject constructor(private val db: FirebaseFirestore)
                 })
             }
         awaitClose { reg.remove() }
-    }
-
-    override fun optedIn(uid: String): Flow<Boolean> = callbackFlow {
-        val reg = db.collection("users").document(uid)
-            .addSnapshotListener { snap, _ -> trySend(snap?.getBoolean("leaderboardOptIn") == true) }
-        awaitClose { reg.remove() }
-    }
-
-    override suspend fun setOptIn(uid: String, on: Boolean): Result<Unit> = runCatching {
-        db.collection("users").document(uid).update("leaderboardOptIn", on).await()
     }
 
     private companion object { const val LIMIT = 50L }

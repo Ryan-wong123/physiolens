@@ -148,8 +148,8 @@ class AppViewModelTest {
     @Test
     fun logout_fromAnyScreen_alwaysGoesToAuth() {
         vm.onAuthed(makeProfile())
-        vm.openLeaderboard()
-        assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
+        vm.openProfile()
+        assertEquals(Screen.PROFILE, vm.uiState.value.screen)
 
         vm.logout()
 
@@ -162,7 +162,7 @@ class AppViewModelTest {
     fun backToHome_fromAnyTab_goesHome_andKeepsTheProfile() {
         val profile = makeProfile()
         vm.onAuthed(profile)
-        vm.openLeaderboard()
+        vm.openProfile()
 
         vm.backToHome()
 
@@ -175,14 +175,6 @@ class AppViewModelTest {
         // T134 / FR-070: dance practice, uploads and weekly challenges are gone.
         val names = Screen.entries.map { it.name }
         assertTrue(names.none { it in listOf("DANCE_PRACTICE", "UPLOAD", "WEEKLY_CHALLENGES") })
-    }
-
-    // ── openLeaderboard ───────────────────────────────────────────────────────
-
-    @Test
-    fun openLeaderboard_setsScreenToLeaderboard() {
-        vm.openLeaderboard()
-        assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
     }
 
     // ── openProfile ───────────────────────────────────────────────────────────
@@ -207,11 +199,10 @@ class AppViewModelTest {
     fun multipleTabSwitches_lastOneWins() {
         vm.onAuthed(makeProfile())
         vm.openCommunity()
-        vm.openLeaderboard()
         vm.openProfile()
-        vm.openLeaderboard()
+        vm.openCommunity()
 
-        assertEquals(Screen.LEADERBOARD, vm.uiState.value.screen)
+        assertEquals(Screen.COMMUNITY, vm.uiState.value.screen)
     }
 
     // ── Group invites (QR codes / links) ──────────────────────────────────────
@@ -265,7 +256,7 @@ class AppViewModelTest {
     @Test
     fun navigateBack_fromTabs_goesHome() {
         vm.onAuthed(makeProfile())
-        listOf<() -> Unit>(vm::openCommunity, vm::openLeaderboard, vm::openProfile).forEach { open ->
+        listOf<() -> Unit>(vm::openCommunity, vm::openProfile).forEach { open ->
             open()
             assertTrue(vm.navigateBack())
             assertEquals(Screen.HOME, vm.uiState.value.screen)
@@ -277,10 +268,6 @@ class AppViewModelTest {
         vm.onAuthed(makeProfile())
 
         vm.openSettings()
-        assertTrue(vm.navigateBack())
-        assertEquals(Screen.PROFILE, vm.uiState.value.screen)
-
-        vm.openMyTherapist()
         assertTrue(vm.navigateBack())
         assertEquals(Screen.PROFILE, vm.uiState.value.screen)
     }

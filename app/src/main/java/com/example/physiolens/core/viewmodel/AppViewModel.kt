@@ -303,9 +303,4 @@ class AppViewModel @Inject constructor(
     /** Opens the therapist My Patients tab. */
     fun openMyPatients() = _uiState.update { it.copy(screen = Screen.MY_PATIENTS) }
 
-    /** Opens the patient's "My therapist" screen (linking, sharing choices). */
-    fun openMyTherapist() = _uiState.update { it.copy(screen = Screen.MY_THERAPIST) }
-
-    /** Opens the opt-in consistency board (FR-114). */
-    fun openLeaderboard() = _uiState.update { it.copy(screen = Screen.LEADERBOARD) }
 }

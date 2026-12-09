@@ -4,16 +4,13 @@ import com.example.physiolens.firebase.UserProfile
 import com.example.physiolens.firebase.UserRole
 
 enum class Screen {
-    AUTH, HOME, COMMUNITY, PROFILE, LEADERBOARD, SETTINGS,
+    AUTH, HOME, COMMUNITY, PROFILE, SETTINGS,
 
     /** Patient tabs. */
     EXERCISES, PROGRESS,
 
     /** Therapist tabs. */
-    MY_CONTENT, MY_PATIENTS,
-
-    /** Patient "My therapist", reached from Profile. */
-    MY_THERAPIST;
+    MY_CONTENT, MY_PATIENTS;
 
     /**
      * Where the system back gesture goes from this screen for a patient, or null
@@ -31,7 +28,7 @@ enum class Screen {
         val root = rootFor(role)
         return when {
             this == AUTH || this == root -> null
-            this == SETTINGS || this == MY_THERAPIST -> PROFILE
+            this == SETTINGS -> PROFILE
             else -> root
         }
     }

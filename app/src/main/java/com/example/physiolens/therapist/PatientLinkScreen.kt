@@ -50,13 +50,16 @@ fun PatientLinkScreen(
     onConfirmEnd: () -> Unit,
     onRetry: () -> Unit,
     onClearMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Inside the profile's Therapist tab: the profile scrolls, so no own scroll and no heading. */
+    embedded: Boolean = false
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("patientLink"),
+        modifier = (if (embedded) modifier.fillMaxWidth() else modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+            .padding(16.dp).testTag("patientLink"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("My therapist", style = MaterialTheme.typography.headlineSmall)
+        if (!embedded) Text("My therapist", style = MaterialTheme.typography.headlineSmall)
         LinkMessage(state.message, onClearMessage)
         when {
             state.loading -> Column(Modifier.fillMaxWidth().padding(24.dp).testTag("linksLoading"), horizontalAlignment = Alignment.CenterHorizontally) {

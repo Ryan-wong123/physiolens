@@ -76,9 +76,11 @@ test("dances can no longer be read, listed, created, edited or deleted, even by 
   await assertFails(deleteDoc(doc(as("alice"), "danceLibrary/pub")));
 });
 
-test("likes and comments on dances are closed, and the liked-videos query is gone", async () => {
+test("likes and comments on dances are closed by path, and the likes query only ever returns your own", async () => {
   await assertFails(getDocs(collection(as("bob"), "danceLibrary/pub/likes")));
-  await assertFails(getDoc(doc(as("bob"), "danceLibrary/pub/likes/bob")));
+  // T166: a like document is readable by the person who gave it, wherever it is (the Liked tab's
+  // query cannot be limited by path); nobody else can read it.
+  await assertFails(getDoc(doc(as("alice"), "danceLibrary/pub/likes/bob")));
   await assertFails(setDoc(doc(as("bob"), "danceLibrary/pub/likes/bob"), { liked: true, uid: "bob", createdAt: now() }));
   await assertFails(deleteDoc(doc(as("bob"), "danceLibrary/pub/likes/bob")));
   await assertFails(deleteDoc(doc(as("alice"), "danceLibrary/pub/likes/bob")));
@@ -87,7 +89,9 @@ test("likes and comments on dances are closed, and the liked-videos query is gon
     commentId: "c2", uid: "bob", username: "Bob", text: "nice", createdAt: now(),
   }));
   await assertFails(deleteDoc(doc(as("bob"), "danceLibrary/pub/comments/c1")));
-  await assertFails(getDocs(query(collectionGroup(as("bob"), "likes"), where("uid", "==", "bob"))));
+  // T166: the collection-group query is open only for the asker's own likes.
+  await assertFails(getDocs(query(collectionGroup(as("bob"), "likes"), where("uid", "==", "alice"))));
+  await assertFails(getDocs(collectionGroup(as("bob"), "likes")));
 });
 
 test("dance practice sessions are closed to their owner and to the dance's creator", async () => {

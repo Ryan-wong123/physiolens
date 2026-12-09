@@ -277,6 +277,13 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Points, badges and the week's days (T166), rebuilt by the pointsFromSession Cloud Function
+      // from the person's sessions. The owner can read it; nobody can write it (points cannot be faked).
+      match /rewards/{docId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       match /friends/{friendUid} {
         allow read, write: if isOwner(uid);
       }
@@ -882,6 +889,13 @@ service cloud.firestore {
     }
 
     // "My groups": a user's own memberships across all groups.
+    // A person can list the likes they gave (the profile's Liked tab, T166): a collection-group query
+    // on `likes` must filter on `uid` equal to their own. Likes written by others are never readable
+    // this way; likes of retired dance videos stay closed by their own path (no rule, default deny).
+    match /{path=**}/likes/{likerUid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     match /{path=**}/members/{memberUid} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }

@@ -77,7 +77,7 @@ app/src/main/java/com/example/physiolens/
 ├── therapist/             # NEW: verification submission, my content, authoring with
 │                          #      reference review, my patients, patient detail, assign program
 ├── community/             # KEPT, adapted: groups reframed, hidden and report support
-├── leaderboard/           # KEPT, adapted: consistency only, opt-in
+├── leaderboard/           # KEPT, adapted: consistency only, joined by default, shown in Community
 ├── firebase/              # KEPT: auth, profile, usernames; role choice at sign-up
 ├── notification/          # KEPT: reminders follow enrollment schedule, neutral text
 ├── posedetection/         # KEPT: landmarkers, templates; single-person selection

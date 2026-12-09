@@ -45,7 +45,8 @@ State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side
 | Exercise session | F `users/{uid}/exerciseSessions/{sessionId}`; R `ExerciseSessionEntity` | exerciseId, exerciseVersion, enrollmentId, startedAt, tzOffsetMinutes, durationMs, mode (`live`, `timer`, `manual`), repsTotal, repsGood, formScore 0-1, romDegrees (nullable), painEvents[] {atRep, level}, syncState (R only) |
 | Pain log | F `users/{uid}/painLogs/{id}`; R `PainLogEntity` | level 0-10, note (<=500, optional), sessionId (optional), createdAt, syncState (R only) |
 | Consistency record | F `users/{uid}/consistency/current` | streak, bestStreak, weekPlanned, weekCompleted, milestones[]; Fn only |
-| Leaderboard entry | F `leaderboardStats/{uid}` (kept) | uid, username, streak, bestStreak, weekCompleted, weekPlanned, updatedAt (no name or photo); exists only when opted in (`users/{uid}.leaderboardOptIn`) and a username is set; Fn only |
+| Rewards record | F `users/{uid}/rewards/current` | totalPoints, sessionCount, totalActiveDays, weekStart (ISO Monday), weekDaysMask (bit 0 Monday, 0-127), badges[]; Fn only, owner read (T166) |
+| Leaderboard entry | F `leaderboardStats/{uid}` (kept) | uid, username, streak, bestStreak, weekCompleted, weekPlanned, updatedAt (no name or photo); exists when a username is set and the person has not left (`users/{uid}.leaderboardOptIn` is not `false`; absent means joined, T167); Fn only |
 | Reminder settings | D (kept) | time, days, enabled |
 
 Sessions are immutable once uploaded; the owner may delete them. A session may only be created if the safety consent exists.

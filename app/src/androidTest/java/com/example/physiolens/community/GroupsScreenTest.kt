@@ -25,6 +25,7 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,19 +65,35 @@ class GroupsScreenTest {
 
     private fun setScreen(
         pendingInviteCode: String? = null,
-        onInviteHandled: () -> Unit = {}
+        onInviteHandled: () -> Unit = {},
+        board: @androidx.compose.runtime.Composable () -> Unit = {}
     ) {
         composeRule.setContent {
             GroupsScreen(
                 profile = fx.profile,
                 vm = vm,
                 pendingInviteCode = pendingInviteCode,
-                onInviteHandled = onInviteHandled
+                onInviteHandled = onInviteHandled,
+                board = board
             )
         }
     }
 
     // ── Chrome ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun boardTab_isFirst_showsTheBoard_andHidesTheNewGroupButton() {
+        setScreen(board = { androidx.compose.material3.Text("board content") })
+
+        composeRule.onNodeWithTag("groupsTab_board").assertIsDisplayed()
+        composeRule.onNodeWithTag("groupsTab_board").performClick()
+
+        composeRule.onNodeWithText("board content").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("createGroupButton").assertCountEquals(0)
+        val boardLeft = composeRule.onNodeWithTag("groupsTab_board").fetchSemanticsNode().boundsInRoot.left
+        val myLeft = composeRule.onNodeWithTag("groupsTab_my").fetchSemanticsNode().boundsInRoot.left
+        assertTrue("Board is left of My groups", boardLeft < myLeft)
+    }
 
     @Test
     fun chrome_showsTitleTabsFabAndTopBarActions() {

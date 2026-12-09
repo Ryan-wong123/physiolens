@@ -20,6 +20,7 @@ Region `us-central1`, App Check enforced on callables. Each function needs a tes
 | Name | Trigger | Behaviour |
 |---|---|---|
 | `consistencyFromSession` | create or delete `users/{uid}/exerciseSessions/{id}` | transaction (recomputes on delete): update day completion, streak (rest days skip), weekly counts, milestones; clamp values; at most 30 sessions per user per day count; replaces `rewardsFromSession` |
+| `pointsFromSession` | create or delete `users/{uid}/exerciseSessions/{id}` (also refreshed by `weeklyGoals`) | rebuilds `users/{uid}/rewards/current` from the person's sessions: points (counted session: form score x 50 plus good-rep share x 50, at most 100; timer or manual: 20), at most 30 sessions per day rewarded, badges (kept once earned), distinct active days, this week's days as a Monday-first bit mask; idempotent; written only here (T166) |
 | `summaryFromSession` | create session, create or delete pain log, link update | rebuilds `patientSummaries/{linkId}` for each active link, including only shared categories; deletes the summary when the link ends or a category is turned off |
 | `summaryFromLink` | write `therapistLinks/{linkId}` | rebuilds the summary when sharing changes, deletes it when the link ends or nothing is shared (so ending a link removes access at once, SC-016) |
 | `painAlert` | create pain log with level >= 8, or session with a severe pain event | if link active and `alertsOptIn`, sends neutral push to therapist (username only); max 3 per patient per day |
@@ -31,8 +32,8 @@ Region `us-central1`, App Check enforced on callables. Each function needs a tes
 | `purgeVerificationDocs` | `therapistVerification` status change from `pending` to `verified` or `rejected` | delete every file under `verification/{uid}/` and the `documentPath` field (retried on failure) |
 | `purgeRejectedVerifications` | schedule (daily) | delete rejected records (and leftover files) 30 days after `reviewedAt` |
 | `blockedWordFilter` | create comment, post, reply | set `hidden: true` on match; matches list lives in `functions/` config, not in code logic |
-| `leaderboardFromProfile` | write profile | create or remove `leaderboardStats/{uid}` based on `leaderboardOptIn` |
-| `leaderboardFromConsistency` | write consistency record | refresh stats for opted-in users only |
+| `leaderboardFromProfile` | write profile | create or remove `leaderboardStats/{uid}`: present for anyone with a username unless `leaderboardOptIn` is `false` (joined by default, T167) |
+| `leaderboardFromConsistency` | write consistency record | refresh stats for everyone on the board (not those who left) |
 | `exerciseShare` (HTTP) | GET | renders a minimal page for a public exercise or program (name, install link); private items return a neutral not-found; replaces `danceShare` |
 | `refreshDiscovery` | schedule | rebuilds discovery lists for public exercises and programs, excluding hidden items |
 | `deleteUserData` | Auth onDelete | extended to delete recovery, consents, enrollments, sessions, pain logs, consistency, links and summaries (both roles), authored content, verification record and document, reports filed. As built (T133): also access records in both roles, the `adminQueue/verification_{uid}` item, `painAlertCounts` for the user, authored exercises' and programs' likes and comments, `exerciseMedia/{uid}/` and each authored exercise's `exerciseRefs/{id}/`; a patient keeps the enrollment snapshot of a program a deleted therapist assigned (R18). Reports filed by others about the deleted content are left for the admin queue |

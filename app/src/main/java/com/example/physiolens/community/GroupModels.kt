@@ -117,7 +117,7 @@ data class PostComposer(
         get() = !isPosting && (text.isNotBlank() || videoUri != null)
 }
 
-enum class GroupsTab { MY_GROUPS, DISCOVER }
+enum class GroupsTab { BOARD, MY_GROUPS, DISCOVER }
 
 data class GroupsUiState(
     val tab: GroupsTab = GroupsTab.MY_GROUPS,

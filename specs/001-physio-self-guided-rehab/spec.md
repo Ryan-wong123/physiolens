@@ -190,11 +190,11 @@ A patient links to their physiotherapist using an invitation code the therapist 
 
 ### User Story 10 - Recovery community around exercise (Priority: P3)
 
-Patients choose a unique username, join recovery groups, post encouragement and tips, like and comment on exercises, programs and posts, and see a consistency leaderboard if they opt in.
+Patients choose a unique username, join recovery groups, post encouragement and tips, like and comment on exercises, programs and posts, and see a consistency leaderboard, which they are on by default.
 
 **Why this priority**: These features already exist and support motivation, but recovery works without them.
 
-**Independent Test**: A tester sets a username, joins a group, posts, likes an exercise, comments, and views the consistency leaderboard after opting in.
+**Independent Test**: A tester sets a username, joins a group, posts, likes an exercise, comments, and views the consistency leaderboard.
 
 **Acceptance Scenarios**:
 
@@ -239,13 +239,13 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 | Live AR practice with instructor avatar and scoring | **Adapt** | Becomes live form feedback and rep counting per exercise |
 | Hand and finger tracking | **Adapt** | Kept only for hand and wrist rehab exercises |
 | Session analytics | **Adapt** | Becomes Progress: pain, adherence, form quality, range of motion |
-| Points, levels and badges | **Adapt** | Reduced to gentle adherence milestones, no competitive framing |
+| Points, levels and badges | **Adapt** | Reduced to gentle adherence milestones, no competitive framing. **Amended 2026-12-09 (owner request, T166):** points, levels and badges are back on the profile in exercise wording, worked out on the server from the person's own sessions and shown only to them; they are never ranked or compared |
 | Streaks and weekly challenges | **Adapt** | Becomes consistency streaks and weekly goals tied to the program |
 | Reminders | **Keep** | Tied to program schedule |
 | Offline save and retry sync | **Keep** | Applies to sessions and pain logs |
 | Likes, comments | **Adapt** | On exercises and programs: likes and supportive comments, with moderation and reporting; never attached to pain or health data |
 | Community groups, invitations, posts | **Adapt** | Recovery support groups (for example "Knee replacement recovery"); members share encouragement and exercise tips; groups may be run by a physiotherapist |
-| Public leaderboard and friends ranking | **Adapt** | Ranks consistency (adherence), never reps, speed or intensity; opt-in, with a way to hide; no pressure to exceed limits |
+| Public leaderboard and friends ranking | **Adapt** | Ranks consistency (adherence), never reps, speed or intensity; joined by default with no way to leave in the app (amended 2026-12-09); no pressure to exceed limits |
 | Share dance links to other apps | **Adapt** | Exercise and program links can be shared; plus the private clinician summary share (Story 7) |
 | Usernames | **Keep** | Used as the display identity in social features instead of real names or health context |
 | Dance-specific copy, branding, icon, onboarding | **Replace** | New physiotherapy identity and onboarding |
@@ -336,7 +336,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 - **FR-111**: Users MUST be able to like and comment on public exercises and programs.
 - **FR-112**: Users MUST be able to create, join, leave and be invited to recovery groups, and to post and reply within them; group owners (including physiotherapists) MUST be able to remove members and posts.
 - **FR-113**: The system MUST let users report comments, posts and members, and MUST hide reported content for review.
-- **FR-114**: The leaderboard MUST rank consistency only (days of plan completed), MUST be opt-in, and MUST NOT rank reps, speed or intensity. Users MUST be able to leave it at any time.
+- **FR-114**: The leaderboard MUST rank consistency only (days of plan completed), MUST include every person with a username by default (amended 2026-12-09 by the owner, T167; it was opt-in), and MUST NOT rank reps, speed or intensity. The app no longer offers a way to leave it (amended 2026-12-09 by the owner, T170; it was leave-and-rejoin at any time), so everyone with a username is on it, and an older choice to leave (`leaderboardOptIn` `false`) is still honoured. It MUST show only the username and consistency numbers, and it is shown in the Community tab, not on the profile.
 - **FR-115**: Posts, comments and shared links MUST NOT automatically include pain levels, notes, conditions or session details.
 - **FR-116**: Users MUST be warned before posting that they should not share personal health information.
 - **FR-117**: Exercise and program links MUST be shareable to other apps; recipients without the app see a simple page with the exercise name and a link to install.
@@ -367,7 +367,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 - **Program assignment**: program, patient, assigning therapist, per-patient adjustments, notes.
 - **Username**: unique public identity.
 - **Group, post, comment, like, report**: community content, each with author username and moderation status.
-- **Leaderboard entry**: user's opt-in state and consistency score.
+- **Leaderboard entry**: whether the user has left, and consistency score.
 
 ## Success Criteria *(mandatory)*
 

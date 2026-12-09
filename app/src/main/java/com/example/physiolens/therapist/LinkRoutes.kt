@@ -14,9 +14,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.physiolens.community.InviteQr
 
-/** The patient's "My therapist" screen (US9). System back leaves the code entry first. */
+/** The patient's "My therapist" content (US9), the Therapist tab of the profile. System back leaves the code entry first. */
 @Composable
-fun PatientLinkRoute(uid: String, vm: PatientLinkViewModel = hiltViewModel()) {
+fun PatientLinkRoute(uid: String, embedded: Boolean = false, vm: PatientLinkViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(uid) { vm.bind(uid) }
@@ -47,7 +47,8 @@ fun PatientLinkRoute(uid: String, vm: PatientLinkViewModel = hiltViewModel()) {
         onCancelEnd = vm::cancelEnd,
         onConfirmEnd = vm::confirmEnd,
         onRetry = vm::load,
-        onClearMessage = vm::clearMessage
+        onClearMessage = vm::clearMessage,
+        embedded = embedded
     )
 }
 

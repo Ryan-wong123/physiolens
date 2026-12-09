@@ -29,12 +29,13 @@ const seed = (extra = {}) => new FakeFirestore({
   ...extra,
 });
 
-test("isOptedIn needs the choice and a username", () => {
+test("isOptedIn: joined by default, left only by an explicit false, and a username is needed", () => {
   assert.equal(isOptedIn({ leaderboardOptIn: true, username: "ann" }), true);
+  assert.equal(isOptedIn({ username: "ann" }), true); // never chose: on the board
   assert.equal(isOptedIn({ leaderboardOptIn: true, username: "   " }), false);
   assert.equal(isOptedIn({ leaderboardOptIn: true }), false);
+  assert.equal(isOptedIn({}), false);
   assert.equal(isOptedIn({ leaderboardOptIn: false, username: "ann" }), false);
-  assert.equal(isOptedIn({ leaderboardOptIn: "true", username: "ann" }), false);
   assert.equal(isOptedIn(undefined), false);
 });
 
@@ -88,10 +89,12 @@ test("leaderboardFromProfile: unrelated profile changes and account deletion do 
   assert.equal(db.has("leaderboardStats/u1"), false);
 });
 
-test("leaderboardFromProfile: someone who never opted in never gets an entry", async () => {
-  const db = seed({ "users/u2": { username: "bob" } });
-  assert.equal(await syncFromProfile(db, "u2", undefined, db.data("users/u2"), NOW), "none");
-  assert.equal(db.has("leaderboardStats/u2"), false);
+test("leaderboardFromProfile: someone who never chose is on the board, someone who left is not", async () => {
+  const db = seed({ "users/u2": { username: "bob" }, "users/u4": { username: "dee", leaderboardOptIn: false } });
+  assert.equal(await syncFromProfile(db, "u2", undefined, db.data("users/u2"), NOW), "written");
+  assert.equal(db.has("leaderboardStats/u2"), true);
+  assert.equal(await syncFromProfile(db, "u4", undefined, db.data("users/u4"), NOW), "none");
+  assert.equal(db.has("leaderboardStats/u4"), false);
 });
 
 test("leaderboardFromConsistency: refreshes the entry of an opted-in person", async () => {

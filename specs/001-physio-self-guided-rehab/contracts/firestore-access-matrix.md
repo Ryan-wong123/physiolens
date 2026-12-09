@@ -26,7 +26,7 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `adminQueue/{id}` | admin only | Fn only | type `verification` or `report`; ids and paths only, no health data |
 | `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target |
 | `usernames/*`, `groups/*`, `members/*`, `groupInvites/*`, `groupInvitations/*`, `communityPosts/*` | as today | as today | add `hidden` handling; hidden posts and replies readable only by author, group owner, admin |
-| `leaderboardStats/{uid}` | signed-in | Fn only | document exists only for opted-in users |
+| `leaderboardStats/{uid}` | signed-in | Fn only | document exists for people with a username who have not left (`leaderboardOptIn` is not `false`) |
 | `meta/{docId}` | signed-in | Fn only | exercise discovery document (added 2026-12-09, T145: rule existed without a row) |
 | `communityPosts/*` (+ replies) | signed-in | no create or update; author may delete | legacy forum kept read-only; no `hidden` handling because nothing new can be posted (added 2026-12-09, T145) |
 | `danceLibrary/*`, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards` | read-only (transition) | none after release | removed after migration step 4. As built (T136, repository only, not deployed): no rule for these, `achievements`, `streaks`, `streak`, `weeklyChallenges`, the dance collection-group rules, or the `danceVideos/`, `danceThumbnails/`, `danceTemplates/` Storage folders; clients get the default deny. Deploy only after the live migration (`DEPLOYMENT.md`) |
@@ -50,4 +50,4 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 - A session cannot be created without the safety consent.
 - A private exercise is unreadable without an access record.
 - A hidden comment is unreadable to ordinary users.
-- A non-opted-in user has no `leaderboardStats` document, and a client cannot create one.
+- A user who left the board has no `leaderboardStats` document, and a client cannot create one.
