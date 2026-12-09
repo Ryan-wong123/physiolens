@@ -797,7 +797,31 @@ Docs: README (safety model for all three scripts; "Live run on chorevo-dea05" wi
 
 Still blocking T132 (owner only): the live backup, migration (T156) and leaderboard rebuild (T157) on `chorevo-dea05`, with counts recorded here; then the push or deploy, then the README step 7 check once more.
 
-**Next eligible work:** finish the T158 mutation checks (R1-R10, A1, A2, S1; stopped for low memory); the owner's live backup, migration (T156), leaderboard rebuild (T157; README "Live run") and T132 counts, then the deploy (push to `main`); T137 index deploy after T134 and T135 are live; a full `connectedDebugAndroidTest` run.
+#### T158 mutation checks finished (2026-12-09)
+
+Owner's instruction: finish T158 only by running the remaining mutation checks on the emulators, one at a time. The scratchpad harness (`mutate.js`, outside the repository) still existed and was reused, with two fixes: the ID filter now matches exactly (`R1` no longer also selects `R10`), and after each restore it fails unless `git diff` on `scripts` and `functions` is empty. Each of the 13 patterns was first confirmed to occur exactly once. Then, for each mutation in turn: apply it, kill any emulator on ports 8180/9299/4410/4510, run `MIGRATION_TESTS_REQUIRE_EMULATOR=1 npm run test:migration`, restore the file byte for byte (compared with the saved bytes), kill the emulators again and check `git diff --quiet`. Each run took about 1 m 50 s, in the foreground; there was no memory stop this time.
+
+| Mutation | Failing tests (of 69) |
+| --- | --- |
+| R1 restore: archive source not checked | 2 (archive refusals; emulator leaderboard and outside-path archive) |
+| R2 restore: paths outside the dance data allowed | 2 (same two) |
+| R3 restore: conflicts not refused | 2 (emulator conflicts listed; emulator wrong id / changed target) |
+| R4 restore: no comparison with the dry run | 1 (emulator changed target) |
+| R5 restore: no typed confirmation | 2 (emulator live flow; emulator wrong id) |
+| R6 restore: restored counts not compared with the archive | 1 (emulator incomplete restore) |
+| R7 restore: report not tied to the archive (digest) | 3 (report checks; CLI refusals; emulator altered report) |
+| R8 restore: bucket not checked | 1 (archive refusals) |
+| R9 restore CLI: no terminal check | 1 (CLI refusals) |
+| R10 restore: archive project not checked | 1 (archive refusals) |
+| A1 no overwrite: documents written with `set` instead of `create` | 1 (emulator race test) |
+| A2 no overwrite: existing files not skipped | 1 (emulator race test) |
+| S1 shared `safety.js`: typed answer ignored | 5 (unit confirmation; emulator wrong id for T156, T157, T157 skip path, T158) |
+
+**13 of 13 caught**, with no test added or changed; with the 9 rebuild checks above, 22 of 22. `git diff` was empty after every mutation.
+
+Checks after the mutations: `MIGRATION_TESTS_REQUIRE_EMULATOR=1 npm run test:migration` 69 tests, 69 pass, 0 fail, 0 skipped; `cd functions && npm test` 370 tests, 343 pass, 0 fail, 27 skipped (the emulator-only migration tests). No emulator port was left open. Temporary folders: the failing mutation runs left 54 fixture folders in the system temp folder (`dance-archive-*` 19, `dance-src-*` 33, `dance-cli-restore-*` 2, all dated 2026-12-09, holding fake test data; the `chorevo-dea05` id in them is the test target, not live data). All were deleted; none remain. Nothing touched the live project, and nothing was committed, pushed or deployed. T158 checked off; T132 still open.
+
+**Next eligible work:** the owner's live backup, migration (T156), leaderboard rebuild (T157; README "Live run") and T132 counts, then the deploy (push to `main`); T137 index deploy after T134 and T135 are live; a full `connectedDebugAndroidTest` run.
 
 ## Exercise session start-up and review-screen fixes (2026-12-09)
 - **Report:** as patient1, "Allow camera" seemed to do nothing. **Cause:** the pose model's GPU delegate took about 50 s to start on every cold launch (log: repeated "Failed to import CPU host memory to GPU", `CameraX` opening only at +50 s), and the screen stayed on the permission panel throughout.
