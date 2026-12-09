@@ -34,7 +34,8 @@ internal fun ExerciseDetail(
     onLive: () -> Unit,
     onTimer: () -> Unit,
     onBack: () -> Unit,
-    demo: DemoState = DemoState.None
+    demo: DemoState = DemoState.None,
+    social: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).testTag("exerciseDetail"),
@@ -105,6 +106,7 @@ internal fun ExerciseDetail(
                 Text("Start")
             }
         }
+        social?.invoke()
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
     }
 }

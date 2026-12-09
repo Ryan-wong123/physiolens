@@ -23,6 +23,20 @@
           "functionId": "danceShare",
           "region": "us-central1"
         }
+      },
+      {
+        "source": "/exercise/**",
+        "function": {
+          "functionId": "exerciseShare",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/program/**",
+        "function": {
+          "functionId": "exerciseShare",
+          "region": "us-central1"
+        }
       }
     ],
     "headers": [

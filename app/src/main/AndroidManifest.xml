@@ -71,7 +71,8 @@
             </intent-filter>
 
             <!--
-                Share links: https://chorevo-dea05.web.app/dance/<danceId>
+                Share links: https://chorevo-dea05.web.app/exercise/<id>, /program/<id> (exerciseShare)
+                and the older /dance/<danceId>
                 and group invites (QR codes): https://chorevo-dea05.web.app/join/<code>
                 (Firebase Hosting -> danceShare function, see functions/index.js).
                 android:autoVerify="true" enables App Links once
@@ -87,6 +88,8 @@
                 <data android:host="chorevo-dea05.firebaseapp.com" />
                 <data android:host="chorevo.app" />
                 <data android:pathPrefix="/dance/" />
+                <data android:pathPrefix="/exercise/" />
+                <data android:pathPrefix="/program/" />
                 <data android:pathPrefix="/join/" />
             </intent-filter>
 
@@ -99,6 +102,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="chorevo" android:host="dance" />
+                <data android:scheme="chorevo" android:host="exercise" />
+                <data android:scheme="chorevo" android:host="program" />
                 <data android:scheme="chorevo" android:host="join" />
             </intent-filter>
 

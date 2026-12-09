@@ -132,7 +132,9 @@ class GroupsRepository @Inject constructor(
     }
 
     fun observePosts(groupId: String): Flow<List<GroupPost>> = callbackFlow {
+        // Hidden posts (reported or held by the word filter) are not listed; the rules require this filter.
         val reg = groupRef(groupId).collection(POSTS)
+            .whereEqualTo("hidden", false)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(POSTS_LIMIT)
             .addSnapshotListener { snap, err ->
@@ -148,6 +150,7 @@ class GroupsRepository @Inject constructor(
 
     fun observeReplies(groupId: String, postId: String): Flow<List<GroupReply>> = callbackFlow {
         val reg = groupRef(groupId).collection(POSTS).document(postId).collection(REPLIES)
+            .whereEqualTo("hidden", false)
             .orderBy("createdAt")
             .limit(REPLIES_LIMIT)
             .addSnapshotListener { snap, err ->
@@ -238,7 +241,8 @@ class GroupsRepository @Inject constructor(
         photoUrl: String?,
         name: String,
         description: String,
-        private: Boolean
+        private: Boolean,
+        therapistOwned: Boolean = false
     ): Result<DanceGroup> = runCatching {
         val cleanName = name.trim()
         require(isValidGroupName(cleanName)) { "Group names need 3–60 characters." }
@@ -252,6 +256,7 @@ class GroupsRepository @Inject constructor(
             visibility = if (private) DanceGroup.VISIBILITY_PRIVATE else DanceGroup.VISIBILITY_PUBLIC,
             ownerUid = uid,
             ownerName = displayName.ifBlank { "User" },
+            therapistOwned = therapistOwned,
             memberCount = 1,
             inviteCode = code,
             createdAt = now
@@ -267,6 +272,7 @@ class GroupsRepository @Inject constructor(
             "createdAt" to now
         )
         code?.let { data["inviteCode"] = it }
+        if (therapistOwned) data["therapistOwned"] = true
 
         val batch = firestore.batch()
         batch.set(ref, data)
@@ -469,6 +475,7 @@ class GroupsRepository @Inject constructor(
                     "displayName" to author.displayName,
                     "photoUrl" to author.photoUrl,
                     "body" to clean,
+                    "hidden" to false,
                     "createdAt" to System.currentTimeMillis()
                 )
             ).await()
@@ -499,6 +506,7 @@ class GroupsRepository @Inject constructor(
             "photoUrl" to author.photoUrl,
             "body" to body.trim().take(1_500),
             "kind" to kind.key,
+            "hidden" to false,
             "createdAt" to System.currentTimeMillis()
         )
 
@@ -512,6 +520,7 @@ class GroupsRepository @Inject constructor(
             visibility = getString("visibility") ?: DanceGroup.VISIBILITY_PUBLIC,
             ownerUid = getString("ownerUid").orEmpty(),
             ownerName = getString("ownerName").orEmpty(),
+            therapistOwned = getBoolean("therapistOwned") == true,
             memberCount = getLong("memberCount")?.toInt(),
             inviteCode = getString("inviteCode"),
             createdAt = getLong("createdAt") ?: 0L

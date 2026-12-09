@@ -38,7 +38,8 @@ fun ProfileSectionRoute(
                 profileVm = profileVm,
                 danceLibraryVm = danceLibraryVm,
                 weeklyChallengeVm = weeklyChallengeVm,
-                onOpenMyTherapist = appViewModel::openMyTherapist
+                onOpenMyTherapist = appViewModel::openMyTherapist,
+                onOpenBoard = appViewModel::openLeaderboard
             )
         }
 

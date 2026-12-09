@@ -43,6 +43,19 @@ service cloud.firestore {
       return v is string && v.size() > 0 && v.size() <= 60;
     }
 
+    // Content that moderation may hide: visible to everyone unless `hidden`; a hidden item is
+    // visible only to its author, to [moderator] (a group owner or the author of the thing it sits
+    // under) and to administrators. A query that is not filtered on `hidden == false` is only
+    // allowed for those who can see everything. (`d.hidden`, not `d.get('hidden', false)`: a default
+    // would let an unfiltered list through.) Every item therefore carries the field; Cloud Functions
+    // add `hidden: false` to anything created without it.
+    function visibleOrMine(d, authorUid, moderator) {
+      return d.hidden == false
+        || (signedIn() && authorUid == request.auth.uid)
+        || moderator
+        || isAdmin();
+    }
+
     // Optional https URL (profile photos come from Firebase Storage or Google).
     function isOptionalHttpsUrl(v) {
       return v == null || (v is string && v.size() <= 2048 && v.matches('https://.+'));
@@ -562,7 +575,10 @@ service cloud.firestore {
       // Created in one batch with the owner's membership (and, for private
       // groups, the invite document).
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['id', 'name', 'nameLower', 'description', 'visibility', 'ownerUid', 'ownerName', 'inviteCode', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['id', 'name', 'nameLower', 'description', 'visibility', 'ownerUid', 'ownerName', 'inviteCode', 'therapistOwned', 'createdAt'])
+        // Only a verified physiotherapist can start a group marked as theirs (FR-112).
+        && (!('therapistOwned' in request.resource.data)
+          || (request.resource.data.therapistOwned == true && isVerifiedTherapist()))
         && request.resource.data.id == groupId
         && request.resource.data.ownerUid == request.auth.uid
         && isName(request.resource.data.ownerName)
@@ -635,11 +651,16 @@ service cloud.firestore {
         allow delete: if isGroupOwner(groupId);
       }
 
+      // `hidden` and `hiddenReason` are set only by Cloud Functions (functions/moderation.js): a
+      // new post, reply or comment may be created visible or without the field, never hidden. A hidden
+      // item is readable by its author, the group owner and administrators only (FR-113, SC-018).
+      // Lists must ask for `hidden == false`; the functions give every new item that field.
       match /posts/{postId} {
-        allow read: if canReadGroup(groupId);
+        allow read: if canReadGroup(groupId) && visibleOrMine(resource.data, resource.data.uid, isGroupOwner(groupId));
 
         allow create: if isGroupMember(groupId)
-          && request.resource.data.keys().hasOnly(['id', 'uid', 'displayName', 'photoUrl', 'body', 'kind', 'danceId', 'danceTitle', 'videoUrl', 'thumbnailUrl', 'storagePath', 'thumbnailPath', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['id', 'uid', 'displayName', 'photoUrl', 'body', 'kind', 'danceId', 'danceTitle', 'videoUrl', 'thumbnailUrl', 'storagePath', 'thumbnailPath', 'createdAt', 'hidden'])
+          && request.resource.data.get('hidden', false) == false
           && request.resource.data.id == postId
           && request.resource.data.uid == request.auth.uid
           && isName(request.resource.data.displayName)
@@ -655,11 +676,12 @@ service cloud.firestore {
           && (resource.data.uid == request.auth.uid || isGroupOwner(groupId));
 
         match /replies/{replyId} {
-          allow read: if canReadGroup(groupId);
+          allow read: if canReadGroup(groupId) && visibleOrMine(resource.data, resource.data.uid, isGroupOwner(groupId));
 
           allow create: if isGroupMember(groupId)
             && exists(/databases/$(database)/documents/groups/$(groupId)/posts/$(postId))
-            && request.resource.data.keys().hasOnly(['id', 'postId', 'uid', 'displayName', 'photoUrl', 'body', 'createdAt'])
+            && request.resource.data.keys().hasOnly(['id', 'postId', 'uid', 'displayName', 'photoUrl', 'body', 'createdAt', 'hidden'])
+            && request.resource.data.get('hidden', false) == false
             && request.resource.data.id == replyId
             && request.resource.data.postId == postId
             && request.resource.data.uid == request.auth.uid
@@ -770,6 +792,19 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/$(kind)/$(id + '_' + request.auth.uid));
     }
 
+    // The parent item ([kind] is 'exercises' or 'programs') is readable by the caller.
+    function canReadItem(kind, id, access) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/$(kind)/$(id))
+        && canReadContent(get(/databases/$(database)/documents/$(kind)/$(id)).data, access, id);
+    }
+
+    // The caller wrote the parent item: they can see and remove what is said under it.
+    function itemAuthor(kind, id) {
+      return signedIn()
+        && get(/databases/$(database)/documents/$(kind)/$(id)).data.authorUid == request.auth.uid;
+    }
+
     // A missing document may be looked up by any signed-in user (the app checks a new id
     // before creating it); ids are random, so this reveals nothing. Existing ones follow
     // canReadContent.
@@ -864,6 +899,40 @@ service cloud.firestore {
         && (!needsTherapistClaim(request.resource.data) || isVerifiedTherapist());
       // The author may always delete (also after a suspension, to clean up).
       allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+
+      // Likes: one document per person, keyed by their uid. Counters are kept by Cloud Functions.
+      match /likes/{likerUid} {
+        allow read: if canReadItem('exercises', exerciseId, 'exerciseAccess');
+        allow create: if signedIn()
+          && request.auth.uid == likerUid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == likerUid
+          && isRecent(request.resource.data.createdAt, hourMs())
+          && canReadItem('exercises', exerciseId, 'exerciseAccess');
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == likerUid;
+      }
+
+      // Comments: written under the person's username only (FR-110), no edits, never created hidden.
+      // `hidden` and `hiddenReason` are set by Cloud Functions (reports, blocked words).
+      match /comments/{commentId} {
+        allow read: if canReadItem('exercises', exerciseId, 'exerciseAccess')
+          && visibleOrMine(resource.data, resource.data.uid, itemAuthor('exercises', exerciseId));
+        allow create: if canReadItem('exercises', exerciseId, 'exerciseAccess')
+          && request.resource.data.keys().hasOnly(['id', 'uid', 'username', 'text', 'hidden', 'createdAt'])
+          && request.resource.data.id == commentId
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('hidden', false) == false
+          && isName(request.resource.data.username)
+          && request.resource.data.username == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '')
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && isRecent(request.resource.data.createdAt, hourMs());
+        allow update: if false;
+        allow delete: if signedIn()
+          && (resource.data.uid == request.auth.uid || itemAuthor('exercises', exerciseId) || isAdmin());
+      }
     }
 
     function programContentFields() {
@@ -907,6 +976,40 @@ service cloud.firestore {
         && validContentUpdate(programContentFields())
         && validProgram(request.resource.data);
       allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+
+      // Likes: one document per person, keyed by their uid. Counters are kept by Cloud Functions.
+      match /likes/{likerUid} {
+        allow read: if canReadItem('programs', programId, 'programAccess');
+        allow create: if signedIn()
+          && request.auth.uid == likerUid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == likerUid
+          && isRecent(request.resource.data.createdAt, hourMs())
+          && canReadItem('programs', programId, 'programAccess');
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == likerUid;
+      }
+
+      // Comments: written under the person's username only (FR-110), no edits, never created hidden.
+      // `hidden` and `hiddenReason` are set by Cloud Functions (reports, blocked words).
+      match /comments/{commentId} {
+        allow read: if canReadItem('programs', programId, 'programAccess')
+          && visibleOrMine(resource.data, resource.data.uid, itemAuthor('programs', programId));
+        allow create: if canReadItem('programs', programId, 'programAccess')
+          && request.resource.data.keys().hasOnly(['id', 'uid', 'username', 'text', 'hidden', 'createdAt'])
+          && request.resource.data.id == commentId
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.get('hidden', false) == false
+          && isName(request.resource.data.username)
+          && request.resource.data.username == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('username', '')
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && isRecent(request.resource.data.createdAt, hourMs());
+        allow update: if false;
+        allow delete: if signedIn()
+          && (resource.data.uid == request.auth.uid || itemAuthor('programs', programId) || isAdmin());
+      }
     }
 
     // Access records for private content (research R4): written only by Cloud Functions
@@ -996,6 +1099,36 @@ service cloud.firestore {
     // "My groups": a user's own memberships across all groups.
     match /{path=**}/members/{memberUid} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // A report on an exercise, programme, comment, group post or reply. The id is the reporter and
+    // the target together, so each person reports each item once. Only the onReport function reads
+    // reports (administrators too, for review); nobody edits or deletes one from the app.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['targetPath', 'reporterUid', 'reason', 'note', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetPath is string
+        && request.resource.data.targetPath.size() <= 300
+        && (request.resource.data.targetPath.matches('exercises/[A-Za-z0-9_-]+')
+          || request.resource.data.targetPath.matches('programs/[A-Za-z0-9_-]+')
+          || request.resource.data.targetPath.matches('(exercises|programs)/[A-Za-z0-9_-]+/comments/[A-Za-z0-9_-]+')
+          || request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/posts/[A-Za-z0-9_-]+')
+          || request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/posts/[A-Za-z0-9_-]+/replies/[A-Za-z0-9_-]+'))
+        && reportId == request.auth.uid + '_' + request.resource.data.targetPath.replace('/', '~')
+        && exists(path('/databases/' + database + '/documents/' + request.resource.data.targetPath))
+        && request.resource.data.reason in ['spam', 'abuse', 'unsafe_advice', 'personal_info', 'other']
+        && (!('note' in request.resource.data) || isShortText(request.resource.data.note, 300))
+        && isRecent(request.resource.data.createdAt, hourMs());
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // Items waiting for an administrator (reports, word-filter holds, verification requests): ids and
+    // paths only, written by Cloud Functions (access matrix).
+    match /adminQueue/{itemId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Legacy forum (replaced by groups). Data is kept; the app no longer shows it.

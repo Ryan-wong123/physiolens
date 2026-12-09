@@ -12,6 +12,8 @@ data class DanceGroup(
     val visibility: String = VISIBILITY_PUBLIC,
     val ownerUid: String = "",
     val ownerName: String = "",
+    /** Started by a verified physiotherapist (FR-112); set only when the group is created. */
+    val therapistOwned: Boolean = false,
     /** Kept by a Cloud Function; null until it has run for a new group. */
     val memberCount: Int? = null,
     /** Private groups only; readable by members so they can share it. */

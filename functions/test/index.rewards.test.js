@@ -237,78 +237,43 @@ test("weeklyChallenges rejects when the set can't be saved", async (t) => {
   await assert.rejects(idx.weeklyChallenges({ auth: { uid: "u1" }, data: {} }), /write failed/);
 });
 
-// ── leaderboardFromProfile ───────────────────────────────────────────────────
+// ── leaderboardFromProfile / leaderboardFromConsistency (T125: opt-in, consistency only) ──
+// The dance leaderboard's name-and-photo refresh these tests used to cover is retired
+// (contracts/cloud-functions.md); the rules of the new leaderboard are tested in leaderboard.test.js.
 
 const profileEvent = (c, before, after, uid = "u1") => h.change(c.db, `users/${uid}`, before, after, { uid });
-const boardSeed = (extra = {}) => ({
-  "leaderboardStats/u1": { uid: "u1", displayName: "Old", photoUrl: null, totalPracticeSessions: 9, avgSimilarityScore: 0.5, streakDays: 3, totalActiveDays: 3, updatedAt: 1 },
-  ...extra,
+const ON = { username: "knee_ann", leaderboardOptIn: true };
+
+test("leaderboardFromProfile is wired to the opt-in rules: in creates, out removes, others untouched", async (t) => {
+  h.freezeTime(t, NOW);
+  const c = h.reset({ docs: { "users/u1": ON, "users/u1/consistency/current": { streak: 2, bestStreak: 2, weekPlanned: 3, weekCompleted: 1 } } });
+  await idx.leaderboardFromProfile(profileEvent(c, { username: "knee_ann" }, ON));
+  assert.equal(c.db.data("leaderboardStats/u1").streak, 2);
+  assert.equal("displayName" in c.db.data("leaderboardStats/u1"), false);
+  await idx.leaderboardFromProfile(profileEvent(c, ON, { ...ON, leaderboardOptIn: false }));
+  assert.equal(c.db.has("leaderboardStats/u1"), false);
+  await idx.leaderboardFromProfile(profileEvent(c, ON, undefined)); // account deleted
 });
 
-test("leaderboardFromProfile ignores account deletion and unchanged name/photo", async () => {
-  const c = h.reset({ docs: boardSeed() });
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "A" }, undefined));
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "A", photoUrl: "https://x/y.png", bio: "1" }, { displayName: "A", photoUrl: "https://x/y.png", bio: "2" }));
-  assert.deepEqual(c.db.log, []);
-  assert.deepEqual(c.db.reads, []);
-});
-
-test("leaderboardFromProfile does nothing for users who aren't on the leaderboard", async () => {
+test("leaderboardFromProfile never writes for someone who is not opted in", async () => {
   const c = h.reset();
   await idx.leaderboardFromProfile(profileEvent(c, { displayName: "A" }, { displayName: "B" }));
-  await idx.leaderboardFromProfile(profileEvent(c, undefined, { displayName: "New" })); // profile created
+  await idx.leaderboardFromProfile(profileEvent(c, undefined, { displayName: "New", username: "new_one" }));
   assert.deepEqual(c.db.log, []);
 });
 
-test("leaderboardFromProfile refreshes only name and photo for users without server-side reward state", async (t) => {
+test("leaderboardFromConsistency refreshes an opted-in entry and ignores everyone else", async (t) => {
   h.freezeTime(t, NOW);
-  const c = h.reset({ docs: boardSeed() });
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "Old" }, { displayName: "  Ann  ", photoUrl: "https://img.example/a.png" }));
-  const board = c.db.data("leaderboardStats/u1");
-  assert.equal(board.displayName, "Ann");
-  assert.equal(board.photoUrl, "https://img.example/a.png");
-  assert.equal(board.updatedAt, NOW);
-  assert.equal(board.totalPracticeSessions, 9); // numbers kept
-  assert.equal(board.avgSimilarityScore, 0.5);
+  const c = h.reset({ docs: { "users/u1": ON, "users/u1/consistency/current": { streak: 6 }, "users/u2": { username: "bob" }, "users/u2/consistency/current": { streak: 9 } } });
+  await idx.leaderboardFromConsistency(h.change(c.db, "users/u1/consistency/current", {}, { streak: 6 }, { uid: "u1", docId: "current" }));
+  await idx.leaderboardFromConsistency(h.change(c.db, "users/u2/consistency/current", {}, { streak: 9 }, { uid: "u2", docId: "current" }));
+  assert.equal(c.db.data("leaderboardStats/u1").streak, 6);
+  assert.equal(c.db.has("leaderboardStats/u2"), false);
 });
 
-test("leaderboardFromProfile rebuilds the entry from reward state when it exists", async (t) => {
+test("leaderboardFromConsistency rejects when the leaderboard write fails", async (t) => {
   h.freezeTime(t, NOW);
-  const c = h.reset({ docs: boardSeed({
-    "users/u1/points/current": { rewardedSessions: 4, alignmentSum: 3 },
-    "users/u1/streaks/current": { totalStreakActivities: 2 },
-  }) });
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "Old" }, { displayName: "Ann" }));
-  const board = c.db.data("leaderboardStats/u1");
-  assert.deepEqual(board, {
-    uid: "u1", displayName: "Ann", photoUrl: null, totalPracticeSessions: 4, avgSimilarityScore: 0.75,
-    streakDays: 2, totalActiveDays: 2, updatedAt: NOW,
-  });
-});
-
-test("leaderboardFromProfile reacts to a photo-only change and copes with a missing streak document", async (t) => {
-  h.freezeTime(t, NOW);
-  const c = h.reset({ docs: boardSeed({ "users/u1/points/current": { rewardedSessions: 2, alignmentSum: 1 } }) });
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "Ann" }, { displayName: "Ann", photoUrl: "https://img.example/new.png" }));
-  const board = c.db.data("leaderboardStats/u1");
-  assert.equal(board.photoUrl, "https://img.example/new.png");
-  assert.equal(board.totalActiveDays, 0);
-});
-
-test("leaderboardFromProfile sanitises names and drops non-https photo URLs", async (t) => {
-  h.freezeTime(t, NOW);
-  const c = h.reset({ docs: boardSeed() });
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "Old" }, { displayName: "x".repeat(100), photoUrl: "http://insecure.example/a.png" }));
-  const board = c.db.data("leaderboardStats/u1");
-  assert.equal(board.displayName.length, 60);
-  assert.equal(board.photoUrl, null);
-  await idx.leaderboardFromProfile(profileEvent(c, { displayName: "x" }, { displayName: "   " }));
-  assert.equal(c.db.data("leaderboardStats/u1").displayName, "User");
-});
-
-test("leaderboardFromProfile rejects when the leaderboard write fails", async (t) => {
-  h.freezeTime(t, NOW);
-  const c = h.reset({ docs: boardSeed() });
+  const c = h.reset({ docs: { "users/u1": ON, "users/u1/consistency/current": { streak: 1 } } });
   c.db.onWrite = () => { throw new Error("write failed"); };
-  await assert.rejects(idx.leaderboardFromProfile(profileEvent(c, { displayName: "Old" }, { displayName: "Ann" })), /write failed/);
+  await assert.rejects(idx.leaderboardFromConsistency(h.change(c.db, "users/u1/consistency/current", {}, { streak: 1 }, { uid: "u1", docId: "current" })), /write failed/);
 });

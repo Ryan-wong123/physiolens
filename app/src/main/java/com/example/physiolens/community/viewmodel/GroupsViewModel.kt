@@ -17,6 +17,8 @@ import com.example.physiolens.community.INVITE_CODE_LENGTH
 import com.example.physiolens.community.PostComposer
 import com.example.physiolens.community.repository.GroupsRepository
 import com.example.physiolens.community.isValidGroupName
+import com.example.physiolens.community.ReportReason
+import com.example.physiolens.community.ReportSink
 import com.example.physiolens.community.normalizeInviteCode
 import com.example.physiolens.dancelibrarylist.DanceLibraryModel
 import com.example.physiolens.firebase.repository.UserSearchResult
@@ -39,6 +41,8 @@ class GroupsViewModel @Inject constructor(
     private val repository: GroupsRepository,
     private val uploads: VideoUploadsRepository,
     private val usernames: UsernameRepository,
+    private val claims: com.example.physiolens.therapist.TherapistClaims,
+    private val reports: ReportSink,
     private val telemetry: Telemetry = NoOpTelemetry
 ) : ViewModel() {
 
@@ -118,7 +122,9 @@ class GroupsViewModel @Inject constructor(
         val me = author ?: return
         if (!isValidGroupName(name) || _uiState.value.isWorking) return
         work {
-            repository.createGroup(me.uid, me.displayName, me.photoUrl, name, description, private)
+            // A group started by a verified physiotherapist is marked as such (FR-112); the rules check the claim.
+            val therapist = runCatching { claims.isVerifiedTherapist(refresh = false) }.getOrDefault(false)
+            repository.createGroup(me.uid, me.displayName, me.photoUrl, name, description, private, therapistOwned = therapist)
                 .onSuccess { group ->
                     telemetry.logEvent(
                         AnalyticsEvents.GROUP_CREATED,
@@ -520,6 +526,16 @@ class GroupsViewModel @Inject constructor(
             repository.deletePost(post, me.uid)
                 .onSuccess { if (_uiState.value.openPostId == post.id) closePost() }
                 .onFailure { e -> say("Couldn't delete the post: ${e.message}") }
+        }
+    }
+
+    /** Reports a post or reply (FR-113); the function hides it once enough people agree. */
+    fun report(targetPath: String, reason: ReportReason, note: String) {
+        val me = author ?: return
+        viewModelScope.launch {
+            reports.report(me.uid, targetPath, reason, note)
+                .onSuccess { say("Thank you. We will review it.") }
+                .onFailure { say("Could not send the report. Try again.") }
         }
     }
 

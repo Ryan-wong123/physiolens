@@ -95,7 +95,7 @@ class GroupDetailScreenTest {
         fx.membership.value = membership
         fx.members.value = members
         fx.posts.value = posts
-        vm.bind(fx.profile.uid, "Alice Tan", null)
+        vm.bind(fx.profile.uid, "alice", null)
         vm.openGroup(group.id)
         composeRule.setContent {
             GroupsScreen(profile = fx.profile, vm = vm, onOpenDance = onOpenDance)
@@ -180,7 +180,7 @@ class GroupDetailScreenTest {
 
         composeRule.onNodeWithTag("joinGroupButton").performClick()
 
-        coVerify(timeout = 5_000) { fx.repo.joinPublicGroup("g1", "u1", "Alice Tan", null) }
+        coVerify(timeout = 5_000) { fx.repo.joinPublicGroup("g1", "u1", "alice", null) }
     }
 
     @Test
@@ -218,7 +218,7 @@ class GroupDetailScreenTest {
         openGroup(membership = me, posts = emptyList())
 
         waitForTextExists("No posts yet")
-        composeRule.onNodeWithText("Start the conversation: share a dance, a video or a question.").assertIsDisplayed()
+        composeRule.onNodeWithText("Start the conversation: ask a question or share how your recovery is going. Don't post personal or health details.").assertIsDisplayed()
     }
 
     @Test

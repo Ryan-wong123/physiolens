@@ -144,6 +144,7 @@ class GroupsRepositoryTest {
         every { s.id } returns id
         every { s.getString(any<String>()) } answers { strings[firstArg<String>()] }
         every { s.getLong(any<String>()) } answers { longs[firstArg<String>()] }
+        every { s.getBoolean(any<String>()) } returns null
         return s
     }
 

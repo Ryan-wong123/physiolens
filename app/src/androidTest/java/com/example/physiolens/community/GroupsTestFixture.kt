@@ -20,9 +20,17 @@ class GroupsTestFixture {
     val repo: GroupsRepository = mockk(relaxed = true)
     val uploads: VideoUploadsRepository = mockk(relaxed = true)
     val usernames: UsernameRepository = mockk(relaxed = true)
+    val claims: com.example.physiolens.therapist.TherapistClaims = mockk(relaxed = true)
+    /** A plain fake: mockk cannot return a kotlin.Result from a mock reliably. */
+    val reportsSent = mutableListOf<List<Any?>>()
+    val reports: ReportSink = object : ReportSink {
+        override suspend fun report(reporterUid: String, targetPath: String, reason: ReportReason, note: String): Result<Unit> {
+            reportsSent += listOf(reporterUid, targetPath, reason, note); return Result.success(Unit)
+        }
+    }
 
-    val profile = UserProfile(uid = "u1", email = "alice@example.com", displayName = "Alice Tan")
-    val author = GroupsRepository.Author(uid = "u1", displayName = "Alice Tan", photoUrl = null)
+    val profile = UserProfile(uid = "u1", email = "alice@example.com", displayName = "Alice Tan", username = "alice")
+    val author = GroupsRepository.Author(uid = "u1", displayName = "alice", photoUrl = null)
 
     // Lists screen.
     val myGroups = MutableStateFlow<List<DanceGroup>>(emptyList())
@@ -51,7 +59,7 @@ class GroupsTestFixture {
         coEvery { uploads.loadVideos(any()) } returns Result.success(emptyList())
     }
 
-    fun newViewModel() = GroupsViewModel(repo, uploads, usernames)
+    fun newViewModel() = GroupsViewModel(repo, uploads, usernames, claims, reports)
 
     companion object {
         fun publicGroup(

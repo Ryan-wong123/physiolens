@@ -248,7 +248,7 @@ fun GroupDetailScreen(
                         icon = Icons.Filled.Forum,
                         title = "No posts yet",
                         message = if (state.isMember) {
-                            "Start the conversation: share a dance, a video or a question."
+                            "Start the conversation: ask a question or share how your recovery is going. Don't post personal or health details."
                         } else {
                             "Join the group to post and reply."
                         }
@@ -262,7 +262,9 @@ fun GroupDetailScreen(
                         onOpenDance = onOpenDance,
                         onPlayVideo = { vm.playPost(post.id) },
                         onReplies = { vm.openPost(post.id) },
-                        onDelete = { vm.deletePost(post) }
+                        onDelete = { vm.deletePost(post) },
+                        canReport = post.uid != myUid,
+                        onReport = { reason, note -> vm.report(ReportRules.postPath(post.groupId, post.id), reason, note) }
                     )
                 }
             }
@@ -278,7 +280,9 @@ fun GroupDetailScreen(
             isReplying = state.isReplying,
             onDraftChange = vm::setReplyDraft,
             onSend = vm::sendReply,
-            onDismiss = vm::closePost
+            onDismiss = vm::closePost,
+            myUid = myUid,
+            onReportReply = { replyId, reason, note -> vm.report(ReportRules.replyPath(post.groupId, post.id, replyId), reason, note) }
         )
     }
 
@@ -354,6 +358,14 @@ private fun GroupHeader(group: DanceGroup, isMember: Boolean, context: Context, 
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(group.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    if (group.therapistOwned) {
+                        Text(
+                            "Led by a verified physiotherapist",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("therapistOwnedBadge")
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             if (group.isPrivate) Icons.Filled.Lock else Icons.Filled.Public,
@@ -442,9 +454,12 @@ private fun PostCard(
     onOpenDance: (String) -> Unit,
     onPlayVideo: () -> Unit,
     onReplies: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    canReport: Boolean = false,
+    onReport: (ReportReason, String) -> Unit = { _, _ -> }
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -494,6 +509,9 @@ private fun PostCard(
                     Text("Replies")
                 }
                 Spacer(Modifier.weight(1f))
+                if (canReport) {
+                    TextButton(onClick = { reporting = true }, modifier = Modifier.testTag("reportPost_${post.id}")) { Text("Report") }
+                }
                 if (canDelete) {
                     IconButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("deletePost_${post.id}")) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete post")
@@ -501,6 +519,13 @@ private fun PostCard(
                 }
             }
         }
+    }
+    if (reporting) {
+        ReportDialog(
+            title = "Report this post",
+            onSubmit = { reason, note -> onReport(reason, note); reporting = false },
+            onDismiss = { reporting = false }
+        )
     }
     if (confirmDelete) {
         ConfirmDialog(
@@ -654,6 +679,13 @@ private fun Composer(
                     modifier = Modifier.testTag("composerAttachment")
                 )
             }
+            // FR-116, SC-017: said before anything is typed, and nothing from the person's own recovery is filled in (FR-115).
+            Text(
+                PostSafety.WARNING,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp).testTag("postingWarning")
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onPickDance,
@@ -730,8 +762,11 @@ private fun RepliesSheet(
     isReplying: Boolean,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    myUid: String = "",
+    onReportReply: (replyId: String, ReportReason, String) -> Unit = { _, _, _ -> }
 ) {
+    var reportingReply by remember { mutableStateOf<String?>(null) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -769,6 +804,12 @@ private fun RepliesSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AuthorRow(reply.displayName, reply.photoUrl, reply.createdAt)
                         Text(reply.body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 42.dp))
+                        if (reply.uid != myUid) {
+                            TextButton(
+                                onClick = { reportingReply = reply.id },
+                                modifier = Modifier.padding(start = 34.dp).testTag("reportReply_${reply.id}")
+                            ) { Text("Report") }
+                        }
                     }
                 }
             }
@@ -792,6 +833,13 @@ private fun RepliesSheet(
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send reply")
                     }
                 }
+            }
+            reportingReply?.let { id ->
+                ReportDialog(
+                    title = "Report this reply",
+                    onSubmit = { reason, note -> onReportReply(id, reason, note); reportingReply = null },
+                    onDismiss = { reportingReply = null }
+                )
             }
         }
     }

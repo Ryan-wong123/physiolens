@@ -35,7 +35,7 @@ test.after(async () => {
   await env?.cleanup();
 });
 
-const as = (uid) => env.authenticatedContext(uid).firestore();
+const as = (uid, claims) => env.authenticatedContext(uid, claims).firestore();
 const now = Date.now();
 
 function groupData(id, visibility, ownerUid, extra = {}) {
@@ -72,7 +72,7 @@ test.beforeEach(async () => {
     await setDoc(doc(db, "groups/priv/members/owner"), member("owner", "owner"));
     await setDoc(doc(db, "groupInvites/ABCD2345"), { groupId: "priv", createdAt: now });
     await setDoc(doc(db, "groups/priv/posts/p1"), {
-      id: "p1", uid: "owner", displayName: "owner", photoUrl: null, body: "secret", kind: "text", createdAt: now,
+      id: "p1", uid: "owner", displayName: "owner", photoUrl: null, body: "secret", kind: "text", hidden: false, createdAt: now,
     });
   });
 });
@@ -116,7 +116,7 @@ test("anyone can see and join a public group", async () => {
 test("a private group is hidden until joined with the right invite code", async () => {
   const db = as("bob");
   await assertFails(getDoc(doc(db, "groups/priv")));
-  await assertFails(getDocs(collection(db, "groups/priv/posts")));
+  await assertFails(getDocs(query(collection(db, "groups/priv/posts"), where("hidden", "==", false))));
   await assertFails(getDocs(collection(db, "groups")));
 
   await assertSucceeds(getDoc(doc(db, "groupInvites/ABCD2345")));
@@ -127,7 +127,8 @@ test("a private group is hidden until joined with the right invite code", async 
   await assertSucceeds(setDoc(doc(db, "groups/priv/members/bob"), member("bob", "member", { inviteCode: "ABCD2345" })));
 
   await assertSucceeds(getDoc(doc(db, "groups/priv")));
-  await assertSucceeds(getDocs(collection(db, "groups/priv/posts")));
+  // Phase 12: a member's list asks for visible posts only (moderation hides the rest).
+  await assertSucceeds(getDocs(query(collection(db, "groups/priv/posts"), where("hidden", "==", false))));
 });
 
 test("only members post and reply, as themselves", async () => {
@@ -179,4 +180,31 @@ test("my groups: a user can list only their own memberships", async () => {
   await setDoc(doc(as("bob"), "groups/pub/members/bob"), member("bob"));
   await assertSucceeds(getDocs(query(collectionGroup(as("bob"), "members"), where("uid", "==", "bob"))));
   await assertFails(getDocs(query(collectionGroup(as("bob"), "members"), where("uid", "==", "owner"))));
+});
+
+// ── therapistOwned (T122, FR-112) ───────────────────────────────────────────
+
+test("only a verified physiotherapist can start a group marked as theirs", async () => {
+  const create = (uid, claims, id) => {
+    const db = as(uid, claims);
+    const batch = writeBatch(db);
+    batch.set(doc(db, `groups/${id}`), groupData(id, "public", uid, { therapistOwned: true }));
+    batch.set(doc(db, `groups/${id}/members/${uid}`), member(uid, "owner"));
+    return batch.commit();
+  };
+  await assertSucceeds(create("physio", { therapist: true }, "t1"));
+  await assertFails(create("alice", undefined, "t2"));
+  await assertFails(create("alice", { admin: true }, "t3"));
+  await assertFails(create("alice", { role: "THERAPIST" }, "t4")); // a token field that is not the claim
+
+  // `false`, or any other value, is not accepted: the flag exists only when it is true.
+  const db = as("physio", { therapist: true });
+  const batch = writeBatch(db);
+  batch.set(doc(db, "groups/t5"), groupData("t5", "public", "physio", { therapistOwned: false }));
+  batch.set(doc(db, "groups/t5/members/physio"), member("physio", "owner"));
+  await assertFails(batch.commit());
+});
+
+test("the therapistOwned flag cannot be added to a group afterwards", async () => {
+  await assertFails(updateDoc(doc(as("owner", { therapist: true }), "groups/pub"), { therapistOwned: true }));
 });

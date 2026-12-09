@@ -40,6 +40,15 @@ exports.danceShare = onRequest({ region: "us-central1", maxInstances: 10 }, asyn
   res.status(200).send(renderDancePage(dance, url));
 });
 
+/**
+ * Serves https://chorevo-dea05.web.app/exercise/<id> and /program/<id> (Hosting rewrites in
+ * firebase.json): a link-preview page for a public exercise or programme. Private, draft, hidden or
+ * missing items get the same neutral 404 page (spec FR-117). danceShare above stays until Phase 13.
+ */
+exports.exerciseShare = onRequest({ region: "us-central1", maxInstances: 10 }, async (req, res) =>
+  require("./exerciseShare").handleShare(getFirestore(), req, res, { log: logger, host: PUBLIC_HOST })
+);
+
 // ── Discovery: server-maintained feed fields ────────────────────────────────
 const { onDocumentWritten, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { randomUUID } = require("node:crypto");
@@ -136,6 +145,7 @@ exports.refreshDiscovery = onSchedule(
     };
     await catchUp("Old private dance links", () => revokeOldPrivateLinks(db, getStorage().bucket(), { newToken: randomUUID, logger }));
     await catchUp("Old group media", () => lockOldGroupMedia(db, getStorage().bucket(), { deleteField: FieldValue.delete, logger }));
+    await catchUp("Exercise discovery", () => content.refreshExerciseDiscovery(db, Date.now()));
     logger.info("Profile email cleanup", await removeProfileEmails(db));
   }
 );
@@ -309,7 +319,8 @@ exports.groupCleanup = onDocumentDeleted(
 // are all derived here from synced practice sessions. Clients can only read
 // them (firestore.rules). Logic: functions/rewards.js and leaderboard.js.
 const { AggregateField } = require("firebase-admin/firestore");
-const { leaderboardEntry } = require("./leaderboard");
+const leaderboard = require("./leaderboard");
+const { leaderboardEntry } = leaderboard;
 const rewards = require("./rewards");
 
 const userDoc = (db, uid, path) => db.doc(`users/${uid}/${path}`);
@@ -442,29 +453,27 @@ exports.weeklyChallenges = onCall({ region: "us-central1" }, async (request) => 
   return { weekStart: day.weekStart };
 });
 
-/** Name or photo changes show on the leaderboard (only for users already on it). */
+/**
+ * The leaderboard is opt-in and shows consistency only (spec FR-114). Opting in creates the person's
+ * entry (username and habit numbers); opting out, or having no username, removes it. This replaces the
+ * dance leaderboard's name-and-photo refresh; rewardsFromSession still writes dance entries until Phase 13.
+ */
 exports.leaderboardFromProfile = onDocumentWritten(
   { document: "users/{uid}", region: "us-central1" },
   async (event) => {
-    const before = event.data.before.exists ? event.data.before.data() : {};
-    const after = event.data.after.exists ? event.data.after.data() : null;
-    if (!after) return;
-    if (before.displayName === after.displayName && before.photoUrl === after.photoUrl) return;
-    const db = getFirestore();
-    const uid = event.params.uid;
-    const [stats, state, streak] = await Promise.all([
-      db.doc(`leaderboardStats/${uid}`).get(),
-      userDoc(db, uid, "points/current").get(),
-      userDoc(db, uid, "streaks/current").get(),
-    ]);
-    if (!stats.exists) return;
-    if (typeof state.get("rewardedSessions") !== "number") {
-      // Not rewarded server-side yet: keep the numbers, refresh name and photo.
-      const entry = leaderboardEntry(uid, after, 0, null, 0, Date.now());
-      await stats.ref.update({ displayName: entry.displayName, photoUrl: entry.photoUrl, updatedAt: entry.updatedAt });
-      return;
-    }
-    await stats.ref.set(leaderboardFromState(uid, after, state.data(), streak.exists ? streak.data() : null, Date.now()));
+    const before = event.data.before.exists ? event.data.before.data() : undefined;
+    const after = event.data.after.exists ? event.data.after.data() : undefined;
+    const out = await leaderboard.syncFromProfile(getFirestore(), event.params.uid, before, after, Date.now());
+    if (out === "written" || out === "removed") logger.info("Leaderboard entry changed", { uid: event.params.uid, out });
+  }
+);
+
+/** The consistency record changed: refresh the entry of a person who opted in (and nobody else). */
+exports.leaderboardFromConsistency = onDocumentWritten(
+  { document: "users/{uid}/consistency/{docId}", region: "us-central1" },
+  async (event) => {
+    if (!event.data.after.exists) return;
+    await leaderboard.syncFromConsistency(getFirestore(), event.params.uid, Date.now());
   }
 );
 
@@ -529,12 +538,16 @@ const { getAuth } = require("firebase-admin/auth");
 const { requireSignedIn, requireAdmin } = require("./roles");
 const therapist = require("./therapist");
 const content = require("./exercises");
+const moderation = require("./moderation");
 
 /** A therapist submits registration body, licence reference and an optional private document. */
 exports.submitTherapistVerification = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
   const uid = requireSignedIn(request);
   const out = await therapist.submitVerification(getFirestore(), uid, request.data, Date.now());
   logger.info("Verification submitted", { uid });
+  // The administrators are told something is waiting (no details); a failure here never fails the submission.
+  await moderation.enqueueVerification(getFirestore(), { auth: getAuth(), messaging: getMessaging() }, uid, Date.now())
+    .catch((err) => logger.warn("Could not queue the verification", { ...describeError(err) }));
   return out;
 });
 
@@ -633,6 +646,41 @@ exports.programCommentCount = onDocumentWritten(
   { document: "programs/{programId}/comments/{commentId}", region: "us-central1" },
   (event) => content.refreshCommentCount(getFirestore(), `programs/${event.params.programId}`)
 );
+
+// ── Moderation (spec FR-113, SC-018; T119, T150) ────────────────────────────
+const moderationDeps = () => ({ auth: getAuth(), messaging: getMessaging(), now: Date.now() });
+
+/** A report was filed: hide the item when enough people (or one trusted person) reported it, and queue it for review. */
+exports.onReport = onDocumentCreated(
+  { document: "reports/{reportId}", region: "us-central1" },
+  async (event) => {
+    const out = await moderation.onReport(getFirestore(), event.data.data(), moderationDeps());
+    logger.info("Report handled", { reportId: event.params.reportId, ...out });
+  }
+);
+
+/** An administrator restores or deletes a hidden item. */
+exports.moderateContent = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const uid = requireAdmin(request);
+  const data = request.data || {};
+  const out = await moderation.moderateContent(getFirestore(), data, { adminUid: uid, now: Date.now() });
+  if (out.error) throw new HttpsError("invalid-argument", "That target or action is not allowed.");
+  logger.info("Moderation decision", { adminUid: uid, action: out.action });
+  return out;
+});
+
+// New comments, posts and replies are checked against the blocked-word list (functions/blockedWords.json).
+const filterOnCreate = (document) => onDocumentCreated(
+  { document, region: "us-central1" },
+  async (event) => {
+    const out = await moderation.filterNewContent(getFirestore(), event.data.ref.path, event.data.data(), moderationDeps());
+    if (out.hidden) logger.info("Content held for review", { path: event.data.ref.path });
+  }
+);
+exports.filterExerciseComment = filterOnCreate("exercises/{exerciseId}/comments/{commentId}");
+exports.filterProgramComment = filterOnCreate("programs/{programId}/comments/{commentId}");
+exports.filterGroupPost = filterOnCreate("groups/{groupId}/posts/{postId}");
+exports.filterGroupReply = filterOnCreate("groups/{groupId}/posts/{postId}/replies/{replyId}");
 
 // ── Therapist links, assignments and consent-scoped summaries (spec US9; T083-T090) ──
 const { requireTherapist } = require("./roles");

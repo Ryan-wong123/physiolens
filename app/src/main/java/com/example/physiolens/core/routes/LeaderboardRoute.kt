@@ -1,19 +1,20 @@
 package com.example.physiolens.core.routes
 
-
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.physiolens.leaderboard.LeaderboardScreen
-import com.example.physiolens.leaderboard.viewmodel.LeaderboardViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.physiolens.leaderboard.ConsistencyBoardScreen
+import com.example.physiolens.leaderboard.viewmodel.ConsistencyBoardViewModel
 
-/** Renders the leaderboard screen with ranking data for the current user. */
+/** The opt-in consistency board (FR-114). [hasUsername]: taking part needs the username others will see. */
 @Composable
 fun LeaderboardRoute(
     myUid: String,
-    vm: LeaderboardViewModel = hiltViewModel()
+    hasUsername: Boolean = true,
+    vm: ConsistencyBoardViewModel = hiltViewModel()
 ) {
-    LeaderboardScreen(
-        myUid = myUid,
-        vm = vm
-    )
+    val state = vm.state.collectAsStateWithLifecycle().value
+    LaunchedEffect(myUid, hasUsername) { vm.bind(myUid, hasUsername) }
+    ConsistencyBoardScreen(state = state, onOptIn = vm::setOptIn)
 }

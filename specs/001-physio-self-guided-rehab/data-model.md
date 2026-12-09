@@ -45,7 +45,7 @@ State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side
 | Exercise session | F `users/{uid}/exerciseSessions/{sessionId}`; R `ExerciseSessionEntity` | exerciseId, exerciseVersion, enrollmentId, startedAt, tzOffsetMinutes, durationMs, mode (`live`, `timer`, `manual`), repsTotal, repsGood, formScore 0-1, romDegrees (nullable), painEvents[] {atRep, level}, syncState (R only) |
 | Pain log | F `users/{uid}/painLogs/{id}`; R `PainLogEntity` | level 0-10, note (<=500, optional), sessionId (optional), createdAt, syncState (R only) |
 | Consistency record | F `users/{uid}/consistency/current` | streak, bestStreak, weekPlanned, weekCompleted, milestones[]; Fn only |
-| Leaderboard entry | F `leaderboardStats/{uid}` (kept) | username, photoUrl, weeklyCompletionRate, activeDays, streak; exists only when opted in; Fn only |
+| Leaderboard entry | F `leaderboardStats/{uid}` (kept) | uid, username, streak, bestStreak, weekCompleted, weekPlanned, updatedAt (no name or photo); exists only when opted in (`users/{uid}.leaderboardOptIn`) and a username is set; Fn only |
 | Reminder settings | D (kept) | time, days, enabled |
 
 Sessions are immutable once uploaded; the owner may delete them. A session may only be created if the safety consent exists.
@@ -59,7 +59,7 @@ Sessions are immutable once uploaded; the owner may delete them. A session may o
 | Comment | F `exercises/{id}/comments/{id}`, `programs/{id}/comments/{id}` | uid, username, text <=1000, hidden; no edits |
 | Group, member, invite, invitation, post, reply | F `groups/...`, `communityPosts/...`, `groupInvites`, `groupInvitations` (kept) | add `hidden` to posts and replies; groups gain optional `therapistOwned` flag |
 | Admin queue item | F `adminQueue/{id}` | type (`verification` or `report`), refPath, createdAt; no health data; Fn only, admin read |
-| Report | F `reports/{reportId}` | targetPath, reporterUid, reason (enum), note (<=300), createdAt; create-only by signed-in users, readable by admin Fn only |
+| Report | F `reports/{reportId}` | targetPath, reporterUid, `Report.reason` (enum: `spam`, `abuse`, `unsafe_advice`, `personal_info`, `other`), `Report.note` (optional, <=300), createdAt; id is `reporterUid_` + target path with `/` as `~` (one report per person per item); create-only by signed-in users for an existing exercise, programme, comment, post or reply; readable by administrators only |
 
 ## Retired (dance) data
 

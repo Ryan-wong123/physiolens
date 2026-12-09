@@ -270,6 +270,12 @@ class FakeAuth {
     if (!this.users.has(uid)) throw Object.assign(new Error("There is no user record."), { code: "auth/user-not-found" });
     return structuredClone(this.users.get(uid));
   }
+  async listUsers(max = 1000, pageToken) {
+    const all = [...this.users.values()].map((u) => structuredClone(u));
+    const start = pageToken ? Number(pageToken) : 0;
+    const users = all.slice(start, start + max);
+    return { users, pageToken: start + max < all.length ? String(start + max) : undefined };
+  }
   async setCustomUserClaims(uid, claims) {
     if (!this.users.has(uid)) throw Object.assign(new Error("There is no user record."), { code: "auth/user-not-found" });
     this.claimWrites.push({ uid, claims: structuredClone(claims) });

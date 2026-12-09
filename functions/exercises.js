@@ -196,7 +196,46 @@ async function refreshCommentCount(db, parentPath) {
   return commentCount;
 }
 
+// ── Discovery (spec FR-111; contracts/cloud-functions.md refreshDiscovery) ────────────────
+
+const DISCOVERY_AREAS = Object.freeze(["KNEE", "HIP", "ANKLE_FOOT", "SHOULDER", "ELBOW_WRIST", "BACK", "NECK", "OTHER"]);
+const POPULAR_MAX = 10;
+
+/** Shown to everyone: public, published and not hidden (a missing `hidden` counts as not shown). */
+const isDiscoverable = (d) => !!d && d.visibility === "public" && d.status === "published" && d.hidden === false;
+
+function discoverySection(rows) {
+  const areas = Object.fromEntries(DISCOVERY_AREAS.map((a) => [a, 0]));
+  for (const d of rows) areas[DISCOVERY_AREAS.includes(d.bodyArea) ? d.bodyArea : "OTHER"] += 1;
+  const popular = [...rows]
+    .sort((a, b) => (Number(b.likeCount) || 0) - (Number(a.likeCount) || 0) || String(a.id).localeCompare(String(b.id)))
+    .slice(0, POPULAR_MAX)
+    .map((d) => d.id);
+  return { total: rows.length, areas, popular };
+}
+
+/** The discovery document from public exercises and programs (hidden ones never appear). Rows carry `id`. */
+function buildDiscovery(exercises, programs, nowMs) {
+  return {
+    exercises: discoverySection(exercises.filter(isDiscoverable)),
+    programs: discoverySection(programs.filter(isDiscoverable)),
+    updatedAt: nowMs,
+  };
+}
+
+/** Rebuilds `meta/exerciseDiscovery`: counts per body area and the most-liked ids, public items only. */
+async function refreshExerciseDiscovery(db, nowMs) {
+  const load = async (name) => (await db.collection(name).where("visibility", "==", "public").get())
+    .docs.map((d) => ({ id: d.id, ...d.data() }));
+  const doc = buildDiscovery(await load("exercises"), await load("programs"), nowMs);
+  await db.doc("meta/exerciseDiscovery").set(doc);
+  return { exercises: doc.exercises.total, programs: doc.programs.total };
+}
+
 module.exports = {
+  isDiscoverable,
+  buildDiscovery,
+  refreshExerciseDiscovery,
   EXERCISE_CONTENT_FIELDS,
   PROGRAM_CONTENT_FIELDS,
   MAX_PROGRAM_ITEMS,

@@ -90,9 +90,10 @@ fun GroupsScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val displayName = profile.displayName?.trim().takeUnless { it.isNullOrBlank() } ?: "User"
+    // FR-110: others see a username only, never the real name or photo.
+    val displayName = communityName(profile.username)
 
-    LaunchedEffect(profile.uid) { vm.bind(profile.uid, displayName, profile.photoUrl) }
+    LaunchedEffect(profile.uid) { vm.bind(profile.uid, displayName, null) }
     LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
         snackbar.showSnackbar(msg)

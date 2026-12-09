@@ -59,6 +59,7 @@ fun ExercisesRoute(
     sessionVm: ExerciseSessionViewModel = hiltViewModel(),
     timerVm: TimerSessionViewModel = hiltViewModel(),
     painVm: com.example.physiolens.progress.PainLogViewModel = hiltViewModel(),
+    socialVm: ExerciseSocialViewModel = hiltViewModel(),
     /**
      * Opens this exercise straight away, as when it is started from today's plan (US2). Leaving the
      * exercise then calls [onExit] instead of showing the list.
@@ -146,7 +147,20 @@ fun ExercisesRoute(
                 onLive = { start(ex, ExercisePane.LIVE) },
                 onTimer = { timerReason = null; start(ex, ExercisePane.TIMER) },
                 onBack = ::backToList,
-                demo = demo
+                demo = demo,
+                social = {
+                    val social by socialVm.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(uid, ex.id) { socialVm.bind(uid, "exercises", ex.id, ex.likeCount) }
+                    ExerciseSocialSection(
+                        state = social,
+                        myUid = uid,
+                        onLike = socialVm::toggleLike,
+                        onDraft = socialVm::onDraft,
+                        onSend = socialVm::send,
+                        onDelete = socialVm::deleteComment,
+                        onReport = socialVm::report
+                    )
+                }
             )
         }
 

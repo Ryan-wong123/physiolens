@@ -345,7 +345,7 @@ class GroupsScreenTest {
         composeRule.onNodeWithTag("confirmCreateGroup").performClick()
 
         coVerify(timeout = 5_000) {
-            fx.repo.createGroup("u1", "Alice Tan", null, "Salsa Crew", "We dance salsa", false)
+            fx.repo.createGroup("u1", "alice", null, "Salsa Crew", "We dance salsa", false)
         }
         // The new group opens right away.
         waitForTagExists("groupBackButton")
@@ -365,7 +365,7 @@ class GroupsScreenTest {
         composeRule.onNodeWithTag("confirmCreateGroup").performClick()
 
         coVerify(timeout = 5_000) {
-            fx.repo.createGroup("u1", "Alice Tan", null, "Secret Studio", "", true)
+            fx.repo.createGroup("u1", "alice", null, "Secret Studio", "", true)
         }
     }
 
@@ -427,7 +427,7 @@ class GroupsScreenTest {
         composeRule.onNodeWithTag("confirmJoinCode").assertIsEnabled()
         composeRule.onNodeWithTag("confirmJoinCode").performClick()
 
-        coVerify(timeout = 5_000) { fx.repo.joinWithCode("K7QW2MZP", "u1", "Alice Tan", null) }
+        coVerify(timeout = 5_000) { fx.repo.joinWithCode("K7QW2MZP", "u1", "alice", null) }
     }
 
     @Test

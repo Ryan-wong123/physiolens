@@ -161,7 +161,8 @@ fun AppRouter(
         val groupsState = groupsViewModel.uiState.collectAsStateWithLifecycle().value
         val profile = state.profile
         LaunchedEffect(profile.uid) {
-            groupsViewModel.bind(profile.uid, profile.displayName?.trim().takeUnless { it.isNullOrBlank() } ?: "User", profile.photoUrl)
+            // FR-110: others see a username only, never the real name or photo.
+            groupsViewModel.bind(profile.uid, com.example.physiolens.community.communityName(profile.username), null)
         }
 
         // Push notifications (group invitations): AppViewModel saves this device's
@@ -355,7 +356,8 @@ private fun AppRouteContent(
 
                 Screen.LEADERBOARD -> {
                     LeaderboardRoute(
-                        myUid = uid
+                        myUid = uid,
+                        hasUsername = !profile.username.isNullOrBlank()
                     )
                 }
 

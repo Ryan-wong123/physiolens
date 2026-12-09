@@ -104,7 +104,8 @@ fun UserProfileScreen(
     profileVm: ProfileViewModel,
     danceLibraryVm: DanceLibraryListViewModel,
     weeklyChallengeVm: WeeklyChallengeViewModel,
-    onOpenMyTherapist: (() -> Unit)? = null
+    onOpenMyTherapist: (() -> Unit)? = null,
+    onOpenBoard: (() -> Unit)? = null
 ) {
     val brandTeal = PhysioLensTheme.colors.accent
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -265,6 +266,17 @@ fun UserProfileScreen(
                 uid = profile.uid,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
+        }
+
+        // The optional consistency board (FR-114): off until the person joins.
+        if (onOpenBoard != null) {
+            item {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenBoard,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                        .heightIn(min = 56.dp).testTag("openConsistencyBoard")
+                ) { Text("Consistency board") }
+            }
         }
 
         // Patients link with a physiotherapist here (Phase 7, US9).

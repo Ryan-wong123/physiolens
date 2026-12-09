@@ -1,0 +1,14 @@
+{
+  "_note": "Starting list for the automatic filter (research R10). A match hides the post, reply or comment for an administrator to review; it never deletes. The owner can extend this list without touching code. Words match whole words; phrases match anywhere in the text. Both are compared in lower case with punctuation ignored.",
+  "words": ["fuck", "shit", "bitch", "cunt", "asshole", "scam"],
+  "phrases": [
+    "miracle cure",
+    "guaranteed cure",
+    "cure guaranteed",
+    "stop taking your medication",
+    "stop taking your medicine",
+    "stop your medication",
+    "ignore your doctor",
+    "ignore your physio"
+  ]
+}

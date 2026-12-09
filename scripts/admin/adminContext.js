@@ -32,4 +32,9 @@ function therapistLogic() {
   return require(path.join(functionsDir, "therapist.js"));
 }
 
-module.exports = { adminServices, therapistLogic, functionsDir };
+/** The shared moderation logic used by the deployed functions (reports, blocked words, decisions). */
+function moderationLogic() {
+  return require(path.join(functionsDir, "moderation.js"));
+}
+
+module.exports = { adminServices, therapistLogic, moderationLogic, functionsDir };

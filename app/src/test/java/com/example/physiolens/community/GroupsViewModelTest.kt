@@ -62,7 +62,13 @@ class GroupsViewModelTest {
                 DanceLibraryModel(danceId = "pending", templateGenerationStatus = "processing")
             )
         )
-        vm = GroupsViewModel(repo, uploads, usernames)
+        vm = GroupsViewModel(repo, uploads, usernames, object : com.example.physiolens.therapist.TherapistClaims {
+            override suspend fun isVerifiedTherapist(refresh: Boolean) = false
+        }, object : com.example.physiolens.community.ReportSink {
+            override suspend fun report(
+                reporterUid: String, targetPath: String, reason: com.example.physiolens.community.ReportReason, note: String
+            ) = Result.success(Unit)
+        })
     }
 
     @Test

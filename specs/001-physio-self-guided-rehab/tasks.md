@@ -302,26 +302,26 @@
 
 ### Tests
 
-- [ ] T115 [P] [US10] node:test tests for `onReport` thresholds and `blockedWordFilter` in `functions/test/moderation.test.js`
-- [ ] T116 [P] [US10] node:test tests for `leaderboardFromProfile` and `leaderboardFromConsistency` (opt-in only, removal on opt-out) in `functions/test/leaderboard.test.js`
-- [ ] T117 [P] [US10] Rules tests for hidden content, reports, exercise likes and comments in `rules-tests/community-moderation.test.js`; cite `data-model.md` `Report.reason`; also assert reported content is hidden within 1 minute (SC-018)
-- [ ] T118 [P] [US10] UI test for posting warning and no auto-included health data in `ATEST/community/PostPrivacyTest.kt` (FR-115, FR-116, SC-017)
+- [x] T115 [P] [US10] node:test tests for `onReport` thresholds and `blockedWordFilter` in `functions/test/moderation.test.js`
+- [x] T116 [P] [US10] node:test tests for `leaderboardFromProfile` and `leaderboardFromConsistency` (opt-in only, removal on opt-out) in `functions/test/leaderboard.test.js`
+- [x] T117 [P] [US10] Rules tests for hidden content, reports, exercise likes and comments in `rules-tests/community-moderation.test.js`; cite `data-model.md` `Report.reason`; also assert reported content is hidden within 1 minute (SC-018)
+- [x] T118 [P] [US10] UI test for posting warning and no auto-included health data in `ATEST/community/PostPrivacyTest.kt` (FR-115, FR-116, SC-017)
 
 ### Implementation
 
-- [ ] T119 [US10] Implement `onReport`, `blockedWordFilter` and `moderateContent` in `functions/moderation.js` and export them (FR-113, R10); the callable sets `enforceAppCheck: true`
-- [ ] T150 [US10] Add an `adminQueue` collection written by `onReport` and verification submissions, an admin push notification with no health content, and `scripts/admin/listReports.js` for the review queue, with node:test tests in `functions/test/adminQueue.test.js` (FR-113, planning decision R10); add `adminQueue` rules (admin read, Fn write) in `firestore.rules` with `rules-tests/admin-queue.test.js`, and `scripts/admin/moderate.js` to restore or delete hidden content through `moderateContent`
-- [ ] T120 [US10] Add `reports` rules and `hidden` handling to group posts, replies, comments in `firestore.rules`; cite `data-model.md` `Report.reason`, `Report.note`
-- [ ] T121 [US10] Adapt likes and comments from dances to exercises and programs in `APP/exercise/ExerciseSocialRepository.kt` and UI in `ExerciseDetailScreen.kt` (FR-111); cite `data-model.md` `Comment.text`
-- [ ] T122 [US10] Reframe groups for recovery (copy, `therapistOwned` flag, owner removal tools) in `APP/community/` (FR-112)
-- [ ] T123 [US10] Add report and hide actions plus a pre-post warning about personal health information in `APP/community/ReportDialog.kt` and `GroupDetailScreen.kt` (FR-113, FR-116)
-- [ ] T124 [US10] Ensure post, comment and share composers never prefill pain, notes, condition or session data in `APP/community/` and `APP/core/share/` (FR-115)
-- [ ] T125 [US10] Adapt the leaderboard to consistency only with opt-in and leave controls in `APP/leaderboard/` and `functions/leaderboard.js` (FR-114)
-- [ ] T126 [US10] Replace `danceShare` with `exerciseShare` (public items only, neutral not-found for private) in `functions/index.js`, `functions/render.js` and `public/` (FR-117)
-- [ ] T127 [US10] Keep usernames behavior and verify identity shown to others is username only in `APP/firebase/Usernames.kt` and UI audit (FR-110)
-- [ ] T128 [US10] Update `refreshDiscovery` for public exercises and programs excluding hidden items in `functions/discovery.js`
+- [x] T119 [US10] Implement `onReport`, `blockedWordFilter` and `moderateContent` in `functions/moderation.js` and export them (FR-113, R10); the callable sets `enforceAppCheck: true`
+- [x] T150 [US10] Add an `adminQueue` collection written by `onReport` and verification submissions, an admin push notification with no health content, and `scripts/admin/listReports.js` for the review queue, with node:test tests in `functions/test/adminQueue.test.js` (FR-113, planning decision R10); add `adminQueue` rules (admin read, Fn write) in `firestore.rules` with `rules-tests/admin-queue.test.js`, and `scripts/admin/moderate.js` to restore or delete hidden content through `moderateContent`
+- [x] T120 [US10] Add `reports` rules and `hidden` handling to group posts, replies, comments in `firestore.rules`; cite `data-model.md` `Report.reason`, `Report.note`
+- [x] T121 [US10] Adapt likes and comments from dances to exercises and programs in `APP/exercise/ExerciseSocialRepository.kt` and UI in `ExerciseDetailScreen.kt` (FR-111); cite `data-model.md` `Comment.text`
+- [x] T122 [US10] Reframe groups for recovery (copy, `therapistOwned` flag, owner removal tools) in `APP/community/` (FR-112)
+- [x] T123 [US10] Add report and hide actions plus a pre-post warning about personal health information in `APP/community/ReportDialog.kt` and `GroupDetailScreen.kt` (FR-113, FR-116)
+- [x] T124 [US10] Ensure post, comment and share composers never prefill pain, notes, condition or session data in `APP/community/` and `APP/core/share/` (FR-115)
+- [x] T125 [US10] Adapt the leaderboard to consistency only with opt-in and leave controls in `APP/leaderboard/` and `functions/leaderboard.js` (FR-114)
+- [x] T126 [US10] Replace `danceShare` with `exerciseShare` (public items only, neutral not-found for private) in `functions/index.js`, `functions/render.js` and `public/` (FR-117)
+- [x] T127 [US10] Keep usernames behavior and verify identity shown to others is username only in `APP/firebase/Usernames.kt` and UI audit (FR-110)
+- [x] T128 [US10] Update `refreshDiscovery` for public exercises and programs excluding hidden items in `functions/discovery.js`
 
-**Checkpoint**: US10 verified.
+**Checkpoint**: US10 verified. (Ticked 2026-12-09; see progress.md Phase 12 for what was and was not exercised live.)
 
 ---
 
