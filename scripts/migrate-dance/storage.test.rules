@@ -1,0 +1,10 @@
+rules_version = '2';
+// Used only by firebase.test.json (the migration tests' emulator). The tests use the Admin SDK,
+// which bypasses rules; no client may read or write this emulator's data.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

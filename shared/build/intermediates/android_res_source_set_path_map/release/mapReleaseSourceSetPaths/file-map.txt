@@ -1,0 +1,12 @@
+com.example.physiolens.shared-pngs-0 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\generated\res\pngs\release
+com.example.physiolens.shared-resValues-1 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\generated\res\resValues\release
+com.example.physiolens.shared-updated_navigation_xml-2 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\generated\updated_navigation_xml\release
+com.example.physiolens.shared-mergeReleaseResources-3 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.example.physiolens.shared-mergeReleaseResources-4 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.example.physiolens.shared-release-5 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\merged_res\release\mergeReleaseResources
+com.example.physiolens.shared-release-6 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\packaged_res\release\packageReleaseResources
+com.example.physiolens.shared-androidMain-7 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\src\androidMain\res
+com.example.physiolens.shared-androidRelease-8 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\src\androidRelease\res
+com.example.physiolens.shared-main-9 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\src\main\res
+com.example.physiolens.shared-release-10 C:\Users\07Val\AndroidStudioProjects\physiolens\shared\src\release\res
+gradleHome-0 C:\Users\07Val\.gradle
