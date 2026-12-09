@@ -294,7 +294,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 
 **Progress and tracking**
 
-- **FR-040**: Users MUST be able to log pain (0 to 10) and an optional note after a session or at any time, and skip it.
+- **FR-040**: Users MUST be able to log pain (0 to 10) and an optional note at any time (Progress tab), and skip it. Pain reported with the in-session pain button is saved with that session; no extra pain prompt follows the session. *(Amended 2026-12-09, owner request: the post-session prompt is removed, so people are not asked twice.)*
 - **FR-041**: The Progress screen MUST show pain, adherence and form-quality trends over week, month and all time.
 - **FR-042**: Users MUST be able to view and delete individual sessions and pain logs.
 - **FR-043**: The system MUST show a gentle suggestion to consult a clinician if pain trends upward over a defined run of sessions (threshold in Assumptions).

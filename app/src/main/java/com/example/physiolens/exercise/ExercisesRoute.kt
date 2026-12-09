@@ -58,7 +58,6 @@ fun ExercisesRoute(
     listVm: ExerciseListViewModel = hiltViewModel(),
     sessionVm: ExerciseSessionViewModel = hiltViewModel(),
     timerVm: TimerSessionViewModel = hiltViewModel(),
-    painVm: com.example.physiolens.progress.PainLogViewModel = hiltViewModel(),
     socialVm: ExerciseSocialViewModel = hiltViewModel(),
     /**
      * Opens this exercise straight away, as when it is started from today's plan (US2). Leaving the
@@ -229,8 +228,7 @@ fun ExercisesRoute(
                 SessionSummaryScreen(
                     saved = current,
                     exerciseTitle = exercise?.title.orEmpty(),
-                    onDone = ::backToList,
-                    onLogPain = { level, note -> painVm.log(uid, level, note, current.record.sessionId) }
+                    onDone = ::backToList
                 )
             }
         }

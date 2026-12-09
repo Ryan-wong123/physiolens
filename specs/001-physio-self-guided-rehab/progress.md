@@ -960,3 +960,13 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - **Verified:** unit suite passes; on the phone `ExerciseLibraryScreenTest` 8, `ExerciseDetailTest` 6 (two old library tests rewritten), `AppRouterTest` 26; the feed and an open drop-down seen on the phone with a demo video playing.
 - **Not verified:** swiping through several videos and the comment and share sheets by hand on the phone (the comment sheet reuses the existing social section); only one exercise with a demo exists in the test data; the share link opens the exercise page only once `functions` and hosting are deployed.
 
+
+### Deploy of functions and rules (2026-12-09, owner request)
+- `firestore.rules` released to `chorevo-dea05`. All 38 functions defined in `functions/index.js` deployed (37 updated, `pointsFromSession` created), by name so nothing was deleted.
+- Six functions still exist in production with no source and were NOT deleted (no authorisation): `danceDerivedFields`, `danceLikeCount`, `danceShare`, `revokeLinksWhenPrivate`, `rewardsFromSession`, `weeklyChallenges`. `rewardsFromSession` and `weeklyChallenges` may still write points or challenge data alongside the new code; the owner should decide whether to delete them.
+- **Not verified after deploy:** points appearing for a real account, the Liked tab on a phone, and who is on the board under the default-joined rule.
+
+### T172 no second pain button after the session (2026-12-09, owner request)
+- The session summary no longer shows "How does it feel now? / Log pain". Pain reported with the in-session "I'm in pain" button is already saved with the session and still appears in the summary's pain note; pain can still be logged any time from Progress. FR-040 amended; T095's post-session prompt is superseded.
+- **Verified:** unit suite passes; on the phone `PainLogTest` 7, `AppRouterTest` 26, `ExerciseDetailTest` 6, `ExerciseLibraryScreenTest` 8 (an earlier run failed only because adb dropped; rerun passed).
+- **Not verified:** the summary screen after a real session on the phone (no existing test covers `SessionSummaryScreen`).

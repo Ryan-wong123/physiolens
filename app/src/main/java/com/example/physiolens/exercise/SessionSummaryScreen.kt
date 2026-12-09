@@ -38,13 +38,9 @@ import androidx.compose.ui.unit.dp
 fun SessionSummaryScreen(
     saved: SavedSession,
     exerciseTitle: String,
-    onDone: () -> Unit,
-    /** Saves a pain entry for this session (FR-040). Null hides the prompt. */
-    onLogPain: ((level: Int, note: String?) -> Unit)? = null
+    onDone: () -> Unit
 ) {
     val summary = SummaryRows.from(saved)
-    var askingPain by rememberSaveable { mutableStateOf(false) }
-    var painLogged by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize().testTag("sessionSummary")) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -77,34 +73,9 @@ fun SessionSummaryScreen(
                 Icon(if (saved.synced) Icons.Outlined.CloudDone else Icons.Outlined.PhoneAndroid, contentDescription = null)
                 Text(summary.savedNote, style = MaterialTheme.typography.bodyMedium)
             }
-            if (onLogPain != null) {
-                // A card, not a blocking dialog: ignoring it is the same as skipping it.
-                Card(modifier = Modifier.fillMaxWidth().testTag("summaryPainPrompt")) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (painLogged) {
-                            Text("Pain logged. You can see it under Progress.", modifier = Modifier.testTag("summaryPainLogged"))
-                        } else {
-                            Text("How does it feel now?", style = MaterialTheme.typography.titleMedium)
-                            Text("Logging your pain is optional.", style = MaterialTheme.typography.bodyMedium)
-                            OutlinedButton(
-                                onClick = { askingPain = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("summaryLogPain")
-                            ) { Text("Log pain") }
-                        }
-                    }
-                }
-            }
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("summaryDone")) {
                 Text("Done")
             }
         }
-    }
-
-    if (askingPain && onLogPain != null) {
-        PainLogSheet(
-            sessionNote = "For the session you just did.",
-            onSave = { level, note -> onLogPain(level, note); painLogged = true; askingPain = false },
-            onSkip = { askingPain = false }
-        )
     }
 }
