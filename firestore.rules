@@ -648,7 +648,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['authorUid', 'authorUsername', 'title', 'bodyArea', 'goal', 'difficulty',
           'purpose', 'instructions', 'commonMistakes', 'precautions', 'demoVideoPath', 'thumbPath',
           'feedbackMode', 'referencePath', 'version', 'visibility', 'status', 'likeCount', 'commentCount',
-          'hidden', 'hiddenReason', 'changeNote', 'createdAt', 'updatedAt'])
+          'hidden', 'hiddenReason', 'changeNote', 'createdAt', 'updatedAt', 'aiAssisted', 'aiReviewedAt'])
         && d.keys().hasAll(['authorUid', 'authorUsername', 'title', 'bodyArea', 'goal', 'difficulty', 'purpose',
           'instructions', 'commonMistakes', 'precautions', 'feedbackMode', 'version', 'visibility', 'status',
           'likeCount', 'commentCount', 'hidden', 'createdAt', 'updatedAt'])
@@ -671,11 +671,18 @@ service cloud.firestore {
         && d.status in ['draft', 'published']
         && (d.get('changeNote', null) == null || isShortText(d.changeNote, 200))
         && d.updatedAt is int
+        // AI copilot marker (spec 002 data-model.md Exercise.aiAssisted, Exercise.aiReviewedAt): a bool,
+        // and a review time that is not in the future (5 minutes allowed for the phone's clock).
+        && d.get('aiAssisted', false) is bool
+        && (d.get('aiReviewedAt', null) == null
+          || (d.aiReviewedAt is int && d.aiReviewedAt > 0 && d.aiReviewedAt <= request.time.toMillis() + 300000))
         // A published exercise has a precaution, a demo and, for live feedback, its reference.
         && (d.status != 'published'
           || (d.precautions.size() >= 1
             && d.get('demoVideoPath', null) is string
-            && (d.feedbackMode == 'timer' || d.get('referencePath', null) is string)));
+            && (d.feedbackMode == 'timer' || d.get('referencePath', null) is string)))
+        // AI-drafted text is published only after the author confirmed the review (spec 002 FR-013).
+        && (d.status != 'published' || d.get('aiAssisted', false) != true || d.get('aiReviewedAt', null) is int);
     }
 
     match /exercises/{exerciseId} {
@@ -836,6 +843,13 @@ service cloud.firestore {
           && c.keys().hasAll(['adherence', 'painTrend', 'formQuality', 'sessionHistory'])
           && c.adherence is bool && c.painTrend is bool && c.formQuality is bool && c.sessionHistory is bool;
       }
+      // Spec 002 FR-026: AI-assisted notes need at least one shared category; missing means off.
+      function aiChoiceOk(d) {
+        return d.get('aiNotesAllowed', false) is bool
+          && (d.get('aiNotesAllowed', false) == false
+            || d.sharedCategories.adherence || d.sharedCategories.painTrend
+            || d.sharedCategories.formQuality || d.sharedCategories.sessionHistory);
+      }
       function endsNow(uid) {
         return request.resource.data.status == 'ended'
           && request.resource.data.endedBy == uid
@@ -848,14 +862,15 @@ service cloud.firestore {
         && (resource.data.therapistUid == request.auth.uid || resource.data.patientUid == request.auth.uid);
       allow create, delete: if false;
 
-      // The patient: change what is shared or alerts while the link is active, or end it.
-      // The therapist: end it (nothing else).
+      // The patient: change what is shared, alerts or AI-assisted notes while the link is active,
+      // or end it. The therapist: end it (nothing else).
       allow update: if signedIn() && resource.data.status == 'active' && (
         (resource.data.patientUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['sharedCategories', 'alertsOptIn', 'status', 'endedAt', 'endedBy'])
+              .hasOnly(['sharedCategories', 'alertsOptIn', 'aiNotesAllowed', 'status', 'endedAt', 'endedBy'])
           && sharedChoicesOk(request.resource.data.sharedCategories)
           && request.resource.data.alertsOptIn is bool
+          && aiChoiceOk(request.resource.data)
           && (request.resource.data.status == 'active'
               ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['endedAt', 'endedBy'])
               : endsNow(request.auth.uid)))
@@ -873,6 +888,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/therapistLinks/$(linkId)).data.status == 'active'
         && get(/databases/$(database)/documents/therapistLinks/$(linkId)).data.therapistUid == request.auth.uid;
       allow write: if false;
+    }
+
+    // AI copilot daily usage counts (spec 002 contracts/firestore-changes.md, FR-034): Cloud Functions only.
+    match /copilotUsage/{usageId} {
+      allow read, write: if false;
     }
 
     // Invite code -> group, so a code can open a private group the user can't
@@ -904,6 +924,14 @@ service cloud.firestore {
     // the target together, so each person reports each item once. Only the onReport function reads
     // reports (administrators too, for review); nobody edits or deletes one from the app.
     match /reports/{reportId} {
+      // A member report (FR-113, T164): only by a member of the same group, never about yourself, so
+      // the report cannot be used to find out who is in a private group.
+      function memberReportOk(p) {
+        let parts = p.split('/');
+        return parts[3] != request.auth.uid
+          && exists(/databases/$(database)/documents/groups/$(parts[1])/members/$(request.auth.uid));
+      }
+
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['targetPath', 'reporterUid', 'reason', 'note', 'createdAt'])
         && request.resource.data.reporterUid == request.auth.uid
@@ -913,7 +941,9 @@ service cloud.firestore {
           || request.resource.data.targetPath.matches('programs/[A-Za-z0-9_-]+')
           || request.resource.data.targetPath.matches('(exercises|programs)/[A-Za-z0-9_-]+/comments/[A-Za-z0-9_-]+')
           || request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/posts/[A-Za-z0-9_-]+')
-          || request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/posts/[A-Za-z0-9_-]+/replies/[A-Za-z0-9_-]+'))
+          || request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/posts/[A-Za-z0-9_-]+/replies/[A-Za-z0-9_-]+')
+          || (request.resource.data.targetPath.matches('groups/[A-Za-z0-9_-]+/members/[A-Za-z0-9_-]+')
+            && memberReportOk(request.resource.data.targetPath)))
         && reportId == request.auth.uid + '_' + request.resource.data.targetPath.replace('/', '~')
         && exists(path('/databases/' + database + '/documents/' + request.resource.data.targetPath))
         && request.resource.data.reason in ['spam', 'abuse', 'unsafe_advice', 'personal_info', 'other']

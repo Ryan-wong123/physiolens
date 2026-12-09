@@ -34,6 +34,9 @@ data class SharedCategories(
 
     val any: Boolean get() = ShareCategory.entries.any { get(it) }
 
+    /** Turning off the last category also turns AI-assisted notes off (spec 002 data-model.md). */
+    fun allowsAiNotes(requested: Boolean): Boolean = requested && any
+
     fun toMap(): Map<String, Boolean> = ShareCategory.entries.associate { it.wire to get(it) }
 }
 
@@ -69,7 +72,9 @@ data class TherapistLink(
     val therapistUsername: String?,
     val patientUsername: String?,
     val createdAt: Long,
-    val assignment: AssignmentInfo? = null
+    val assignment: AssignmentInfo? = null,
+    /** The patient lets the therapist use AI on the shared categories (spec 002 FR-026); off by default. */
+    val aiNotesAllowed: Boolean = false
 ) {
     val isActive: Boolean get() = status == LinkStatus.ACTIVE
 }
@@ -170,7 +175,8 @@ object LinkMapper {
             status = LinkStatus.fromWire(m["status"] as? String), shared = shared(m["sharedCategories"]),
             alertsOptIn = m["alertsOptIn"] == true,
             therapistUsername = m["therapistUsername"] as? String, patientUsername = m["patientUsername"] as? String,
-            createdAt = long(m["createdAt"]) ?: 0L, assignment = assignment
+            createdAt = long(m["createdAt"]) ?: 0L, assignment = assignment,
+            aiNotesAllowed = m["aiNotesAllowed"] == true
         )
     }
 
@@ -195,4 +201,14 @@ object LinkMapper {
             updatedAt = long(m["updatedAt"]) ?: 0L
         )
     }
+}
+
+/** The plain-language explanation shown with the AI-assisted notes switch (spec 002 FR-027). */
+object AiNotesConsent {
+    const val LABEL = "AI-assisted notes"
+    const val EXPLANATION =
+        "Your physiotherapist may use AI to draft progress notes from the totals and trends you share above " +
+            "(never your name or notes); it runs on the app's own cloud service, which does not keep or learn from them, " +
+            "and your physiotherapist checks every note."
+    const val NEEDS_SHARING = "Turn on something to share first."
 }

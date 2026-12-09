@@ -191,3 +191,62 @@ test("an unknown action or a path that cannot be moderated is refused", async ()
   assert.equal((await decide(c, "ban")).error, "invalid-action");
   assert.equal((await decide(c, "restore", "users/u1")).error, "invalid-target");
 });
+
+// ── Member reports (T164, FR-113) ───────────────────────────────────────────
+const MEMBER = "groups/g1/members/u2";
+const withMembers = (extra = {}) => base({
+  "groups/g1/members/owner1": { uid: "owner1", role: "owner" },
+  "groups/g1/members/u1": { uid: "u1", role: "member" },
+  [MEMBER]: { uid: "u2", role: "member" },
+  "groups/g1/members/u3": { uid: "u3", role: "member" },
+  "groups/g1/members/u4": { uid: "u4", role: "member" },
+  ...extra,
+});
+
+test("a member report is queued for an administrator and never hides or removes anyone by itself", async () => {
+  const c = h.reset({ docs: withMembers(), users: USERS });
+  for (const uid of ["u1", "u3", "u4", "owner1"]) {
+    const out = await file(c, uid, MEMBER);
+    assert.equal(out.hidden, false);
+    assert.equal(out.queued, true);
+  }
+  assert.deepEqual(c.db.data(MEMBER), { uid: "u2", role: "member" });
+  const q = c.db.data("adminQueue/" + m.queueIdFor(MEMBER));
+  assert.equal(q.type, "report");
+  assert.equal(q.targetPath, MEMBER);
+  assert.equal(q.reportCount, 4);
+  assert.equal(q.hidden, false);
+  assert.equal(c.messaging.sent.length, 1); // one neutral push per queue item
+});
+
+test("reporting yourself is ignored", async () => {
+  const c = h.reset({ docs: withMembers(), users: USERS });
+  assert.equal((await file(c, "u2", MEMBER)).ignored, "own");
+  assert.equal(c.db.has("adminQueue/" + m.queueIdFor(MEMBER)), false);
+});
+
+test("an administrator keeps the member (restore) or removes them from the group (delete), never the owner", async () => {
+  const c = h.reset({ docs: withMembers(), users: USERS });
+  await file(c, "u1", MEMBER);
+  const kept = await m.moderateContent(c.db, { targetPath: MEMBER, action: "restore" }, { adminUid: "admin1", now: NOW });
+  assert.equal(kept.action, "restore");
+  assert.deepEqual(c.db.data(MEMBER), { uid: "u2", role: "member" });
+  assert.equal(c.db.data("adminQueue/" + m.queueIdFor(MEMBER)).status, "restored");
+
+  await file(c, "u3", MEMBER);
+  const removed = await m.moderateContent(c.db, { targetPath: MEMBER, action: "delete" }, { adminUid: "admin1", now: NOW });
+  assert.equal(removed.action, "delete");
+  assert.equal(c.db.has(MEMBER), false);
+  assert.equal(c.db.paths("reports/").length, 0);
+
+  const owner = "groups/g1/members/owner1";
+  await file(c, "u1", owner);
+  assert.equal((await m.moderateContent(c.db, { targetPath: owner, action: "delete" }, { adminUid: "admin1", now: NOW })).error, "owner");
+  assert.equal(c.db.has(owner), true);
+});
+
+test("the word filter never runs on a membership", async () => {
+  const c = h.reset({ docs: withMembers(), users: USERS });
+  const out = await m.filterNewContent(c.db, MEMBER, { uid: "u2", role: "member" }, { auth: c.auth, messaging: c.messaging, now: NOW });
+  assert.equal(out.ignored, "kind");
+});

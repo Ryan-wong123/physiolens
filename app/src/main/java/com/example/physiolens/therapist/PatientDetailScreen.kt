@@ -25,7 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -48,7 +55,11 @@ fun PatientDetailScreen(
     onEnd: () -> Unit,
     onRetrySummary: () -> Unit,
     onClearMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Spec 002 US2: the AI progress note. */
+    onDraftNote: () -> Unit = {},
+    onEditNote: (String) -> Unit = {},
+    onCloseNote: () -> Unit = {}
 ) {
     val link = state.selected ?: return
     val name = link.patientUsername?.let { "@$it" } ?: "Patient"
@@ -89,11 +100,15 @@ fun PatientDetailScreen(
             else -> SummaryBody(link.shared, state.summary, titles)
         }
 
+        ProgressNoteCard(link, state.note, onDraftNote)
+
         OutlinedButton(
             onClick = onAskEnd, enabled = !state.busy,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("endPatientLink")
         ) { Text("End link with this patient") }
     }
+
+    if (state.note.open) ProgressNoteSheet(state.note, onEditNote, onCloseNote)
 
     if (state.confirmEnd) {
         AlertDialog(
@@ -201,4 +216,100 @@ private fun Section(title: String, tag: String, content: @Composable () -> Unit)
             content()
         }
     }
+}
+
+/**
+ * "Draft progress note" (spec 002 FR-020, FR-026): offered only for a patient who shares something
+ * and allows AI-assisted notes; otherwise it says why.
+ */
+@Composable
+private fun ProgressNoteCard(link: TherapistLink, note: ProgressNoteUi, onDraft: () -> Unit) {
+    Card(Modifier.fillMaxWidth().testTag("progressNoteCard")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Progress note", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() })
+            when {
+                !link.aiNotesAllowed -> Text(CopilotMessages.AI_NOT_ALLOWED, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("noteNotAllowed"))
+                !link.shared.any -> Text(CopilotMessages.NOTHING_SHARED, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("noteNothingShared"))
+                else -> {
+                    Text(
+                        "Drafts a note on the last 30 days from what this patient shares. Check it before you use it; it is not saved.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = onDraft, enabled = !note.drafting,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("draftNote")
+                    ) {
+                        if (note.drafting) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.heightIn(max = 20.dp), strokeWidth = 2.dp)
+                                Text("Drafting…")
+                            }
+                        } else Text("Draft progress note")
+                    }
+                }
+            }
+            note.error?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("noteError"))
+            }
+        }
+    }
+}
+
+/** The drafted note: labelled, editable, copy and share; closing discards it (FR-023, FR-025, FR-036). */
+@Composable
+private fun ProgressNoteSheet(note: ProgressNoteUi, onEdit: (String) -> Unit, onClose: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        modifier = Modifier.testTag("noteSheet"),
+        title = { Text("Progress note") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("AI draft – check before use", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.testTag("noteAiLabel"))
+                Text(
+                    "Covers ${note.covered.joinToString(", ") { it.label }}, " +
+                        "${ProgressNoteDraft.noteDate(note.from)} to ${ProgressNoteDraft.noteDate(note.to)}.",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("noteCovers")
+                )
+                note.withheldMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("noteWithheld"))
+                }
+                OutlinedTextField(
+                    value = note.text, onValueChange = onEdit, label = { Text("Note") }, minLines = 8,
+                    modifier = Modifier.fillMaxWidth().testTag("noteText")
+                )
+                Text("This note is not saved. Copy or share it before you close.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(note.text)) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("noteCopy")) { Text("Copy") }
+                TextButton(
+                    onClick = {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, note.text)
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent.createChooser(send, "Share progress note")
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("noteShare")
+                ) { Text("Share") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp).testTag("noteClose")) { Text("Close") }
+        }
+    )
 }

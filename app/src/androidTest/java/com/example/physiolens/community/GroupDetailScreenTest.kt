@@ -24,6 +24,7 @@ import io.mockk.every
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -535,6 +536,28 @@ class GroupDetailScreenTest {
         composeRule.onNodeWithTag("removeMember_u2").performClick()
 
         coVerify(timeout = 5_000) { fx.repo.removeMember("g1", "u2") }
+    }
+
+    @Test
+    fun membersDialog_memberCanReportAnotherMemberButNotThemselves() {
+        // FR-113, T164: the report goes to groups/{id}/members/{uid} with the chosen reason.
+        openGroup(membership = me, members = listOf(owner, me, member("u2", "Bob")))
+
+        openMenu()
+        waitForTextExists("Members")
+        composeRule.onNodeWithText("Members").performClick()
+
+        waitForTagExists("reportMember_u2")
+        composeRule.onAllNodesWithTag("reportMember_u1").assertCountEquals(0)
+        composeRule.onNodeWithTag("reportMember_u2").performClick()
+        waitForTagExists("reportDialog")
+        composeRule.onNodeWithTag("reportReason_abuse").performClick()
+        composeRule.onNodeWithTag("reportSubmit").performClick()
+
+        composeRule.waitUntil(5_000) { fx.reportsSent.isNotEmpty() }
+        val sent = fx.reportsSent.single()
+        assertEquals("groups/g1/members/u2", sent[1])
+        assertEquals(ReportReason.ABUSE, sent[2])
     }
 
     @Test

@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.physiolens.core.DemoPlayer
+import com.example.physiolens.core.share.ShareLinkButton
+import com.example.physiolens.core.share.ShareLinks
 
 /**
  * The exercise detail (T108, FR-011, FR-012, FR-013): demonstration, purpose, difficulty, numbered
@@ -48,6 +50,10 @@ internal fun ExerciseDetail(
             updatedText(exercise.updatedAt)?.let { if (isNotEmpty()) append(" · "); append(it) }
         }
         if (byline.isNotEmpty()) Text(byline, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exerciseByline"))
+        // Spec 002 FR-015: text drafted with the AI copilot names the physiotherapist who reviewed it.
+        aiAttributionText(exercise)?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("exerciseAiAttribution"))
+        }
         Text(
             listOfNotNull(
                 exercise.bodyArea.takeIf { it.isNotBlank() }?.let { ExerciseBrowse.bodyAreaLabel(it) },
@@ -105,6 +111,10 @@ internal fun ExerciseDetail(
             Button(onClick = onTimer, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("startTimer")) {
                 Text("Start")
             }
+        }
+        // FR-117: public, published, visible exercises can be shared as a link.
+        if (ShareLinks.canShare(exercise.visibility, exercise.status, exercise.hidden)) {
+            ShareLinkButton(exercise.title, ShareLinks.exerciseLink(exercise.id), tag = "shareExercise")
         }
         social?.invoke()
         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }

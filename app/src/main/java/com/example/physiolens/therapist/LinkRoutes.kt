@@ -48,7 +48,9 @@ fun PatientLinkRoute(uid: String, embedded: Boolean = false, vm: PatientLinkView
         onConfirmEnd = vm::confirmEnd,
         onRetry = vm::load,
         onClearMessage = vm::clearMessage,
-        embedded = embedded
+        embedded = embedded,
+        onAiChoice = vm::setAiChoice,
+        onAiNotes = vm::setAiNotes
     )
 }
 
@@ -71,13 +73,15 @@ fun TherapistPatientsRoute(
     val context = LocalContext.current
     var pane by rememberSaveable { mutableStateOf(PatientsPane.LIST) }
     LaunchedEffect(uid) { vm.bind(uid) }
-    // While the screen is showing, pick up sharing changes the patient makes.
+    // Each time the screen comes into view, and every 15 s while it shows, pick up new links and
+    // sharing changes. The first refresh is immediate: coming back to the tab after a patient
+    // linked must not show the old, empty list (found in the spec 002 live run).
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(uid, lifecycle) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             while (true) {
-                kotlinx.coroutines.delay(LinkRefresh.INTERVAL_MS)
                 vm.refresh()
+                kotlinx.coroutines.delay(LinkRefresh.INTERVAL_MS)
             }
         }
     }
@@ -121,7 +125,10 @@ fun TherapistPatientsRoute(
             onCancelEnd = vm::cancelEnd,
             onEnd = { vm.endLink(); pane = PatientsPane.LIST },
             onRetrySummary = { selected?.let(vm::open) },
-            onClearMessage = vm::clearMessage
+            onClearMessage = vm::clearMessage,
+            onDraftNote = vm::draftNote,
+            onEditNote = vm::editNote,
+            onCloseNote = vm::closeNote
         )
 
         PatientsPane.ASSIGN -> AssignProgramScreen(

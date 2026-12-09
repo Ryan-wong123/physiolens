@@ -25,6 +25,8 @@ data class PatientLinkState(
     val preview: InvitePreview? = null,
     val choices: SharedCategories = SharedCategories(),
     val alertsChoice: Boolean = false,
+    /** Spec 002 FR-026: off by default, only possible while something is shared. */
+    val aiChoice: Boolean = false,
     val busy: Boolean = false,
     val confirmEnd: TherapistLink? = null,
     val message: String? = null
@@ -59,7 +61,9 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
 
     // ── Accepting a code ─────────────────────────────────────────────────────
 
-    fun startAccepting() = _state.update { it.copy(accepting = true, code = "", preview = null, choices = SharedCategories(), alertsChoice = false, message = null) }
+    fun startAccepting() = _state.update {
+        it.copy(accepting = true, code = "", preview = null, choices = SharedCategories(), alertsChoice = false, aiChoice = false, message = null)
+    }
 
     fun cancelAccepting() = _state.update { it.copy(accepting = false, code = "", preview = null, busy = false) }
 
@@ -82,7 +86,12 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
         }
     }
 
-    fun setChoice(category: ShareCategory, on: Boolean) = _state.update { it.copy(choices = it.choices.with(category, on)) }
+    fun setChoice(category: ShareCategory, on: Boolean) = _state.update {
+        val choices = it.choices.with(category, on)
+        it.copy(choices = choices, aiChoice = choices.allowsAiNotes(it.aiChoice))
+    }
+
+    fun setAiChoice(on: Boolean) = _state.update { it.copy(aiChoice = it.choices.allowsAiNotes(on)) }
 
     fun setAlertsChoice(on: Boolean) = _state.update { it.copy(alertsChoice = on) }
 
@@ -93,7 +102,7 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
         if (s.busy) return
         _state.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
-            when (repo.accept(preview.code, s.choices, s.alertsChoice)) {
+            when (repo.accept(preview.code, s.choices, s.alertsChoice, s.aiChoice)) {
                 is LinkResult.Ok -> {
                     _state.update { it.copy(busy = false, accepting = false, code = "", preview = null, message = "You are now linked with your physiotherapist.") }
                     load()
@@ -110,7 +119,7 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
 
     fun setShared(link: TherapistLink, category: ShareCategory, on: Boolean) {
         val changed = link.shared.with(category, on)
-        replace(link.copy(shared = changed))
+        replace(link.copy(shared = changed, aiNotesAllowed = changed.allowsAiNotes(link.aiNotesAllowed)))
         viewModelScope.launch {
             if (repo.setShared(link.id, changed) !is LinkResult.Ok) {
                 replace(link)
@@ -123,6 +132,18 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
         replace(link.copy(alertsOptIn = on))
         viewModelScope.launch {
             if (repo.setAlerts(link.id, on) !is LinkResult.Ok) {
+                replace(link)
+                _state.update { it.copy(message = "Could not save that choice. Check your connection and try again.") }
+            }
+        }
+    }
+
+    /** Spec 002 FR-026: AI-assisted notes on or off; can only be on while something is shared. */
+    fun setAiNotes(link: TherapistLink, on: Boolean) {
+        if (on && !link.shared.any) return
+        replace(link.copy(aiNotesAllowed = on))
+        viewModelScope.launch {
+            if (repo.setAiNotes(link.id, on) !is LinkResult.Ok) {
                 replace(link)
                 _state.update { it.copy(message = "Could not save that choice. Check your connection and try again.") }
             }
@@ -171,13 +192,43 @@ data class MyPatientsState(
     val summaryFailed: Boolean = false,
     val busy: Boolean = false,
     val confirmEnd: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    /** The AI progress note being drafted or edited (spec 002 US2); never stored. */
+    val note: ProgressNoteUi = ProgressNoteUi()
 ) {
     val activePatients: List<TherapistLink> get() = links.filter { it.isActive }
 }
 
+/**
+ * The progress-note sheet (spec 002 FR-020 to FR-025). [text] is the editable note; it exists
+ * only here and is discarded when the sheet closes or another patient opens.
+ */
+data class ProgressNoteUi(
+    val drafting: Boolean = false,
+    val open: Boolean = false,
+    val text: String = "",
+    val covered: List<ShareCategory> = emptyList(),
+    val from: String = "",
+    val to: String = "",
+    val withheldMessage: String? = null,
+    val error: String? = null
+)
+
+/** The longest note the editor keeps (the drafted note is at most about 3,000 characters). */
+private const val MAX_NOTE_TEXT = 6000
+
+/** Used only where no copilot is wired (older tests): every request reports "not available". */
+private object NoCopilotBackend : CopilotBackend {
+    override suspend fun call(name: String, data: Map<String, Any?>): Map<String, Any?> = throw CopilotBackendException(null)
+}
+
 @HiltViewModel
-class MyPatientsViewModel @Inject constructor(private val repo: LinkRepository) : ViewModel() {
+class MyPatientsViewModel @Inject constructor(
+    private val repo: LinkRepository,
+    private val copilot: CopilotRepository
+) : ViewModel() {
+
+    constructor(repo: LinkRepository) : this(repo, CopilotRepository(NoCopilotBackend))
 
     private val _state = MutableStateFlow(MyPatientsState())
     val state: StateFlow<MyPatientsState> = _state.asStateFlow()
@@ -238,7 +289,12 @@ class MyPatientsViewModel @Inject constructor(private val repo: LinkRepository) 
 
     /** Opens a patient: their summary, limited to what they share. */
     fun open(link: TherapistLink) {
-        _state.update { it.copy(selected = link, summary = null, summaryFailed = false, summaryLoading = link.shared.any, confirmEnd = false, message = null) }
+        _state.update {
+            it.copy(
+                selected = link, summary = null, summaryFailed = false, summaryLoading = link.shared.any, confirmEnd = false, message = null,
+                note = if (it.selected?.id == link.id) it.note else ProgressNoteUi()
+            )
+        }
         if (!link.shared.any) return
         viewModelScope.launch {
             when (val r = repo.summary(link.id)) {
@@ -248,7 +304,35 @@ class MyPatientsViewModel @Inject constructor(private val repo: LinkRepository) 
         }
     }
 
-    fun close() = _state.update { it.copy(selected = null, summary = null, confirmEnd = false) }
+    fun close() = _state.update { it.copy(selected = null, summary = null, confirmEnd = false, note = ProgressNoteUi()) }
+
+    // ── AI progress note (spec 002 US2) ──────────────────────────────────────
+
+    /** Asks for a progress note; only offered for a patient who shares something and allows AI. */
+    fun draftNote() {
+        val link = _state.value.selected ?: return
+        if (_state.value.note.drafting) return
+        if (!link.aiNotesAllowed) return _state.update { it.copy(note = ProgressNoteUi(error = CopilotMessages.AI_NOT_ALLOWED)) }
+        _state.update { it.copy(note = ProgressNoteUi(drafting = true)) }
+        viewModelScope.launch {
+            val r = copilot.draftProgressNote(link.id)
+            _state.update { s ->
+                if (s.selected?.id != link.id) return@update s // the therapist moved on: drop it
+                when (r) {
+                    is CopilotResult.Ok -> s.copy(note = ProgressNoteUi(
+                        open = true, text = r.value.asText(), covered = r.value.covered, from = r.value.from, to = r.value.to,
+                        withheldMessage = if (r.value.withheld.isEmpty()) null else CopilotMessages.WITHHELD
+                    ))
+                    is CopilotResult.Error -> s.copy(note = ProgressNoteUi(error = CopilotMessages.forError(r.error, r.resetsAt)))
+                }
+            }
+        }
+    }
+
+    fun editNote(text: String) = _state.update { it.copy(note = it.note.copy(text = text.take(MAX_NOTE_TEXT))) }
+
+    /** Closing the sheet discards the note (FR-025). */
+    fun closeNote() = _state.update { it.copy(note = ProgressNoteUi()) }
 
     fun askEnd() = _state.update { it.copy(confirmEnd = true) }
 

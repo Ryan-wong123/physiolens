@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.physiolens.core.DancingFigure
+import com.example.physiolens.core.ExerciseFigure
 import com.example.physiolens.core.StageBackground
 import com.example.physiolens.ui.theme.PhysioLensTheme
 import com.example.physiolens.ui.theme.PillShape
@@ -90,7 +90,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 }
             }
 
-            DancingFigure(
+            ExerciseFigure(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

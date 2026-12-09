@@ -1040,3 +1040,16 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 
 ### T186 Generate and Review save a new exercise first (2026-12-10, owner request)
 - Before, both buttons were disabled until the therapist pressed Save, because the analysis and the approval attach to the saved exercise. Now pressing either one on a new exercise saves it as a private draft (status DRAFT, nothing published) and carries on; an exercise that cannot be saved (for example an empty title) shows the reason and nothing starts. The hint under the buttons says so. **Verified:** unit suite passes (`EditorSessionTest`: review saves first, review without a title is refused, generate saves then starts the analysis); on the phone `TherapistContentUiTest` 12 pass. **Not verified:** the new buttons on the phone end to end with a real demo video, and a real physiotherapist account.
+
+### T163, T164, T165 restored onto the latest main (2026-12-09)
+- The first build of these three tasks was lost when newer teammate work was pulled before it was committed; it was rebuilt on top of the current code, keeping the teammates' changes (their `exerciseLink`, rules and moderation updates).
+- **T163 share action:** `ShareLinks.kt` gains `programLink`, `canShare(visibility, status, hidden)` and `shareText`; new `ShareLinkButton.kt` opens the system share sheet. The Share button appears on exercise and program detail only for public, published, not-hidden items (FR-117). Tests: 3 in `ShareLinksTest`, 2 in `ExerciseDetailTest` (share shown / not shown when hidden).
+- **T164 member reports:** report target `groups/{groupId}/members/{uid}` in `Moderation.kt`; a Report button per member in the members dialog (not on yourself). `firestore.rules` accepts a member report only from a member of that group about someone else (+2 rules tests). `functions/moderation.js` queues member reports without hiding anything; a moderator's delete removes the membership but never the group owner (+4 function tests). Spec 001 `data-model.md`, `firestore-access-matrix.md` and `cloud-functions.md` updated to match.
+- **T165:** `ExerciseFigure` (stand, mini squat, stand, arms raised) replaces `DancingFigure` on sign-in and onboarding.
+- **Verified here:** functions suite with these changes: 391 tests, 364 pass, 0 fail, 27 skipped.
+- **Verified on the owner's PC (2026-12-09 23:30, with the spec 002 copilot changes in the same tree):**
+  - Functions `npm test`: 428 tests, 401 pass, 0 fail, 27 skipped.
+  - Rules `npm test`: 270 tests, 270 pass, 0 fail.
+  - `./gradlew :app:testDebugUnitTest`: BUILD SUCCESSFUL, no failures. `ShareLinksTest` 10/10, `ModerationTest` 11/11.
+  - On the phone (CPH2293, Android 13), `ExerciseDetailTest`, `GroupDetailScreenTest` and `CopilotUiTest`: 58 tests, 0 failed.
+- T163, T164 and T165 checked.

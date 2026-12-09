@@ -19,7 +19,7 @@ State: `pending` -> `verified` | `rejected`; `verified` -> `suspended` -> `verif
 
 | Entity | Where | Key fields |
 |---|---|---|
-| Exercise | F `exercises/{exerciseId}` | authorUid, authorUsername (<=60), title (<=80), bodyArea (same values as Recovery context.bodyAreas), goal (<=60), difficulty (1-3), purpose (<=500), instructions[] (<=12), commonMistakes[] (<=8), precautions[] (>=1 when published, <=10), demoVideoPath, thumbPath, feedbackMode (`live` or `timer`), referencePath, version (int), visibility (`public` or `private`), status (`draft` or `published`), changeNote (optional, <=200: what changed in the latest published version, FR-095), likeCount, commentCount, hidden, hiddenReason (Fn: `suspension`, `unverified`, `invalid`, `report`), createdAt, updatedAt |
+| Exercise | F `exercises/{exerciseId}` | authorUid, authorUsername (<=60), title (<=80), bodyArea (same values as Recovery context.bodyAreas), goal (<=60), difficulty (1-3), purpose (<=500), instructions[] (<=12), commonMistakes[] (<=8), precautions[] (>=1 when published, <=10), demoVideoPath, thumbPath, feedbackMode (`live` or `timer`), referencePath, version (int), visibility (`public` or `private`), status (`draft` or `published`), changeNote (optional, <=200: what changed in the latest published version, FR-095), likeCount, commentCount, hidden, hiddenReason (Fn: `suspension`, `unverified`, `invalid`, `report`), createdAt, updatedAt, aiAssisted (bool, optional) and aiReviewedAt (ms, optional): spec 002 AI copilot marker and review time, see `specs/002-therapist-copilot/data-model.md` |
 | Exercise reference | S `exerciseRefs/{exerciseId}/v{n}.json` | see `contracts/exercise-reference-format.md` |
 | Exercise media | S `exerciseMedia/{authorUid}/{exerciseId}/...` | demo video, thumbnail |
 | Program | F `programs/{programId}` | authorUid, authorUsername, title (<=80), targetAudience (<=200), bodyArea, durationWeeks (1-26), weeks[] (<= durationWeeks; each: days[] (<=7) with items[] of exerciseId, exerciseVersion, sets, reps, holdSeconds, restSeconds; restDays[] (0-6)), progressionNote (<=500), visibility, status, version, changeNote (optional, <=200), likeCount, commentCount, hidden, hiddenReason, createdAt, updatedAt |
@@ -32,10 +32,10 @@ Rules: publishing a `public` item needs the verified therapist claim. Sets 1-10,
 | Entity | Where | Key fields |
 |---|---|---|
 | Invite code | F `therapistInvites/{code}` | therapistUid, therapistUsername, createdAt, expiresAt (7 days), usedBy; code is 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`; Fn writes only |
-| Link | F `therapistLinks/{therapistUid}_{patientUid}` | therapistUid, patientUid, status (`invited`, `active`, `ended`), sharedCategories {adherence, painTrend, formQuality, sessionHistory} (bool each), alertsOptIn (bool), createdAt, endedAt, endedBy, therapistUsername, patientUsername (display only), assignment {enrollmentId, programId, programTitle, startDate, status, assignmentVersion, note, updatedAt} (Fn only; the therapist's pointer to the current assignment, since enrollments are private to the patient) |
+| Link | F `therapistLinks/{therapistUid}_{patientUid}` | therapistUid, patientUid, status (`invited`, `active`, `ended`), sharedCategories {adherence, painTrend, formQuality, sessionHistory} (bool each), alertsOptIn (bool), aiNotesAllowed (bool, optional, default false; spec 002), createdAt, endedAt, endedBy, therapistUsername, patientUsername (display only), assignment {enrollmentId, programId, programTitle, startDate, status, assignmentVersion, note, updatedAt} (Fn only; the therapist's pointer to the current assignment, since enrollments are private to the patient) |
 | Patient summary | F `patientSummaries/{linkId}` | adherence {plannedDays, completedDays, streak}, painTrend [{date, level}] (only if shared), formQuality [{date, goodRepRate}] (only if shared), recentSessions [{date, exerciseId, repsGood, repsTotal}] (<=30, only if shared), updatedAt; Fn only |
 
-State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side). Only the patient can set `sharedCategories` and `alertsOptIn`. Ended links keep no summary (Fn deletes it).
+State: invite -> `invited` -> `active` (patient accepts) -> `ended` (either side). Only the patient can set `sharedCategories`, `alertsOptIn` and `aiNotesAllowed` (spec 002; `true` only while a category is shared). Ended links keep no summary (Fn deletes it).
 
 ## Patient programs and sessions
 
@@ -60,7 +60,7 @@ Sessions are immutable once uploaded; the owner may delete them. A session may o
 | Comment | F `exercises/{id}/comments/{id}`, `programs/{id}/comments/{id}` | uid, username, text <=1000, hidden; no edits |
 | Group, member, invite, invitation, post, reply | F `groups/...`, `communityPosts/...`, `groupInvites`, `groupInvitations` (kept) | add `hidden` to posts and replies; groups gain optional `therapistOwned` flag |
 | Admin queue item | F `adminQueue/{id}` | type (`verification` or `report`), refPath, createdAt; no health data; Fn only, admin read |
-| Report | F `reports/{reportId}` | targetPath, reporterUid, `Report.reason` (enum: `spam`, `abuse`, `unsafe_advice`, `personal_info`, `other`), `Report.note` (optional, <=300), createdAt; id is `reporterUid_` + target path with `/` as `~` (one report per person per item); create-only by signed-in users for an existing exercise, programme, comment, post or reply; readable by administrators only |
+| Report | F `reports/{reportId}` | targetPath, reporterUid, `Report.reason` (enum: `spam`, `abuse`, `unsafe_advice`, `personal_info`, `other`), `Report.note` (optional, <=300), createdAt; id is `reporterUid_` + target path with `/` as `~` (one report per person per item); create-only by signed-in users for an existing exercise, programme, comment, post or reply, or for a group member by another member of the same group (`groups/{groupId}/members/{uid}`, added 2026-12-09, T164); readable by administrators only |
 
 ## Retired (dance) data
 

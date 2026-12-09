@@ -77,12 +77,20 @@ function parseChoices(data) {
   }
   const alertsOptIn = data && data.alertsOptIn !== undefined ? data.alertsOptIn : false;
   if (typeof alertsOptIn !== "boolean") throw new HttpsError("invalid-argument", "Sharing choices are not valid.");
-  return { sharedCategories, alertsOptIn };
+  // Spec 002 FR-026: whether the therapist may use AI on the shared categories. Off by default,
+  // and only possible while something is shared (data-model.md Therapist link.aiNotesAllowed).
+  const aiNotesAllowed = data && data.aiNotesAllowed !== undefined ? data.aiNotesAllowed : false;
+  if (typeof aiNotesAllowed !== "boolean") throw new HttpsError("invalid-argument", "Sharing choices are not valid.");
+  if (aiNotesAllowed && !Object.values(sharedCategories).some(Boolean)) {
+    throw new HttpsError("invalid-argument", "Sharing choices are not valid.");
+  }
+  return { sharedCategories, alertsOptIn, aiNotesAllowed };
 }
 
 /**
- * The patient accepts a code with the categories they choose to share (default none) and
- * whether to alert the therapist about severe pain (default off). The link is active at once.
+ * The patient accepts a code with the categories they choose to share (default none),
+ * whether to alert the therapist about severe pain (default off) and whether the therapist may
+ * use AI on what is shared (default off; spec 002 FR-026). The link is active at once.
  */
 async function acceptInvite(db, patientUid, data, now) {
   const code = normaliseCode(data && data.code);
@@ -113,7 +121,7 @@ async function acceptInvite(db, patientUid, data, now) {
     tx.update(inviteRef, { usedBy: patientUid, usedAt: now });
     tx.set(db.doc(`therapistLinks/${id}`), {
       therapistUid, patientUid, status: "active",
-      sharedCategories: choices.sharedCategories, alertsOptIn: choices.alertsOptIn,
+      sharedCategories: choices.sharedCategories, alertsOptIn: choices.alertsOptIn, aiNotesAllowed: choices.aiNotesAllowed,
       therapistUsername: therapistUsername || null, patientUsername,
       createdAt: now, endedAt: null, endedBy: null,
     });

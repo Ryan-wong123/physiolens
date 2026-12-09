@@ -158,6 +158,7 @@ class Query {
       rows = rows.filter(([, d]) => {
         if (op === "==") return d[field] === value;
         if (op === "!=") return value === null ? d[field] !== undefined && d[field] !== null : d[field] !== undefined && d[field] !== value;
+        if (op === "<") return d[field] !== undefined && d[field] !== null && d[field] < value;
         throw new Error(`unsupported op ${op}`);
       });
     }

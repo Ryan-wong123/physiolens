@@ -11,6 +11,7 @@
     "test:migration": "node ../rules-tests/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --config ../scripts/migrate-dance/firebase.test.json --only firestore,storage --project demo-physiolens \"node --test test/migrateDance.test.js\""
   },
   "dependencies": {
+    "@google/genai": "^3.8.0",
     "firebase-admin": "^14.5.0",
     "firebase-functions": "^7.4.0"
   }

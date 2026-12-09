@@ -1,6 +1,6 @@
 // Moderation of community content (spec FR-113, SC-018; research R10; contracts/cloud-functions.md).
 //
-// People can report an exercise, a program, a comment, a group post or a reply. A report is stored in
+// People can report an exercise, a program, a comment, a group post, a reply or a group member (T164). A report is stored in
 // `reports/{reporterUid}_{target with "/" as "~"}` (rules allow one per reporter per target). This module:
 //   * hides the target when enough people reported it (one report from a trusted reporter, otherwise
 //     three different reporters),
@@ -28,9 +28,16 @@ const TARGET_PATTERNS = Object.freeze([
   /^(exercises|programs)\/[A-Za-z0-9_-]{1,128}\/comments\/[A-Za-z0-9_-]{1,128}$/,
   /^groups\/[A-Za-z0-9_-]{1,128}\/posts\/[A-Za-z0-9_-]{1,128}$/,
   /^groups\/[A-Za-z0-9_-]{1,128}\/posts\/[A-Za-z0-9_-]{1,128}\/replies\/[A-Za-z0-9_-]{1,128}$/,
+  /^groups\/[A-Za-z0-9_-]{1,128}\/members\/[A-Za-z0-9_-]{1,128}$/,
 ]);
 
 const isTargetPath = (p) => typeof p === "string" && TARGET_PATTERNS.some((re) => re.test(p));
+
+/**
+ * A group membership (T164, FR-113). A reported member is only queued for an administrator: nobody is
+ * hidden or removed automatically, because a membership has no content to hide.
+ */
+const isMemberPath = (p) => /^groups\/[^/]+\/members\/[^/]+$/.test(p);
 
 /** The same id for the same target, so one admin-queue item exists per hidden thing. */
 const queueIdFor = (targetPath) => `report_${crypto.createHash("sha1").update(targetPath).digest("hex").slice(0, 24)}`;
@@ -157,6 +164,14 @@ async function onReport(db, report, { auth, messaging, now }) {
   const reporters = new Set(all.docs.map((d) => d.get("reporterUid")).filter((u) => typeof u === "string" && u !== author));
   if (report.reporterUid === author) return { ignored: "own" };
 
+  if (isMemberPath(report.targetPath)) {
+    const { created } = await enqueue(db, queueIdFor(report.targetPath), {
+      type: "report", targetPath: report.targetPath, source: "report", reportCount: reporters.size, hidden: false,
+    }, now);
+    if (created) await notifyAdmins(db, auth, messaging).catch(() => 0);
+    return { hidden: false, reporters: reporters.size, queued: true };
+  }
+
   const trusted = await isTrustedReporter(db, report.reporterUid, report.targetPath);
   const enough = trusted ? reporters.size >= TRUSTED_REPORTS_TO_HIDE : reporters.size >= DISTINCT_REPORTERS_TO_HIDE;
   let hidden = target.get("hidden") === true;
@@ -176,7 +191,7 @@ async function onReport(db, report, { auth, messaging, now }) {
 
 /** Hides a new comment, post or reply that matches the blocked-word list and queues it for review. */
 async function filterNewContent(db, targetPath, data, { auth, messaging, now, list }) {
-  if (!isTargetPath(targetPath) || /^(exercises|programs)\/[^/]+$/.test(targetPath)) return { ignored: "kind" };
+  if (!isTargetPath(targetPath) || /^(exercises|programs)\/[^/]+$/.test(targetPath) || isMemberPath(targetPath)) return { ignored: "kind" };
   if (blockedWordFilter(textOf(targetPath, data), list) === null) return { hidden: false };
   await db.doc(targetPath).update({ hidden: true, hiddenReason: "blocked_word" });
   const { created } = await enqueue(db, queueIdFor(targetPath), { type: "report", targetPath, source: "filter", reportCount: 0, hidden: true }, now);
@@ -188,15 +203,18 @@ async function filterNewContent(db, targetPath, data, { auth, messaging, now, li
 
 /**
  * An administrator's decision on a hidden item: `restore` shows it again, `delete` removes it (and what
- * hangs under it). Either way its reports are cleared and the queue item is closed.
+ * hangs under it). For a reported member, `restore` keeps them and `delete` removes them from the group
+ * (never the group's owner). Either way its reports are cleared and the queue item is closed.
  */
 async function moderateContent(db, { targetPath, action }, { adminUid, now }) {
   if (!isTargetPath(targetPath)) return { error: "invalid-target" };
   if (action !== "restore" && action !== "delete") return { error: "invalid-action" };
   const ref = db.doc(targetPath);
   const target = await ref.get();
+  const member = isMemberPath(targetPath);
+  if (member && action === "delete" && target.exists && target.get("role") === "owner") return { error: "owner" };
   if (action === "restore") {
-    if (target.exists) await ref.update({ hidden: false, hiddenReason: FieldValue.delete() });
+    if (target.exists && !member) await ref.update({ hidden: false, hiddenReason: FieldValue.delete() });
   } else if (target.exists) {
     await db.recursiveDelete(ref);
   }
@@ -211,6 +229,6 @@ async function moderateContent(db, { targetPath, action }, { adminUid, now }) {
 
 module.exports = {
   REPORT_REASONS, NOTE_MAX, DISTINCT_REPORTERS_TO_HIDE, TRUSTED_REPORTS_TO_HIDE, NEUTRAL_PUSH,
-  isTargetPath, queueIdFor, blockedWordFilter, adminUids, notifyAdmins, enqueue, enqueueVerification,
+  isTargetPath, isMemberPath, queueIdFor, blockedWordFilter, adminUids, notifyAdmins, enqueue, enqueueVerification,
   isTrustedReporter, onReport, filterNewContent, moderateContent,
 };

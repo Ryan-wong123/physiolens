@@ -46,7 +46,8 @@ class EditorSessionTest {
     @Test
     fun eachNewExerciseStartsBlankButARecompositionKeepsTheDraft() {
         val vm = ExerciseEditorViewModel(ExerciseRepository(store, FakeMediaUploader(), FakeClaims(true)) { 1L },
-            mockk<VideoCompressor>(relaxed = true), mockk<WorkManager>(relaxed = true))
+            mockk<VideoCompressor>(relaxed = true), mockk<WorkManager>(relaxed = true),
+            CopilotRepository(mockk<CopilotBackend>(relaxed = true)), FakeClaims(true))
         vm.bind("t1", "amy", null, newSession = "first")
         val firstId = vm.state.value.exercise!!.id
         vm.edit { copy(title = "Lying knee to chest") }
