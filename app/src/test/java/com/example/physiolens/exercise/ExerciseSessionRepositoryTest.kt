@@ -65,8 +65,8 @@ class ExerciseSessionRepositoryTest {
         }
     }
 
-    private fun record(id: String, uid: String = "u1", startedAt: Long = 1_000L) = ExerciseSessionRecord.create(
-        ownerUid = uid, exerciseId = "ex-1", exerciseVersion = 2, startedAt = startedAt, durationMs = 90_000,
+    private fun record(id: String, uid: String = "u1", startedAt: Long = 1_000L, exerciseId: String = "ex-1") = ExerciseSessionRecord.create(
+        ownerUid = uid, exerciseId = exerciseId, exerciseVersion = 2, startedAt = startedAt, durationMs = 90_000,
         mode = SessionMode.LIVE, repsTotal = 10, repsGood = 8, formScore = 0.8, romDegrees = 74.5,
         painEvents = listOf(PainEvent(atRep = 6, level = 3)), sessionId = id, tzOffsetMinutes = 480
     )
@@ -240,6 +240,34 @@ class ExerciseSessionRepositoryTest {
         assertEquals(1, repo.sessions("u1").first().size)
         remote.online = false
         assertEquals(0, ExerciseSessionRepository(FakeDao(), remote, Dispatchers.Unconfined).restoreFromCloud("u1"))
+    }
+
+    @Test
+    fun `a demo exercise session stays on the phone and is never sent, while a real one syncs (T161)`() = runTest {
+        val dao = FakeDao(); val remote = FakeRemote()
+        val repo = ExerciseSessionRepository(dao, remote, Dispatchers.Unconfined)
+        repo.saveLocally(record("demo", exerciseId = "demo-mini-squat"))
+        repo.saveLocally(record("real", startedAt = 2_000L))
+
+        assertEquals(1, repo.syncPending("u1"))
+        assertEquals(1, remote.writes)
+        assertEquals(setOf("u1/real"), remote.docs.keys)
+        assertFalse(repo.isSynced("u1", "demo"))
+        assertTrue(repo.isSynced("u1", "real"))
+        // Later syncs still leave it alone, and it stays in the history.
+        assertEquals(0, repo.syncPending("u1"))
+        assertEquals(1, remote.writes)
+        assertEquals(2, repo.sessions("u1").first().size)
+    }
+
+    @Test
+    fun `the summary says a demo session stays on the phone (T161)`() {
+        val demo = SummaryRows.from(SavedSession(record("d", exerciseId = "demo-arm-raise"), synced = false, endedByPain = false))
+        assertEquals("Demo exercise: saved on this phone only, not uploaded.", demo.savedNote)
+        val real = SummaryRows.from(SavedSession(record("r"), synced = false, endedByPain = false))
+        assertEquals("Saved on this phone. It will sync when you are online.", real.savedNote)
+        assertTrue(SeedExerciseIndex.isDemoId("demo-squat-hold"))
+        assertFalse(SeedExerciseIndex.isDemoId("ex-1"))
     }
 
     @Test

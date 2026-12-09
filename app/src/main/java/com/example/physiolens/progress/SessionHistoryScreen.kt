@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.physiolens.exercise.ExerciseSessionRecord
+import com.example.physiolens.exercise.SeedExerciseIndex
 import com.example.physiolens.exercise.SessionMode
 import com.example.physiolens.exercise.TimerSession
 import kotlin.math.roundToInt
@@ -129,7 +130,11 @@ private fun HistoryRow(item: HistoryItem, open: Boolean, onToggle: () -> Unit, o
                         if (r.painEvents.isNotEmpty()) {
                             Text("Pain reported: " + r.painEvents.joinToString { "level ${it.level} at rep ${it.atRep}" }, style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (!r.synced) Text("Saved on this phone, not uploaded yet.", style = MaterialTheme.typography.bodySmall)
+                        if (!r.synced) {
+                            val note = if (SeedExerciseIndex.isDemoId(r.exerciseId)) "Demo exercise: kept on this phone only."
+                            else "Saved on this phone, not uploaded yet."
+                            Text(note, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 is HistoryItem.Pain -> {

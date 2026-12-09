@@ -21,6 +21,20 @@ const TEXT_FRAGMENTS = ["comment", "message", "text", "body", "title", "name"];
 const SAFE_STRING = /^[A-Za-z0-9_.:/-]{1,128}$/;
 const MAX_MESSAGE = 200;
 
+// Health words that must not appear in a log message either (T160). Matched case-insensitively
+// as substrings, so "notes", "PAIN" and "pain_level" are caught. Multi-word terms are also
+// matched with spaces, underscores and hyphens removed ("form score", "body_area").
+const HEALTH_MESSAGE_FRAGMENTS = ["pain", "note", "condition", "diagnos", "injur", "surg", "symptom", "medic", "reps"];
+const HEALTH_MESSAGE_COMPOUNDS = ["formscore", "romdegrees", "bodyarea"];
+const WITHHELD_MESSAGE = "Log message withheld (health term)";
+
+function mentionsHealth(text) {
+  const lower = text.toLowerCase();
+  if (HEALTH_MESSAGE_FRAGMENTS.some((f) => lower.includes(f))) return true;
+  const compact = lower.replace(/[\s_-]/g, "");
+  return HEALTH_MESSAGE_COMPOUNDS.some((f) => compact.includes(f));
+}
+
 function normalizeKey(key) {
   return String(key).toLowerCase().replace(/[_-]/g, "");
 }
@@ -61,7 +75,8 @@ function describeError(err) {
 function cleanMessage(message) {
   if (message instanceof Error) return "Error";
   // eslint-disable-next-line no-control-regex
-  return String(message).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, MAX_MESSAGE);
+  const text = String(message).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, MAX_MESSAGE);
+  return mentionsHealth(text) ? WITHHELD_MESSAGE : text;
 }
 
 /** Wraps a firebase-functions style logger so every call passes through the guard. */

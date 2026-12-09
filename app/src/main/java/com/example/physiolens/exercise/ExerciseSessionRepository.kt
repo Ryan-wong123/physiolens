@@ -66,11 +66,16 @@ class ExerciseSessionRepository @Inject constructor(
         dao.unsyncedFor(uid).none { it.sessionId == sessionId }
     }
 
-    /** Uploads every unsynced session of [uid]. Returns how many were confirmed in the cloud. */
+    /**
+     * Uploads every unsynced session of [uid]. Returns how many were confirmed in the cloud.
+     * Sessions of the debug demo exercises are skipped: those exercises are not in Firestore, so
+     * the rules would refuse them on every try (T161). They stay on the phone, marked as such.
+     */
     suspend fun syncPending(uid: String): Int = withContext(io) {
         syncLock.withLock {
             var confirmed = 0
             for (row in dao.unsyncedFor(uid)) {
+                if (SeedExerciseIndex.isDemoId(row.exerciseId)) continue
                 val uploaded = runCatching {
                     remote.create(uid, row.sessionId, ExerciseSessionMapper.toFirestore(row))
                 }.isSuccess

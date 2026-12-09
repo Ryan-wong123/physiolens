@@ -13,6 +13,8 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `users/{uid}/exerciseSessions/{id}` | owner | owner create (only if `consents/safety` exists) and delete | scores 0-1; reps >= 0 and <= 500; repsGood <= repsTotal; painEvents <= 20; exercise must be readable by the user |
 | `users/{uid}/painLogs/{id}` | owner | owner create and delete, and only if `consents/safety` exists | level 0-10; note <=500 |
 | `users/{uid}/consistency/*` | owner | Fn only | |
+| `users/{uid}/fcmTokens/{token}` | owner | owner create, update, delete | fields `token`, `platform`, `updatedAt` only; `token` equals the document id (added 2026-12-09, T145: rule existed without a row) |
+| `users/{uid}/friends/{friendUid}` | owner | owner | kept from the earlier app, as today (added 2026-12-09, T145) |
 | `therapistVerification/{uid}` | owner, admin | owner create (status `pending` only), no client update or delete; status changes Fn | body 1-100; licenceRef 1-60; submittedAt within 1 hour; optional `documentPath` must be `verification/{uid}/{file}`; no reviewer fields |
 | `exercises/{id}` | public, published and not hidden: signed-in; a missing id: any signed-in user (the app checks a new id before creating it; ids are random); otherwise author and holders of `exerciseAccess` (assigned patients keep access after a suspension hides public content) | author; `visibility == "public"` or `status == "published"` needs verified therapist (an unverified author keeps private drafts only); new items start at version 1; version only increases and must increase when a published item's content changes; counters, `hidden`, `hiddenReason`, `createdAt`, author are Fn or immutable; author may delete without the claim | every data-model field validated; precautions >=1, a demo and (live) a reference of this exercise when published; array sizes capped (element text length is checked by the app only); media paths must be the author's own for this exercise |
 | `exercises/{id}/likes/{uid}`, `comments/{id}` | whoever can read the exercise; hidden comments only to author, exercise author, admin | as the old dance rules | text 1-1000; no edits; author or exercise owner may delete |
@@ -25,13 +27,15 @@ Default is deny. "Verified therapist" means `request.auth.token.therapist == tru
 | `reports/{id}` | admin only | signed-in create | reason from enum; target path must exist; one report per reporter per target |
 | `usernames/*`, `groups/*`, `members/*`, `groupInvites/*`, `groupInvitations/*`, `communityPosts/*` | as today | as today | add `hidden` handling; hidden posts and replies readable only by author, group owner, admin |
 | `leaderboardStats/{uid}` | signed-in | Fn only | document exists only for opted-in users |
+| `meta/{docId}` | signed-in | Fn only | exercise discovery document (added 2026-12-09, T145: rule existed without a row) |
+| `communityPosts/*` (+ replies) | signed-in | no create or update; author may delete | legacy forum kept read-only; no `hidden` handling because nothing new can be posted (added 2026-12-09, T145) |
 | `danceLibrary/*`, `danceLearningSessions`, `users/{uid}/points`, `sessionRewards` | read-only (transition) | none after release | removed after migration step 4. As built (T136, repository only, not deployed): no rule for these, `achievements`, `streaks`, `streak`, `weeklyChallenges`, the dance collection-group rules, or the `danceVideos/`, `danceThumbnails/`, `danceTemplates/` Storage folders; clients get the default deny. Deploy only after the live migration (`DEPLOYMENT.md`) |
 
 ## Storage
 
 | Path | Read | Write | Limits |
 |---|---|---|---|
-| `exerciseMedia/{authorUid}/{exerciseId}/*` | author by path; others through download URLs of public exercises; no listing | verified therapist (claim) in their own folder; author may delete without the claim | video `.mp4` <=100 MB, image `.jpg/.jpeg/.png/.webp` <=5 MB, type checked |
+| `exerciseMedia/{authorUid}/{exerciseId}/*` | author by path; others who can read the exercise (public, published and not hidden, or with an access record) by path or download URL; no listing | verified therapist (claim) in their own folder; author may delete without the claim | video `.mp4` <=100 MB, image `.jpg/.jpeg/.png/.webp` <=5 MB, type checked |
 | `exerciseRefs/{exerciseId}/*` | signed-in (by path, no listing) | verified therapist who is `authorUid` of `exercises/{exerciseId}` (checked with a Firestore lookup); author may delete | file name `v{n}.json`, JSON <=2 MB |
 | `verification/{uid}/*` | owner, admin Fn | owner | image or PDF <=10 MB; never public |
 | `profilePhotos/{uid}/*` | as today | as today | |

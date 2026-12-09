@@ -1,16 +1,16 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml:2:13-83
-INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml:2:13-83
+ADDED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml:2:13-83
+INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml:2:13-83
 	package
-		INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml
+		INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml
 	xmlns:android
-		ADDED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml:2:23-81
+		ADDED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml:2:23-81
 uses-sdk
-INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml reason: use-sdk injection requested
-INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml
-INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml
+INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml reason: use-sdk injection requested
+INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml
+INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml
 	android:targetSdkVersion
-		INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml
+		INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml
 	android:minSdkVersion
-		INJECTED from C:\Users\07Val\AndroidStudioProjects\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest715471770860351430.xml
+		INJECTED from C:\University WorkFile\Hackrift\physiolens\shared\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest14743411704514319473.xml

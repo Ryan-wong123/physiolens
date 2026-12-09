@@ -572,7 +572,8 @@ exports.summaryFromSession = onDocumentWritten(
     await summaries.rebuildForPatient(getFirestore(), event.params.uid, Date.now());
     if (event.data.after.exists && painAlerts.hasSeverePainEvent(event.data.after.data())) {
       const out = await painAlerts.sendPainAlert(getFirestore(), getMessaging(), event.params.uid, Date.now());
-      logger.info("Pain alert", { patientUid: event.params.uid, ...out });
+      // No patient id or health word: the log must not show who reported severe pain (constitution II, T141).
+      logger.info("Therapist alert", { sent: out.sent, reason: out.reason });
     }
   }
 );
@@ -585,7 +586,8 @@ exports.summaryFromPainLog = onDocumentWritten(
     await summaries.rebuildForPatient(getFirestore(), event.params.uid, Date.now());
     if (event.data.after.exists && painAlerts.isSevereLog(event.data.after.data())) {
       const out = await painAlerts.sendPainAlert(getFirestore(), getMessaging(), event.params.uid, Date.now());
-      logger.info("Pain alert", { patientUid: event.params.uid, ...out });
+      // No patient id or health word: the log must not show who reported severe pain (constitution II, T141).
+      logger.info("Therapist alert", { sent: out.sent, reason: out.reason });
     }
   }
 );

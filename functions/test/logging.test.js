@@ -101,3 +101,49 @@ test("calls without metadata still work", () => {
 test("the forbidden list covers the health terms named in the privacy requirement", () => {
   for (const term of ["pain", "note", "condition"]) assert.ok(FORBIDDEN_FRAGMENTS.includes(term), term);
 });
+
+// T160 (constitution II, FR-062): the message itself is screened too, not only the metadata,
+// so a message that names a health detail never reaches Cloud Logging.
+test("a message with a health word is replaced by a neutral one, metadata still cleaned", () => {
+  const base = fakeBase();
+  const log = createLogger(base);
+  for (const message of [
+    "Pain alert", "Severe PAIN reported", "pain_level 8", "Session notes saved", "Knee surgery booked",
+    "Injury recorded", "New diagnosis", "Symptoms logged", "Medication changed", "Condition updated",
+    "10 reps done", "Form score low", "ROM degrees 40", "Body area KNEE",
+  ]) {
+    log.info(message, { uid: "u1", painLevel: 9 });
+  }
+  for (const c of base.calls) {
+    assert.equal(c.args[0], "Log message withheld (health term)");
+    assert.deepEqual(c.args[1], { uid: "u1" });
+  }
+});
+
+test("everyday messages that only look close to a health word are kept", () => {
+  const base = fakeBase();
+  const log = createLogger(base);
+  const kept = [
+    "Therapist alert", "Could not delete user files", "Profile email cleanup", "Report handled",
+    "Program hidden until fixed", "Verification reviewed", "Cannot exceed the limit", "Group invitation push",
+  ];
+  for (const message of kept) log.info(message, {});
+  assert.deepEqual(base.calls.map((c) => c.args[0]), kept);
+});
+
+test("every message the functions log today passes the message screen unchanged", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const dir = path.join(__dirname, "..");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".js"));
+  const messages = [];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(dir, f), "utf8");
+    for (const m of src.matchAll(/logger\.(?:info|warn|error|debug)\(\s*"([^"]+)"/g)) messages.push(m[1]);
+  }
+  assert.ok(messages.length >= 20, `found ${messages.length}`);
+  const base = fakeBase();
+  const log = createLogger(base);
+  for (const message of messages) log.info(message, {});
+  assert.deepEqual(base.calls.map((c) => c.args[0]), messages);
+});

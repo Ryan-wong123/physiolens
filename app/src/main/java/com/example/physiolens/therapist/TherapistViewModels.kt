@@ -284,7 +284,7 @@ data class ReferenceReviewState(
 ) {
     val humanCountValue: Int? get() = humanCount.toIntOrNull()
     val ruleProblems: List<String> get() = RuleEdits.problems(rules)
-    /** SC-002 gate: counter within 10 percent of the reps a person counted (at least 1); every rule has a cue. */
+    /** SC-002 gate: counter within 10 percent of the reps a person counted (at least 10); every rule has a cue. */
     val canApprove: Boolean
         get() = model != null && !saving && ruleProblems.isEmpty() &&
             (humanCountValue?.let { RepCountCheck.passes(previewReps, it) } ?: false)

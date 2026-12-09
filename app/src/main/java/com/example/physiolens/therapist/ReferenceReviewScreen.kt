@@ -211,7 +211,8 @@ fun ReferenceReviewScreen(
                     val human = state.humanCountValue
                     val verdict = when {
                         human == null -> "Count the repetitions in your demo yourself and enter the number."
-                        human < RepCountCheck.MIN_HUMAN_REPS -> "Enter how many repetitions you did (at least ${RepCountCheck.MIN_HUMAN_REPS})."
+                        human < RepCountCheck.MIN_HUMAN_REPS ->
+                            "Live feedback needs a demo with at least ${RepCountCheck.MIN_HUMAN_REPS} repetitions. Record a longer demo, or use a timer."
                         state.canApprove -> "The count is within 10% of yours. You can approve."
                         else -> "The count is more than 10% away from yours. Adjust the lines or use a timer."
                     }

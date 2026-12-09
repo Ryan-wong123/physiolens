@@ -32,7 +32,11 @@ data class SummaryRows(
                     "You reported pain. If it is severe or does not settle, contact a healthcare professional."
                 else -> "You reported pain at level $maxPain. Take it easy and stop if it gets worse."
             }
-            val savedNote = if (saved.synced) "Saved to your account" else "Saved on this phone. It will sync when you are online."
+            val savedNote = when {
+                SeedExerciseIndex.isDemoId(r.exerciseId) -> "Demo exercise: saved on this phone only, not uploaded."
+                saved.synced -> "Saved to your account"
+                else -> "Saved on this phone. It will sync when you are online."
+            }
             return SummaryRows(headline, rows, savedNote, painNote)
         }
     }

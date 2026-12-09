@@ -147,3 +147,24 @@ test("dead device tokens are removed and a push failure is surfaced without losi
   assert.equal(c.db.has("users/t1/fcmTokens/dead"), false);
   assert.equal(c.db.has("users/t1/fcmTokens/tok-t1"), true);
 });
+
+// T141 (privacy pass, constitution II, FR-062): the server log for an alert must not say that a
+// named patient reported severe pain. Only the neutral outcome is kept: no patient id, no level,
+// no note, and no health word in the message.
+test("the alert is logged without the patient, the pain level or a health word", async (t) => {
+  h.freezeTime(t, NOW);
+  for (const run of [(c) => onLog(c, log(9)), (c) => onSession(c, sessionWith(4, 9))]) {
+    const c = h.reset({ docs: docs() });
+    await run(c);
+    assert.equal(c.messaging.sent.length, 1);
+    const lines = [...c.logger.entries.info, ...c.logger.entries.warn, ...c.logger.entries.error];
+    const alertLines = lines.filter(([msg]) => /alert/i.test(String(msg)));
+    assert.equal(alertLines.length, 1);
+    for (const line of lines) {
+      const text = JSON.stringify(line);
+      assert.doesNotMatch(text, /pain|level|note|stairs|hurts/i, text);
+      assert.doesNotMatch(text, /"p1"/, text);
+    }
+    assert.deepEqual(alertLines[0][1], { sent: 1, reason: "sent" });
+  }
+});

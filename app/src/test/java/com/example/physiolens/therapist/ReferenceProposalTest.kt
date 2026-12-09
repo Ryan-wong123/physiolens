@@ -240,10 +240,13 @@ class ReferenceProposalTest {
         assertTrue(RepCountCheck.passes(counted = 11, humanCount = 10))
         assertFalse(RepCountCheck.passes(counted = 8, humanCount = 10))
         assertFalse(RepCountCheck.passes(counted = 12, humanCount = 10))
-        // The 10-repetition minimum was removed (2026-12-09): short demos can be approved if the counts match.
-        assertTrue(RepCountCheck.passes(counted = 3, humanCount = 3))
-        assertTrue(RepCountCheck.passes(counted = 1, humanCount = 1))
-        assertFalse("below 10 reps the counts must match exactly", RepCountCheck.passes(counted = 2, humanCount = 3))
+        // At least 10 repetitions counted by a person (minimum restored 2026-12-09, T145): a short demo
+        // cannot be approved even when the counts match.
+        assertEquals(10, RepCountCheck.MIN_HUMAN_REPS)
+        assertFalse(RepCountCheck.passes(counted = 9, humanCount = 9))
+        assertFalse(RepCountCheck.passes(counted = 3, humanCount = 3))
+        assertFalse(RepCountCheck.passes(counted = 1, humanCount = 1))
+        assertFalse(RepCountCheck.passes(counted = 2, humanCount = 3))
         assertFalse("nothing counted by a person cannot approve", RepCountCheck.passes(counted = 0, humanCount = 0))
         assertFalse(RepCountCheck.passes(counted = 0, humanCount = 3))
         assertTrue(RepCountCheck.passes(counted = 18, humanCount = 20))

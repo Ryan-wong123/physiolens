@@ -805,3 +805,92 @@ Still blocking T132 (owner only): the live backup, migration (T156) and leaderbo
 - **Measured on the phone (SM-A576B, cold start):** camera open under 1 s after the model (was about 50 s); detection averaged 34 ms per frame, maximum 84 ms, over 190 frames. **Caveat:** measured with the camera pointed at a wall, nobody in frame; with a person in view the pose stage costs more. Not re-measured under load or on a low-end phone.
 - **Tests:** `CameraPermissionStageTest` (2); exercise UI tests 17 pass on the phone; unit suite 1237 pass.
 - **Also in this change set (uncommitted):** reference-analysis progress, queued/stalled/failed states and Try again on the review screen (`AnalysisProgressTest`, 8 tests; therapist UI tests 10 pass); the 10-repetition approval minimum removed on the owner's instruction (SC-002 and T062 amended).
+
+## Phase 14: polish, verification and acceptance (2026-12-09, partial)
+
+Scope: the user asked to complete Phase 14. Done here: the static parts of T141 and T142, T145 (analysis report, no artifact remediation yet), T146 (converge, partial scope) and T148. Device and people work (T140, T143, T144, the T141 network capture, the T142 rules run, T147) is left to the team and the owner. Nothing committed, pushed or deployed.
+
+### T141 privacy pass: static part done, one leak fixed; network capture not run
+- **Found:** `summaryFromSession` and `summaryFromPainLog` in `functions/index.js` logged `"Pain alert"` with `patientUid`, so Cloud Logging showed which patient had reported severe pain (constitution II, FR-062). The guard in `functions/logging.js` cleans metadata keys but does not check the message text, and `patientUid` is not a forbidden key, so the line passed.
+- **Fix:** both handlers now log `"Therapist alert"` with `{ sent, reason }` only. The push itself was already neutral and follows research R13 (username only, no level or body detail).
+- **Test:** new case in `functions/test/painAlert.test.js` ("the alert is logged without the patient, the pain level or a health word"), for a severe pain log and a severe in-session event. It failed before the fix (1 fail of 12) and passes after.
+- **Functions suite** (`cd functions && npm test`, Node 22.23.5, cloud workspace copy of the repository files): before the change 370 tests, 343 pass, 0 fail, 27 skipped; after it 371 tests, 344 pass, 0 fail, 27 skipped. The 27 skips are emulator-only cases (`npm run test:migration`), not run here.
+- **App, read only:** in the files read, `Log.*` calls carry no health fields (reminder times, group listener errors, push-token failures). `AnalyticsEvents` has only sign-up, login and group events, and `TelemetryPrivacy` filters keys and scrubs crash messages. Push texts are neutral ("Your exercises are ready when you are.", "Your physiotherapist updated your plan.", the pain alert per R13). Not every app file was read. Covered: telemetry, notification, progress, safety, the exercise session path, therapist link and patient screens, enrollment and groups view models.
+- **Still open for T141:** a network capture of a full live session showing no camera frame leaves the device (SC-010). The functions change is not deployed, so the live project still logs the old line until a deploy is authorized.
+
+### T142 security review: static part done; rules suite not run here
+- Read `firestore.rules` and `storage.rules` (device copies read 2026-12-09) against `contracts/firestore-access-matrix.md`. Every matrix row has a matching rule: owner-only health subcollections, consent-gated session and pain-log creates, the `exerciseReadable` check, claim-gated public or published content, Functions-only access records, invites, summaries, consistency, leaderboard and admin queue, link updates limited to the allowed fields, and summary reads that re-read the link on every access.
+- **Doc gaps (LOW):** `users/{uid}/fcmTokens`, `users/{uid}/friends` and `meta/{docId}` have rules but no matrix row. Legacy `communityPosts` (create is closed) are readable by any signed-in user without `hidden` handling. Storage lets readers of an exercise get its media by path, where the matrix says "through download URLs": the effect is the same audience.
+- **Rules suite (team's PC, finished 16:32 local, current `firestore.rules` and `storage.rules`):** `npm test` in `rules-tests`: 254 tests, 254 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo (output saved as `rules-tests/rules-results.txt`). The "PERMISSION_DENIED" and "evaluation error" lines in the output are the expected denials; one Storage evaluation exception (`storage.rules` line 20, `visibility` undefined) is a denial path for a missing exercise, not a failure. The earlier "271 of 271" in the T135 line does not match this count; 254 is what the suite has now.
+- **Earlier frozen run:** the first attempt hung after an `INTERNAL UNHANDLED ERROR: TypeError: object is not a function` inside protobufjs while the Firestore client loaded its protos, during `community-moderation.test.js`. That file on its own then passed 27 of 27 and the full suite passed. A load test here with the same versions (firebase 13.0.0, protobufjs 7.6.6, 120 connections) did not reproduce it. Most likely a one-off on a memory-pressed PC; if it recurs, rerun with the Android emulator closed.
+- **T142 done.**
+
+### T145 analyze: report produced (read only), remediation awaits the owner
+Findings (severity, then summary):
+- **HIGH: SC-002 amended to "at least 1" repetition** (2026-12-09, owner's instruction), and T062 was approved on a 2-rep clip looped 6 times. Constitution V says specifications must not be weakened to match code. The amendment is recorded as the owner's decision, but no constitution-level justification is recorded. Owner decision needed: keep it (and record why it is not a weakening) or restore a minimum.
+- **HIGH: release gates still open while Phase 14 runs:** T110 (education cards need physiotherapist review), T132 (live migration counts), T158 (mutation checks unfinished) and T147. "Phase 14 last" is not literally met; the Phase 14 work that does not depend on them was done anyway.
+- **MEDIUM (resolved): unit test counts disagreed** (852 and 861 after T134/T153, 1237 in the start-up fix entry). Fresh run on the team's PC, 2026-12-09 15:58 local: `./gradlew :app:testDebugUnitTest` 871 tests, 0 failures, 0 skipped (`app/build/reports/tests/testDebugUnitTest/index.html`). The "1237" in the start-up fix entry is wrong; 871 is the current count.
+- **MEDIUM: full `connectedDebugAndroidTest` (215 tests) has never completed** in one run.
+- **MEDIUM: SC-001 and SC-013 do not say whether "a user can" means every participant or a share.** `pilot-plan.md` uses every participant and flags it for the owner.
+- **MEDIUM: 22 checked tasks** (T093, T095-T097, T106, T108, T109, T111-T114, T116-T125, T127) are not named by ID in this file. Their evidence is described in ranges ("T115 to T128") or in the task lines.
+- **LOW: constrained fields are not cited as `data-model.md Entity.field` in tasks:** Exercise.goal, .purpose, .authorUsername, .changeNote, .bodyArea; Program.title, .progressionNote, .changeNote; Enrollment.programTitle, .durationWeeks, .startDate, .exerciseTitles; Comment.text; Therapist verification.reviewNote. All except reviewNote (written by a Function) are enforced in `firestore.rules`.
+- **LOW: FR-117 "a simple page" is vague.** The `tasks.md` Notes line "next is T159" is stale after T146.
+- **Coverage:** every FR (63) and SC (18) is referenced by at least one task. There are no undefined references and no placeholders in spec, plan or tasks.
+T145 stays open until the owner decides the HIGH items and the remediation is applied.
+
+### T146 converge: findings appended as Phase 15 (T159-T161); scope partial
+- The assessment used the code read this session and the previous one: rules, all functions, the exercise session path, telemetry, notifications, progress, safety and therapist links. It did not inspect every FR in code.
+- **Appended:**
+  - T159: physiotherapist confirmation of the severe-pain threshold (FR-007 says it must be confirmed before release, and no task tracked it).
+  - T160: the functions log guard should screen message text, which is how the T141 leak got through.
+  - T161: debug `demo-*` sessions never sync under the `exerciseReadable` rule, because those exercises are not in Firestore.
+- T146 stays open until a full per-requirement pass is done.
+
+### T148 pilot plan: done
+`pilot-plan.md` written: method, start and stop points, pass rule, roles and data handling for SC-001, SC-006, SC-009, SC-012, SC-013 and SC-014. It uses no analytics and no camera recording, and pilot sessions start only after the T147 legal sign-off. Participant numbers are proposals, and the owner names the role holders. The pilot has not run.
+
+**Next eligible work:** rules suite run (T142); TalkBack, 200% font and touch-target pass (T140); network capture (T141); low-end performance run (T143); the 15 quickstart scenarios (T144); owner decisions on the T145 HIGH items; T159-T161; the release gates above.
+
+### T160 log message screen: done (2026-12-09, 17:20 local)
+- `functions/logging.js`: `cleanMessage` now replaces any message containing a health term (pain, note, condition, diagnos, injur, surg, symptom, medic, reps; and form score, ROM degrees, body area with spaces, underscores or hyphens removed) with "Log message withheld (health term)". Metadata cleaning is unchanged.
+- Tests in `functions/test/logging.test.js`: health words in messages are withheld (14 phrasings); near-misses such as "Report handled" and "Cannot exceed the limit" are kept; every fixed message in `functions/*.js` passes unchanged (so no existing log line is hidden).
+- Seen failing first (1 of 15). Mutation checks: without the message check 1 test fails; with "rep" instead of "reps" 2 fail (it would hide "Report handled").
+- Functions suite (cloud workspace copy, Node 22.23.5): 374 tests, 347 pass, 0 fail, 27 skipped (emulator-only). Not deployed.
+
+### T161 demo sessions stay on the phone: done
+- `SeedExerciseIndex.isDemoId` (`demo-` prefix, the four bundled debug demos). `ExerciseSessionRepository.syncPending` skips those rows, because the `exerciseReadable` rule refuses them since the demos are not in Firestore. The summary says "Demo exercise: saved on this phone only, not uploaded." and history says "Demo exercise: kept on this phone only." Real sessions are unchanged.
+- Two new unit tests in `ExerciseSessionRepositoryTest`: a demo session is never sent while a real one syncs once; the summary text for demo and real sessions.
+- Verified on the team's PC, 2026-12-09 17:24 local: `./gradlew :app:testDebugUnitTest` BUILD SUCCESSFUL, 873 tests, 0 failures, 0 skipped; `ExerciseSessionRepositoryTest` 16 of 16 including both T161 tests. **T161 done.** Not yet checked by hand on the phone.
+
+### T145 remediation (2026-12-09, owner approved: "complete 1, 2, 3"; SC-002 decided by the owner)
+- **SC-002 (HIGH): minimum restored.** The owner chose to restore the 10-repetition minimum. `spec.md` SC-002 is back to "a human count of at least 10 recorded repetitions", with a history note. In the app, `RepCountCheck.MIN_HUMAN_REPS` is 10 again (`ReferenceProposal.kt`), and the review screen says a demo needs at least 10 repetitions and offers a timer instead (`ReferenceReviewScreen.kt`). `ReferenceProposalTest` now expects 9 of 9, 3 of 3 and 1 of 1 to fail. `TherapistContentUiTest` checks the message, and that a matching count of 9 still cannot approve. The T062 line now says the same. New task **T162**: re-review any exercise approved for live feedback while the 1-rep rule was in force (the clip approved on a looped 2-rep demo is one to check).
+- **Release gates open during Phase 14 (HIGH): accepted.** T110, T132, T147 and T158 stay tracked as open release gates. Phase 14 work that does not depend on them went ahead; no release before they close.
+- **Unit test count (MEDIUM): resolved** (871, then 873 after T161; see above).
+- **Full instrumented run never completed (MEDIUM): still open**, now part of T144.
+- **SC-001 and SC-013 wording (MEDIUM): resolved for measurement.** `pilot-plan.md` uses "every participant"; the owner may set a share instead before the pilot. The spec text is unchanged.
+- **22 tasks without IDs in progress.md (MEDIUM): accepted.** Their evidence is in the range entries ("T115 to T128") and the task lines. No history rewritten.
+- **Constrained fields not cited in tasks (LOW): accepted.** All are enforced in `firestore.rules` (reviewNote by a Function). Task lines not rewritten.
+- **Access matrix gaps from T142 (LOW): fixed.** Rows added for `fcmTokens`, `friends`, `meta` and legacy `communityPosts`; the `exerciseMedia` read cell now matches the rules.
+- **FR-117 "a simple page" (LOW): accepted** (the built page is `functions/exercise.html`). The `tasks.md` Notes line now says the next ID is T163.
+- **Verified on the team's PC (2026-12-09):** `./gradlew :app:testDebugUnitTest` at 17:41 local: 873 tests, 0 failures, 0 skipped (`ReferenceProposalTest` 17 of 17). `connectedDebugAndroidTest` for `TherapistContentUiTest` at 17:46 local on a CPH2293 phone (Android 13): 10 of 10, including `approvalNeedsTenHumanCountedRepsWithinTenPercent`. **T145 done.**
+
+### T146 converge, full pass: done (2026-12-09)
+- **Method:** every FR in `spec.md` (63) was checked against code read this session: the session path, safety, progress, program, therapist, community, notification, telemetry and routing files, all functions, and both rules files. Where a checked task already showed tests for an FR, I confirmed the code is there; where none did, I read the screen or module. This is a code reading, not a device run; behaviour on a device is checked by T144.
+- **Confirmed present** (examples): demo at half and quarter speed with replay (FR-012, `DemoSpeeds`); author and updated date (FR-013); search by name with body area, goal and difficulty filters (FR-010); pause, resume and restart of a program (FR-031); missed days shown without a count (FR-035); clinician suggestion on rising pain (FR-043); milestones (FR-052); summary for a chosen period, shared by an explicit action (FR-060); onboarding for existing users (FR-071); per-patient sets, reps and rest days on assignment (FR-101); pre-post health warning (FR-116); recovery context delete (FR-004); text-to-speech cues (FR-024).
+- **Gaps appended as Phase 16:**
+  - **T163 (FR-117, partial):** the server page for shared exercise and program links exists (T126), but the app has no share action and `ShareLinks` builds only group invite links.
+  - **T164 (FR-113, partial):** members cannot be reported. App, rules and function accept exercises, programs, comments, posts and replies only. The fix is to add member reports or to amend FR-113 with the owner's approval.
+  - **T165 (unrequested, LOW):** the sign-in and onboarding screens still show the dance-era `DancingFigure` animation.
+- Not findings: the dance-named pose classes (`ByteTrackDancerTracker`, `HandTrackAssigner`, `HolisticLandmarkerHelper`) are still used by the reference generator; renaming them is not needed for the spec.
+- The `tasks.md` Notes line now says the next ID is T166 (a note, not a task line).
+- **T146 done.**
+
+### T158 mutation checks: harness added, unit half run here
+- `scripts/migrate-dance/mutation-check.js` (development tool, new) applies 15 mutations one at a time: R1-R10 plus R8b and R9b, which split R8 and R9 into their two code paths, and A1, A2 and S1. For each it runs the migration tests, then restores the file byte for byte and checks the restore. It never touches Firebase; with `--unit` it skips the emulators.
+- **Run here with `--unit`** (Node 22.23.5, no emulators, 41 unit tests): 9 of 15 caught (R1, R2, R7, R8, R8b, R9, R9b, R10, S1). R3, R4, R5, R6, A1 and A2 are covered only by the emulator tests, which cannot run in the cloud workspace (the emulator download is blocked there). After the run all three files' SHA-256 matched the originals.
+- **T158 stays open** until the full run (`node ../scripts/migrate-dance/mutation-check.js` in `functions`, emulators on the team's PC) reports every mutation caught.
+- **First full run (17:46 local, team's PC):** stopped at the baseline, before any mutation. The unchanged suite had 34 pass and 35 fail, because `firebase-admin` could not be loaded (`safety.js` `adminServices`): `functions/node_modules` is missing on that PC. No file was changed by the harness. Next: `npm ci` in `functions`, then run it again.
+- **Full run, team's PC, finished 18:13 local (`functions` packages installed with `npm ci`, emulators on the PC):** baseline 69 of 69 pass, then **15 of 15 mutations caught**: R1 (2 failed), R2 (2), R3 (2), R4 (1), R5 (2), R6 (1), R7 (3), R8 (1), R8b (1), R9 (1), R9b (1), R10 (1), A1 (1), A2 (1), S1 (5). Output in `functions/mutation-results.txt`. Afterwards `restore.js`, `archive.js` and `safety.js` were compared byte for byte with the copies read before the run: identical. **T158 done.** No live project was touched; T132 (the owner's live migration) stays open.
+
+### Phase 14 push to main (2026-12-09, owner's decision)
+- The owner chose to push the Phase 14 work to `main` before T132. Because a push to `main` deploys to `chorevo-dea05` with `--force` (`.github/workflows/firebase.yml`), the push depends on the `production` environment requiring a reviewer, so the deploy job waits and is not approved until T132 is done. The `tasks.md` Dependencies rule is amended to say so. Phase 14 is not complete: T140, T141, T143, T144 and T147 are open. The push was made by the owner; Claude did not commit, push or deploy.
