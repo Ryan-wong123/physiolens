@@ -163,6 +163,8 @@ fun SessionResultView(result: SessionResult, modifier: Modifier = Modifier) {
             }
         }
 
+        SessionTimelineView(result.timeline)
+
         result.painNote?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("summaryPainNote"))
         }

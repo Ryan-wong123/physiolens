@@ -103,11 +103,11 @@ class MigrationOnDeviceTest {
     private fun openAndCheck(expectedReported: List<Int>) = runBlocking {
         val reported = mutableListOf<Int>()
         val db = Room.databaseBuilder(context, AppDb::class.java, name)
-            .addMigrations(AppDb.MIGRATION_5_6, AppDb.MIGRATION_6_7, AppDb.migration7To8 { reported += it })
+            .addMigrations(AppDb.MIGRATION_5_6, AppDb.MIGRATION_6_7, AppDb.migration7To8 { reported += it }, AppDb.MIGRATION_8_9)
             .build()
         try {
             val sqlite = db.openHelper.writableDatabase
-            assertEquals(8, sqlite.version)
+            assertEquals(9, sqlite.version)
             val tables = sqlite.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
                 generateSequence { if (c.moveToNext()) c.getString(0) else null }.toList()
             }
@@ -125,6 +125,10 @@ class MigrationOnDeviceTest {
             db.painLogDao().insert(PainLogEntity(painId = "p1", ownerUid = "u1", level = 3, sessionId = "s1", createdAt = 2000L))
             assertEquals(1, db.exerciseSessionDao().unsyncedFor("u1").size)
             assertEquals(1, db.painLogDao().unsyncedFor("u1").size)
+            // T197: the new columns exist and a session without a timeline reads back empty.
+            val stored = db.exerciseSessionDao().unsyncedFor("u1").single()
+            assertEquals("[]", stored.segmentsJson)
+            assertEquals("[]", stored.cuesJson)
         } finally {
             db.close()
         }

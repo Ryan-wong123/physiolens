@@ -84,6 +84,26 @@ test("a recent session also carries how it was done, its time and its range of m
   assert.equal(JSON.stringify(rows).includes("formScore"), false);
 });
 
+test("a camera session's segments and cues reach the summary, cleaned and capped; other modes never carry them", async (t) => {
+  const seg = (i, over = {}) => ({ startMs: i * 1000, endMs: i * 1000 + 900, reps: 2, good: 1, ...over });
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, {
+      segments: [seg(0), seg(1, { good: 5 }), seg(2, { reps: 0 }), seg(3, { endMs: 1 }), { nope: true }, ...Array.from({ length: 20 }, (_, i) => seg(i + 10))],
+      cues: [{ tMs: 500, text: "  Keep your back straight  " }, { tMs: -1, text: "bad time" }, { tMs: 5, text: "" }, { tMs: 9, text: "x".repeat(100) }],
+    }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", segments: [seg(0)], cues: [{ tMs: 1, text: "no" }] }),
+    "users/p1/exerciseSessions/c": session(2, { segments: [seg(0, { reps: 0 })], cues: [{ tMs: 1, text: "orphan cue" }] }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.equal(rows[0].segments.length, 12); // invalid ones removed first, then capped at 12
+  assert.deepEqual(rows[0].segments[0], { startMs: 0, endMs: 900, reps: 2, good: 1 });
+  assert.equal(rows[0].segments.some((g) => g.good > g.reps || g.reps === 0), false);
+  assert.deepEqual(rows[0].cues.map((x) => x.text), ["Keep your back straight", "x".repeat(60)]);
+  assert.equal("segments" in rows[1] || "cues" in rows[1], false); // a timer session has no breakdown
+  assert.equal("segments" in rows[2] || "cues" in rows[2], false); // no valid segment: no cues either
+});
+
 test("the date of a session uses the time zone it was done in", async (t) => {
   const c = await run(t, {
     "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),

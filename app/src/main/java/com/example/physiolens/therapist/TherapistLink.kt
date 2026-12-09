@@ -88,7 +88,10 @@ data class FormPoint(val date: String, val goodRepRate: Double)
 /** [mode], [durationSec] and [romDegrees] are null in a summary made before they were included. */
 data class SessionRow(
     val date: String, val exerciseId: String, val repsGood: Int, val repsTotal: Int,
-    val mode: String? = null, val durationSec: Int? = null, val romDegrees: Double? = null
+    val mode: String? = null, val durationSec: Int? = null, val romDegrees: Double? = null,
+    /** The camera session's breakdown over time, when the patient's phone recorded one (T197). */
+    val segments: List<com.example.physiolens.exercise.TimelineSegment>? = null,
+    val cues: List<com.example.physiolens.exercise.TimelineCue>? = null
 )
 
 /**
@@ -200,7 +203,9 @@ object LinkMapper {
                 SessionRow(
                     r["date"] as? String ?: return@mapNotNull null, r["exerciseId"] as? String ?: return@mapNotNull null,
                     int(r["repsGood"]) ?: 0, int(r["repsTotal"]) ?: 0,
-                    r["mode"] as? String, int(r["durationSec"]), (r["romDegrees"] as? Number)?.toDouble()
+                    r["mode"] as? String, int(r["durationSec"]), (r["romDegrees"] as? Number)?.toDouble(),
+                    com.example.physiolens.exercise.TimelineBuilder.segmentsFromList(r["segments"] as? List<*>).takeIf { it.isNotEmpty() },
+                    com.example.physiolens.exercise.TimelineBuilder.cuesFromList(r["cues"] as? List<*>).takeIf { it.isNotEmpty() }
                 )
             },
             updatedAt = long(m["updatedAt"]) ?: 0L

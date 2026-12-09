@@ -246,7 +246,8 @@ private fun sessionLine(row: SessionRow, titles: Map<String, String>): String {
 private fun SessionRow.toResult(title: String) = SessionResult(
     title = title, whenLabel = shortDate(date), mode = SessionMode.fromWire(mode), repsTotal = repsTotal, repsGood = repsGood,
     durationMs = durationSec?.let { it * 1000L }, romDegrees = romDegrees,
-    extraNote = if (mode == null) "Time and range of motion appear after the patient's next session." else null
+    extraNote = if (mode == null) "Time and range of motion appear after the patient's next session." else null,
+    timeline = com.example.physiolens.exercise.SessionTimeline(segments.orEmpty(), cues.orEmpty())
 )
 
 @Composable

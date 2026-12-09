@@ -1,5 +1,8 @@
 package com.example.physiolens.exercise
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -144,5 +147,39 @@ class SessionResultUiTest {
     fun aPhysiotherapistSeesATimerSessionAsRepsNotGoodForm() {
         showPhysio(listOf(SessionRow("2026-12-08", "e1", 0, 10, mode = "timer", durationSec = 60)))
         composeRule.onNodeWithText("8 Dec: Squat, 10 reps", substring = true).assertIsDisplayed()
+    }
+
+    private val timeline = SessionTimeline(
+        listOf(TimelineSegment(0, 9_000, 2, 2), TimelineSegment(9_000, 21_000, 3, 2), TimelineSegment(21_000, 33_000, 3, 1)),
+        listOf(TimelineCue(10_000, "Keep your back straight"))
+    )
+
+    @Test
+    fun aCameraSessionShowsTheTimelineBreakdown() {
+        composeRule.setContent {
+            PhysioLensTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SessionResultView(live().copy(timeline = timeline))
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("timelineBreakdown").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("segmentsCard").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("legend_GOOD").performScrollTo().assertTextEquals("Good: 1 (33%)")
+        composeRule.onNodeWithTag("legend_OK").performScrollTo().assertTextEquals("OK: 1 (33%)")
+        composeRule.onNodeWithTag("legend_BAD").performScrollTo().assertTextEquals("Needs work: 1 (33%)")
+        composeRule.onNodeWithTag("timelineGantt").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("segmentRow_2").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("formTimeline").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("cueRow_0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Keep your back straight").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSessionWithoutATimelineShowsNoBreakdown() {
+        composeRule.setContent { PhysioLensTheme { SessionResultView(live()) } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("timelineBreakdown").assertDoesNotExist()
     }
 }

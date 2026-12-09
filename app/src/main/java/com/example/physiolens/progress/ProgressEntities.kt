@@ -1,5 +1,6 @@
 package com.example.physiolens.progress
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -27,7 +28,11 @@ data class ExerciseSessionEntity(
     val formScore: Double,
     val romDegrees: Double? = null,
     val painEventsJson: String = "[]",
-    val synced: Boolean = false
+    val synced: Boolean = false,
+    /** The timeline segments as JSON `[{"startMs":n,"endMs":n,"reps":n,"good":n}]` (database version 9). */
+    @ColumnInfo(defaultValue = "'[]'") val segmentsJson: String = "[]",
+    /** The cues shown during the session as JSON `[{"tMs":n,"text":"..."}]`. */
+    @ColumnInfo(defaultValue = "'[]'") val cuesJson: String = "[]"
 )
 
 /** A pain entry waiting to sync (data-model.md, "Pain log"). Level is 0 to 10, note up to 500 characters. */

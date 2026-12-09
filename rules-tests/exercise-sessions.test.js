@@ -213,3 +213,24 @@ test("the author of a private exercise can log sessions for it", async () => {
   await seed("exercises/mine", { authorUid: "u1", visibility: "private", status: "draft", hidden: false });
   await assertSucceeds(setDoc(ref(as("u1")), live({ exerciseId: "mine" })));
 });
+
+// T197: the breakdown over time of a camera session (segments of a few reps, and the cues shown).
+const segs = (n) => Array.from({ length: n }, (_, i) => ({ startMs: i * 9000, endMs: (i + 1) * 9000, reps: 2, good: 2 }));
+const cues = (n) => Array.from({ length: n }, (_, i) => ({ tMs: i * 1000, text: "Keep your knee behind your toes" }));
+
+test("a camera session may carry up to 12 segments and 20 cues", async () => {
+  await assertSucceeds(setDoc(ref(as("u1")), live({ segments: segs(5), cues: cues(2) })));
+  await assertSucceeds(setDoc(ref(as("u1"), "u1", "full"), live({ segments: segs(12), cues: cues(20) })));
+});
+
+test("more than 12 segments or 20 cues, or a value that is not a list, is refused", async () => {
+  await assertFails(setDoc(ref(as("u1")), live({ segments: segs(13) })));
+  await assertFails(setDoc(ref(as("u1")), live({ cues: cues(21) })));
+  await assertFails(setDoc(ref(as("u1")), live({ segments: "lots" })));
+  await assertFails(setDoc(ref(as("u1")), live({ cues: { 0: "x" } })));
+});
+
+test("the timeline fields are optional, and no other new field is allowed", async () => {
+  await assertSucceeds(setDoc(ref(as("u1")), live()));
+  await assertFails(setDoc(ref(as("u1")), live({ frames: [1, 2, 3] })));
+});

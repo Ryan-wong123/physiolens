@@ -117,6 +117,21 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
       if (["live", "timer", "manual"].includes(s.mode)) row.mode = s.mode;
       if (Number.isFinite(s.durationMs) && s.durationMs >= 0) row.durationSec = Math.round(s.durationMs / 1000);
       if (Number.isFinite(s.romDegrees)) row.romDegrees = Math.round(s.romDegrees);
+      // The breakdown over time of a camera session: segments of a few reps, and the cues shown (spec 001 T197).
+      if (s.mode === "live") {
+        const segments = (Array.isArray(s.segments) ? s.segments : [])
+          .filter((g) => g && [g.startMs, g.endMs, g.reps, g.good].every(Number.isFinite) && g.reps > 0 && g.good >= 0 && g.good <= g.reps && g.endMs >= g.startMs && g.startMs >= 0)
+          .slice(0, 12)
+          .map((g) => ({ startMs: Math.round(g.startMs), endMs: Math.round(g.endMs), reps: Math.round(g.reps), good: Math.round(g.good) }));
+        if (segments.length > 0) {
+          row.segments = segments;
+          const cues = (Array.isArray(s.cues) ? s.cues : [])
+            .filter((c) => c && Number.isFinite(c.tMs) && c.tMs >= 0 && typeof c.text === "string" && c.text.trim().length > 0)
+            .slice(0, 20)
+            .map((c) => ({ tMs: Math.round(c.tMs), text: c.text.trim().slice(0, 60) }));
+          if (cues.length > 0) row.cues = cues;
+        }
+      }
       return row;
     });
   }

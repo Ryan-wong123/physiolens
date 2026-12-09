@@ -38,7 +38,8 @@ object DatabaseModule {
             .addMigrations(
                 AppDb.MIGRATION_5_6,
                 AppDb.MIGRATION_6_7,
-                AppDb.migration7To8(legacyDanceNotice::recordDiscarded)
+                AppDb.migration7To8(legacyDanceNotice::recordDiscarded),
+                AppDb.MIGRATION_8_9
             )
             // Only pre-release development versions (1–4) and downgrades are
             // wiped; any other missing migration fails loudly instead of

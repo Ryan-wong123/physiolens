@@ -54,7 +54,9 @@ data class SessionSummary(
     val formScore: Double,
     val activeDurationMs: Long,
     val romDegrees: Double?,
-    val averageRomDegrees: Double?
+    val averageRomDegrees: Double?,
+    /** The reps grouped over time and the cues shown (T197). */
+    val timeline: SessionTimeline = SessionTimeline.EMPTY
 )
 
 /**
@@ -95,6 +97,14 @@ class LiveSessionEngine(
     private var pausedTotalMs = 0L
     private var readySinceMs: Long? = null
     private var lostSinceMs: Long? = null
+    private val repLog = mutableListOf<RepMark>()
+    private val cueLog = mutableListOf<TimelineCue>()
+
+    /** Active session time at [tMs]: since the first frame, with the pauses left out. */
+    private fun activeAt(tMs: Long): Long {
+        val start = firstFrameMs ?: return 0L
+        return (tMs - start - pausedTotalMs).coerceAtLeast(0L)
+    }
 
     /** True when the session is reading the joints on the other body side from the reference. */
     val usesMirroredSide: Boolean get() = mirrored
@@ -173,6 +183,7 @@ class LiveSessionEngine(
         var lastCue = state.lastCue
         evaluator.evaluate(tMs, sample, counter.phase, aspectRatio).forEach { cue ->
             lastCue = cue
+            TimelineBuilder.addCue(cueLog, activeAt(tMs), cue.text)
             events += SessionEvent.Cue(cue)
         }
 
@@ -184,6 +195,7 @@ class LiveSessionEngine(
                     val form = evaluator.finishRep()
                     total += 1
                     if (form.goodForm) good += 1
+                    repLog += RepMark(activeAt(tMs), form.goodForm)
                     rom.onRep(event.rep)
                     events += SessionEvent.RepCounted(total, good, form.goodForm)
                 }
@@ -259,7 +271,8 @@ class LiveSessionEngine(
             formScore = if (total == 0) 0.0 else state.repsGood.toDouble() / total,
             activeDurationMs = active,
             romDegrees = rom.sessionRomDegrees(),
-            averageRomDegrees = rom.averageDeg
+            averageRomDegrees = rom.averageDeg,
+            timeline = TimelineBuilder.build(repLog, cueLog)
         )
     }
 }
