@@ -126,12 +126,13 @@
 
 **Purpose**: Documentation, full verification and the release gate
 
-- [ ] T036 [P] Update spec 001's `contracts/firestore-access-matrix.md` and `contracts/cloud-functions.md` with the new fields, collection and callables, and its `data-model.md` Exercise and Therapist link entries, pointing to spec 002
-- [ ] T037 [P] Draft the AI-processing section of the privacy policy (what is sent, to whom, that physiotherapists review drafts, that patients can withdraw permission) in `docs/privacy-ai-processing.md` for spec 001's T147 legal review; the repository has no privacy policy file yet
-- [ ] T038 Run all suites and record the counts in `specs/002-therapist-copilot/progress.md`: `cd functions && npm test`, `cd rules-tests && npm test`, `./gradlew :app:testDebugUnitTest`, and the copilot UI tests (quickstart scenarios 1–6)
+- [x] T036 [P] Update spec 001's `contracts/firestore-access-matrix.md` and `contracts/cloud-functions.md` with the new fields, collection and callables, and its `data-model.md` Exercise and Therapist link entries, pointing to spec 002 **Done 2026-12-10: spec 001 access matrix, cloud-functions contract and data model updated (progress.md).**
+- [x] T037 [P] Draft the AI-processing section of the privacy policy (what is sent, to whom, that physiotherapists review drafts, that patients can withdraw permission) in `docs/privacy-ai-processing.md` for spec 001's T147 legal review; the repository has no privacy policy file yet **Done 2026-12-10: draft in `docs/privacy-ai-processing.md`, waiting for legal review (T040).**
+- [x] T038 Run all suites and record the counts in `specs/002-therapist-copilot/progress.md`: `cd functions && npm test`, `cd rules-tests && npm test`, `./gradlew :app:testDebugUnitTest`, and the copilot UI tests (quickstart scenarios 1–6) **Done 2026-12-10: functions 445/418 pass/0 fail/27 skipped, rules 277/277, app unit BUILD SUCCESSFUL, phone 20/20 (progress.md).**
 - [ ] T039 Owner-only, real model: run quickstart scenarios 7 and 8 (live exercise draft and live progress note, response time under 15 s, function logs carry outcome codes only) and record them in `specs/002-therapist-copilot/progress.md` (SC-002)
 - [ ] T040 Release gate: a physiotherapist review of 20 exercise drafts and 20 progress notes (SC-005, SC-006) and the legal sign-off of T037, recorded in `specs/002-therapist-copilot/progress.md`
 - [ ] T041 Pilot measurement for SC-001 and SC-007 (time to write exercise text with and without the copilot; usefulness rating), added to spec 001's `pilot-plan.md` method
+- [x] T042 Found in the live run: refresh the therapist's My Patients list as soon as the screen comes back into view, not only after 15 s, in `APP/therapist/LinkRoutes.kt`; verify on the phone that a newly linked patient appears straight away **Done 2026-12-10: reinstalled on the phone and reported working by the owner (progress.md).**
 
 ---
 

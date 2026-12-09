@@ -127,3 +127,46 @@ User Story 3 is complete: T024-T030 checked.
 | Functions and rules suites on the owner's PC | owner's PC, 2026-12-10 | **passed**: functions 445 / 418 pass / 0 fail / 27 skipped; rules 277 / 277 |
 
 User Story 2 is complete: T031-T035 checked. All three user stories are built and tested with a fake model; none has been run against the real model yet (T003, then T039).
+
+## 2026-12-10 - First run with the real model, on the owner's PC (towards T003 and T039)
+
+### Google Cloud setup (T003, partly)
+- **Step 2 done:** the Vertex AI API (`aiplatform.googleapis.com`, now listed as "Agent Platform API") is enabled on chorevo-dea05.
+- **Step 1:** project number 432503115723.
+- **Step 3 not done:** the tester (kangpuruix@gmail.com) is an Editor, not an Owner, and cannot grant roles. The project Owner must grant `roles/aiplatform.user` to `432503115723-compute@developer.gserviceaccount.com`; only a deployed function needs it.
+- **Step 4 not needed:** the Editor role includes Vertex AI use.
+- **Steps 5 and 6 not recorded yet.** The Owner should confirm caching is off and the abuse-monitoring exception was requested.
+- The owner's PC has application-default credentials with quota project chorevo-dea05. A direct `generateContent` call to `gemini-3.8-flash` at the `us` multi-region host answered ("Hello there, friend.", `modelVersion: gemini-3.8-flash`).
+
+### Live run with the app
+- **Setup:** functions, Firestore, Auth and Storage on the local emulators (`--project chorevo-dea05`), so no data was read from or written to the live project. Only the model call went to Vertex AI. The app was a debug build on the phone through `adb reverse` (`-Pphysiolens.useEmulators=true -Pphysiolens.emulatorHost=localhost`). The test therapist was made admin and verified on the emulator with `functions/scripts/bootstrap-admin.js` and `scripts/admin/reviewTherapist.js`.
+- **Exercise text draft:** worked. The notes "knee rehab, keep knees behind toes" returned a purpose ("This exercise is designed for knee rehabilitation.") shown with the "AI draft – check before use" label (owner's screenshot).
+- **Progress note:** the owner reported the flow done after a patient linked. Timing, the figure match and the log lines are not recorded yet, so T039 stays open until they are.
+- **Found:**
+  1. The debug network config allowed plain HTTP only to `10.0.2.2` (the Android emulator), so a real phone through `adb reverse` failed with "cleartext HTTP traffic to localhost not permitted". `localhost` and `127.0.0.1` were added to `app/src/debug/res/xml/network_security_config.xml`; release builds are unaffected.
+  2. My Patients showed an empty list after a patient linked, while the profile counted 1 patient, until the 15 s refresh. `LinkRoutes.kt` now refreshes immediately whenever the screen starts. This is new task T042, open until checked on the phone.
+- `functions/scripts/copilot-smoke.js` (an owner-run real-model smoke test) appeared in the repository during this session. It was not written or reviewed in this log, and no test covers it.
+
+## 2026-12-10 - T036 and T037
+- **T036:** spec 001 is updated:
+  - `contracts/firestore-access-matrix.md`: the exercise fields, the link's `aiNotesAllowed`, and a new `copilotUsage` row.
+  - `contracts/cloud-functions.md`: `acceptTherapistLink` with `aiNotesAllowed`; the `draftExerciseText` and `draftProgressNote` callables; `copilotUsageCleanup`; `deleteUserData` also removing `copilotUsage`.
+  - `data-model.md`: Exercise `aiAssisted` and `aiReviewedAt`; Link `aiNotesAllowed`.
+
+  Each change points to spec 002.
+- **T037:** `docs/privacy-ai-processing.md` drafts the policy section: what the AI does, the patient's switch, what is and is not sent, who processes it and where, retention by the app and by Google, and the safety checks. Points that depend on T003 steps 5 and 6 are marked [to confirm], and there are notes for the legal reviewer. Legal sign-off is T040.
+
+## 2026-12-10 - T038 final verification and T042
+| Suite | Where | Result |
+|---|---|---|
+| Functions `npm test` | owner's PC | **passed**: 445 tests, 418 pass, 0 fail, 27 skipped |
+| Rules `npm test` | owner's PC | **passed**: 277 tests, 277 pass, 0 fail |
+| `./gradlew :app:testDebugUnitTest` | owner's PC | **passed**: BUILD SUCCESSFUL, no failures |
+| `CopilotUiTest` and `LinkAssignTest` | phone CPH2293, Android 13 | **passed**: 20 tests, 0 failed |
+
+- **T042:** the owner reinstalled the debug build with the My Patients fix and reported the step done (newly linked patient visible). There is no automated UI test for the screen-start refresh. `MyPatientsViewModel.refresh` is covered by the existing unit tests.
+- **Still open:**
+  - T003: the Owner's steps 3, 5 and 6.
+  - T039: the timing, figure-match and log answers for the live run.
+  - T040: physiotherapist and legal review.
+  - T041: pilot measurement.
