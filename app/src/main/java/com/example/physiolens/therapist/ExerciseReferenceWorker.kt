@@ -73,7 +73,15 @@ class ExerciseReferenceWorker @AssistedInject constructor(
                 if (frames.isEmpty()) {
                     Result.failure(workDataOf(KEY_FAILURE to "No person was found in the demo video."))
                 } else {
-                    val draft = PoseTemplate(fps = template.fps, tracks = listOf(template.resolveTrack(null)!!))
+                    // Keep every person found (a helper may be in the demo) so the therapist can say who the patient is.
+                    val chosen = template.resolveTrack(null)!!
+                    val others = template.availableTracks().filter { it.trackId != chosen.trackId }.take(MAX_PEOPLE - 1)
+                    val draft = PoseTemplate(
+                        fps = template.fps,
+                        tracks = listOf(chosen) + others,
+                        defaultTrackId = chosen.trackId,
+                        selectionPreview = template.selectionPreview
+                    )
                     draftFile(applicationContext, exerciseId).apply {
                         parentFile?.mkdirs()
                         writeText(PoseTemplateJson.toJson(draft))
@@ -97,6 +105,8 @@ class ExerciseReferenceWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 4_202
         /** Matches the measured pipeline (about 10 detections per second, progress.md T003). */
         const val ANALYSIS_FPS = 10
+        /** The most people kept from a demo video. */
+        const val MAX_PEOPLE = 4
         private val SAFE_ID = Regex("[A-Za-z0-9_-]{1,128}")
 
         fun workName(exerciseId: String) = "exercise-reference-$exerciseId"

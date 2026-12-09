@@ -11,6 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,6 +82,7 @@ fun ReferenceReviewScreen(
     state: ReferenceReviewState,
     onAdjust: (RepModel.() -> RepModel) -> Unit,
     onChooseJoint: (List<LandmarkName>) -> Unit,
+    onChoosePerson: (String) -> Unit = {},
     onRuleCue: (String, String) -> Unit,
     onRuleRange: (String, Double, Double) -> Unit,
     onRemoveRule: (String) -> Unit,
@@ -123,6 +131,17 @@ fun ReferenceReviewScreen(
         val model = state.model
         val proposal = state.proposal
         if (model != null && proposal != null) {
+            if (state.peopleFound > 0) {
+                Text(
+                    when (state.peopleFound) {
+                        1 -> "1 person found in the demo. If someone else is in the video, run \"Generate from demo\" again."
+                        else -> "${state.peopleFound} people found in the demo."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("peopleFound")
+                )
+            }
+            if (state.people.size > 1) PatientPicker(state.people, state.chosenPersonId, onChoosePerson)
             Text("Primary joint: ${jointLabel(model)} (${model.side.wire} side)", style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("primaryJoint"))
             // T154: the therapist decides which joint counts repetitions.
@@ -211,10 +230,11 @@ fun ReferenceReviewScreen(
                     val human = state.humanCountValue
                     val verdict = when {
                         human == null -> "Count the repetitions in your demo yourself and enter the number."
-                        human < RepCountCheck.MIN_HUMAN_REPS ->
-                            "Live feedback needs a demo with at least ${RepCountCheck.MIN_HUMAN_REPS} repetitions. Record a longer demo, or use a timer."
+                        human < RepCountCheck.MIN_HUMAN_REPS -> "Enter how many repetitions you did (at least ${RepCountCheck.MIN_HUMAN_REPS})."
                         state.canApprove -> "The count is within 10% of yours. You can approve."
-                        else -> "The count is more than 10% away from yours. Adjust the lines or use a timer."
+                        else -> "The count is more than 10% away from yours" +
+                            (if (human < 10) " (with fewer than 10 repetitions the counts must match exactly)" else "") +
+                            ". Adjust the lines or use a timer."
                     }
                     Text(verdict, modifier = Modifier.testTag("approvalVerdict"))
                 }
@@ -226,6 +246,13 @@ fun ReferenceReviewScreen(
                 placeholder = { Text("Phone at hip height, about two metres away, side on") },
                 modifier = Modifier.fillMaxWidth()
             )
+            state.approveBlocker?.let {
+                Text(
+                    "Can't approve yet: $it",
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("approveBlocked")
+                )
+            }
             Button(onClick = onApprove, enabled = state.canApprove,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("approveReference")) {
                 Text(if (state.saving) "Saving…" else "Approve live feedback")
@@ -322,5 +349,56 @@ private fun AngleChart(
         drawLine(peakColor, Offset(0f, y(model.peakAngleDeg)), Offset(size.width, y(model.peakAngleDeg)), strokeWidth = 3.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
         drawRect(Color.Gray.copy(alpha = 0.4f), style = Stroke(width = 1.dp.toPx()))
+    }
+}
+
+/** More than one person was found in the demo: the therapist picks the patient; anyone else (a helper) is ignored. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PatientPicker(people: List<DemoPerson>, chosenId: String?, onChoose: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("demoPeople")) {
+        Text("Who is the patient?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            "More than one person was found in the demo. Pick the person doing the exercise. " +
+                "The others, for example someone helping, are ignored. The counting and form rules below come from the person you pick.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            people.forEach { person ->
+                val selected = person.trackId == chosenId
+                Column(
+                    modifier = Modifier
+                        .width(112.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(
+                            if (selected) 3.dp else 1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        )
+                        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { onChoose(person.trackId) })
+                        .padding(8.dp)
+                        .testTag("personCard_${person.trackId}"),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.size(96.dp).background(Color(0xFF2B2F3A), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))) {
+                        if (person.figure.isNotEmpty()) {
+                            com.example.physiolens.exercise.PoseSkeletonOverlay(
+                                overlay = com.example.physiolens.exercise.PoseOverlay(person.figure, aspect = 1f),
+                                mirror = false
+                            )
+                        }
+                    }
+                    Text(person.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("${person.secondsInView} s in view", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (selected) "Patient" else "Tap to choose",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }

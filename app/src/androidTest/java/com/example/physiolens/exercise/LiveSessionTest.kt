@@ -2,9 +2,18 @@ package com.example.physiolens.exercise
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -142,4 +151,64 @@ class LiveSessionTest {
             composeRule.onNodeWithTag(it).assertIsDisplayed()
         }
     }
+
+    @Test
+    fun skeleton_isDrawnOverTheCamera_whileTheUserIsInView() {
+        show()
+        composeRule.onAllNodesWithTag("poseOverlay").assertCountEquals(0)
+        feed(knee(170.0), 1_200)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("poseOverlay").assertIsDisplayed()
+        composeRule.runOnIdle {
+            val o = controller.state.value.session.overlay
+            org.junit.Assert.assertNotNull(o)
+            org.junit.Assert.assertTrue("counting has started, so the skeleton judges form", o!!.judging)
+        }
+        // Paused: nothing is drawn.
+        controller.pause(t)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag("poseOverlay").assertCountEquals(0)
+    }
+
+    /** A standing figure; [bentLeg] moves the left ankle forward so the knee reads as wrongly bent. */
+    private fun figure(): List<Float> {
+        val out = MutableList(33 * 4) { i -> if (i % 4 == 3) 0.95f else 0.5f }
+        fun put(n: LandmarkName, x: Float, y: Float) { out[n.ordinal * 4] = x; out[n.ordinal * 4 + 1] = y }
+        put(LandmarkName.NOSE, 0.5f, 0.12f)
+        put(LandmarkName.LEFT_SHOULDER, 0.4f, 0.25f); put(LandmarkName.RIGHT_SHOULDER, 0.6f, 0.25f)
+        put(LandmarkName.LEFT_ELBOW, 0.34f, 0.40f); put(LandmarkName.RIGHT_ELBOW, 0.66f, 0.40f)
+        put(LandmarkName.LEFT_WRIST, 0.32f, 0.54f); put(LandmarkName.RIGHT_WRIST, 0.68f, 0.54f)
+        put(LandmarkName.LEFT_HIP, 0.44f, 0.55f); put(LandmarkName.RIGHT_HIP, 0.56f, 0.55f)
+        put(LandmarkName.LEFT_KNEE, 0.44f, 0.74f); put(LandmarkName.RIGHT_KNEE, 0.56f, 0.74f)
+        put(LandmarkName.LEFT_ANKLE, 0.44f, 0.92f); put(LandmarkName.RIGHT_ANKLE, 0.56f, 0.92f)
+        put(LandmarkName.LEFT_HEEL, 0.43f, 0.95f); put(LandmarkName.RIGHT_HEEL, 0.57f, 0.95f)
+        put(LandmarkName.LEFT_FOOT_INDEX, 0.40f, 0.96f); put(LandmarkName.RIGHT_FOOT_INDEX, 0.60f, 0.96f)
+        return out
+    }
+
+    @Test
+    fun skeleton_colours_neutral_green_and_red_are_drawn() {
+        val base = PoseOverlay(figure(), aspect = 0.75f)
+        val good = base.copy(judging = true)
+        val wrong = good.copy(flagged = mapOf(
+            LandmarkName.LEFT_HIP to RuleSeverity.WARN, LandmarkName.LEFT_KNEE to RuleSeverity.WARN, LandmarkName.LEFT_ANKLE to RuleSeverity.WARN
+        ))
+        var current by androidx.compose.runtime.mutableStateOf(base)
+        composeRule.setContent {
+            PhysioLensTheme {
+                Box(Modifier.size(270.dp, 360.dp).background(Color(0xFF3A3F4B)).testTag("frame")) {
+                    PoseSkeletonOverlay(current)
+                }
+            }
+        }
+        listOf("neutral" to base, "good" to good, "wrong" to wrong).forEach { (name, overlay) ->
+            composeRule.runOnIdle { current = overlay }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("poseOverlay").assertIsDisplayed()
+            val bmp = composeRule.onNodeWithTag("frame").captureToImage().asAndroidBitmap()
+            val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "ui-shots").apply { mkdirs() }
+            File(dir, "skeleton_$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
 }
+

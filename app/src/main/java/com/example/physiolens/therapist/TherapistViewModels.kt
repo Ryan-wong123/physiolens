@@ -14,6 +14,7 @@ import com.example.physiolens.exercise.FormRule
 import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.RepModel
 import com.example.physiolens.exercise.Visibility
+import com.example.physiolens.exercise.PoseSkeleton
 import com.example.physiolens.posedetection.PoseTemplateJson
 import com.example.physiolens.program.Program
 import com.example.physiolens.program.ProgramDay
@@ -201,52 +202,71 @@ class ExerciseEditorViewModel @Inject constructor(
 
     /** Saves (uploading a newly chosen demo first). */
     fun save() {
-        val s = _state.value
-        val ex = s.exercise ?: return
-        if (s.saving) return
-        _state.update { it.copy(saving = true, message = null) }
-        viewModelScope.launch {
-            var current = ex
-            val demo = s.localDemo
-            if (demo != null && demo != s.uploadedDemo) {
-                val up = repository.uploadDemo(current.id, current.authorUid, Uri.fromFile(demo))
-                if (up !is ContentResult.Ok) {
-                    _state.update { it.copy(saving = false, message = up.message()) }
-                    return@launch
-                }
-                current = current.copy(demoVideoPath = up.value)
-                _state.update { it.copy(uploadedDemo = demo) }
-            }
-            val r = repository.save(current, s.changeNote.takeIf { it.isNotBlank() })
-            _state.update {
-                when (r) {
-                    is ContentResult.Ok -> it.copy(
-                        saving = false, exercise = r.value, isNew = false, saved = true, askChangeNote = false,
-                        changeNote = "", wasPublished = r.value.status == PublishStatus.PUBLISHED,
-                        message = "Saved."
-                    )
-                    ContentResult.NeedsChangeNote -> it.copy(saving = false, exercise = current, askChangeNote = true, message = r.message())
-                    else -> it.copy(saving = false, exercise = current, message = r.message())
-                }
-            }
-        }
+        if (_state.value.exercise == null || _state.value.saving) return
+        viewModelScope.launch { saveNow() }
     }
 
-    /** Starts the on-device analysis of the demo for live feedback (T061). Saves first. */
-    fun generateReference() {
+    /** Saves and returns the saved exercise, or null when it could not be saved (the reason is in the state message). */
+    private suspend fun saveNow(): Exercise? {
         val s = _state.value
-        val ex = s.exercise ?: return
+        val ex = s.exercise ?: return null
+        if (s.saving) return null
+        _state.update { it.copy(saving = true, message = null) }
+        var current = ex
+        val demo = s.localDemo
+        if (demo != null && demo != s.uploadedDemo) {
+            val up = repository.uploadDemo(current.id, current.authorUid, Uri.fromFile(demo))
+            if (up !is ContentResult.Ok) {
+                _state.update { it.copy(saving = false, message = up.message()) }
+                return null
+            }
+            current = current.copy(demoVideoPath = up.value)
+            _state.update { it.copy(uploadedDemo = demo) }
+        }
+        val r = repository.save(current, s.changeNote.takeIf { it.isNotBlank() })
+        _state.update {
+            when (r) {
+                is ContentResult.Ok -> it.copy(
+                    saving = false, exercise = r.value, isNew = false, saved = true, askChangeNote = false,
+                    changeNote = "", wasPublished = r.value.status == PublishStatus.PUBLISHED,
+                    message = "Saved."
+                )
+                ContentResult.NeedsChangeNote -> it.copy(saving = false, exercise = current, askChangeNote = true, message = r.message())
+                else -> it.copy(saving = false, exercise = current, message = r.message())
+            }
+        }
+        return (r as? ContentResult.Ok)?.value
+    }
+
+    /**
+     * Starts the on-device analysis of the demo for live feedback (T061). A new exercise is saved first,
+     * as a private draft (nothing is published), so the therapist does not have to; if it cannot be
+     * saved, for example because the title is empty, the reason is shown and nothing starts.
+     */
+    fun generateReference(onReview: (Exercise) -> Unit = {}) {
+        val s = _state.value
         val demo = s.localDemo
         if (demo == null) {
             _state.update { it.copy(message = "Choose the demo video on this phone first, then generate live feedback.") }
             return
         }
-        if (s.isNew) {
-            _state.update { it.copy(message = "Save the exercise first.") }
-            return
+        if (s.saving) return
+        viewModelScope.launch {
+            val ex = if (_state.value.isNew) saveNow() ?: return@launch else _state.value.exercise ?: return@launch
+            ExerciseReferenceWorker.enqueue(workManager, ex.id, demo)
+            _state.update { it.copy(analysisStarted = true) }
+            onReview(ex)
         }
-        ExerciseReferenceWorker.enqueue(workManager, ex.id, demo)
-        _state.update { it.copy(analysisStarted = true, message = null) }
+    }
+
+    /** Opens the live-feedback review; a new exercise is saved first, as a private draft. */
+    fun reviewReference(onReview: (Exercise) -> Unit) {
+        val s = _state.value
+        if (s.saving) return
+        viewModelScope.launch {
+            val ex = if (_state.value.isNew) saveNow() ?: return@launch else _state.value.exercise ?: return@launch
+            onReview(ex)
+        }
     }
 
     companion object {
@@ -266,12 +286,27 @@ internal fun analysisFor(state: WorkInfo.State): AnalysisState = when (state) {
     WorkInfo.State.SUCCEEDED -> AnalysisState.READY
 }
 
+/** One person found in the demo video, for the "who is the patient" choice. */
+data class DemoPerson(
+    val trackId: String,
+    val label: String,
+    /** How long they are in view, in seconds. */
+    val secondsInView: Int,
+    /** Their pose at one moment, fitted to a unit box for a small card; empty when it cannot be drawn. */
+    val figure: List<Float>
+)
+
 data class ReferenceReviewState(
     val analysis: AnalysisState = AnalysisState.WAITING,
     /** Fraction 0..1 of the demo analysed, or null before the first report. */
     val progress: Float? = null,
     val failure: String? = null,
     val proposal: ReferenceProposal? = null,
+    /** Everyone found in the demo when there is more than one; the therapist picks the patient. */
+    val people: List<DemoPerson> = emptyList(),
+    /** How many people the analysis found in the demo (0 until it has been read). */
+    val peopleFound: Int = 0,
+    val chosenPersonId: String? = null,
     val model: RepModel? = null,
     val previewReps: Int = 0,
     /** The form rules as the therapist edited them (T154); these are what gets approved. */
@@ -284,7 +319,24 @@ data class ReferenceReviewState(
 ) {
     val humanCountValue: Int? get() = humanCount.toIntOrNull()
     val ruleProblems: List<String> get() = RuleEdits.problems(rules)
-    /** SC-002 gate: counter within 10 percent of the reps a person counted (at least 10); every rule has a cue. */
+    /** Why "Approve live feedback" is disabled, in plain words; null when it is enabled or still saving. */
+    val approveBlocker: String?
+        get() {
+            if (model == null || saving) return null
+            val human = humanCountValue
+            return when {
+                ruleProblems.isNotEmpty() -> "Fill in the empty form check cue above, or remove that check."
+                human == null -> "Enter how many repetitions you did in the demo."
+                human < RepCountCheck.MIN_HUMAN_REPS -> "Enter how many repetitions you did (at least ${RepCountCheck.MIN_HUMAN_REPS})."
+                !RepCountCheck.passes(previewReps, human) ->
+                    "Your count ($human) is more than 10% away from the app's count ($previewReps)" +
+                        (if (human < 10) ", and with fewer than 10 repetitions the counts must match exactly" else "") +
+                        ". Adjust the lines above, or enter the number you really did."
+                else -> null
+            }
+        }
+
+    /** SC-002 gate: counter within 10 percent of the reps a person counted (at least 1); every rule has a cue. */
     val canApprove: Boolean
         get() = model != null && !saving && ruleProblems.isEmpty() &&
             (humanCountValue?.let { RepCountCheck.passes(previewReps, it) } ?: false)
@@ -304,6 +356,8 @@ class ReferenceReviewViewModel @Inject constructor(
     private var exerciseId: String? = null
     private var uid: String? = null
     private var previewJob: Job? = null
+    private var demoTracks: List<com.example.physiolens.posedetection.PoseTrack> = emptyList()
+    private var demoFps: Int = 10
 
     fun bind(ownerUid: String, id: String) {
         if (exerciseId == id && uid == ownerUid) return
@@ -336,10 +390,20 @@ class ReferenceReviewViewModel @Inject constructor(
     private suspend fun loadDraft(id: String) {
         if (_state.value.proposal != null) return
         val file = ExerciseReferenceWorker.draftFile(context, id)
+        var people: List<DemoPerson> = emptyList()
+        var chosen: String? = null
+        var found = 0
         val result = withContext(default) {
             runCatching {
                 val template = PoseTemplateJson.fromJson(file.readText())
-                ReferenceProposer.propose(template.resolveTrack(null)?.frames.orEmpty())
+                val tracks = template.availableTracks()
+                val first = template.resolveTrack(null)
+                demoTracks = tracks
+                found = tracks.size
+                demoFps = template.fps.coerceAtLeast(1)
+                chosen = first?.trackId
+                people = if (tracks.size > 1) peopleFrom(template) else emptyList()
+                ReferenceProposer.propose(first?.frames.orEmpty())
             }.getOrNull()
         }
         _state.update {
@@ -350,8 +414,48 @@ class ReferenceReviewViewModel @Inject constructor(
                 is ProposalResult.Proposed -> it.copy(
                     analysis = AnalysisState.READY, proposal = result.proposal, model = result.proposal.repModel,
                     previewReps = result.proposal.previewReps,
-                    rules = result.proposal.formRules
+                    rules = result.proposal.formRules,
+                    people = people, chosenPersonId = chosen, peopleFound = found
                 )
+            }
+        }
+    }
+
+    private fun peopleFrom(template: com.example.physiolens.posedetection.PoseTemplate): List<DemoPerson> {
+        val shown = template.selectionPreview?.candidates.orEmpty().associate { it.trackId to it.landmarks }
+        return template.availableTracks().map { track ->
+            val pose = shown[track.trackId]
+                ?: track.frames.firstOrNull { PoseSkeleton.fitToUnitBox(it.landmarks).isNotEmpty() }?.landmarks.orEmpty()
+            DemoPerson(
+                trackId = track.trackId,
+                label = track.label.ifBlank { track.trackId },
+                secondsInView = (track.frames.size / template.fps.coerceAtLeast(1)),
+                figure = PoseSkeleton.fitToUnitBox(pose)
+            )
+        }
+    }
+
+    /**
+     * The therapist says which person in the demo is the patient: the reference is proposed again
+     * from that person's movement (earlier rule edits are replaced).
+     */
+    fun choosePerson(trackId: String) {
+        val s = _state.value
+        if (trackId == s.chosenPersonId) return
+        val track = demoTracks.firstOrNull { it.trackId == trackId } ?: return
+        previewJob?.cancel()
+        viewModelScope.launch {
+            val result = withContext(default) { ReferenceProposer.propose(track.frames) }
+            _state.update {
+                when (result) {
+                    is ProposalResult.Proposed -> it.copy(
+                        chosenPersonId = trackId, proposal = result.proposal, model = result.proposal.repModel,
+                        previewReps = result.proposal.previewReps, rules = result.proposal.formRules, message = null
+                    )
+                    is ProposalResult.Unusable -> it.copy(
+                        message = "This person could not be followed well enough: ${result.reason}"
+                    )
+                }
             }
         }
     }
