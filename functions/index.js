@@ -367,6 +367,15 @@ exports.reviewTherapist = onCall({ region: "us-central1", enforceAppCheck: true 
   return { status: out.status };
 });
 
+/** An administrator gets a five-minute link to a request's private document (research R1). */
+exports.verificationDocumentUrl = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
+  const reviewerUid = requireAdmin(request);
+  const uid = request.data && request.data.uid;
+  const out = await therapist.documentLink({ db: getFirestore(), bucket: getStorage().bucket() }, uid, Date.now());
+  logger.info("Verification document opened", { uid, reviewerUid });
+  return out;
+});
+
 /** Deletes the uploaded verification document once a decision is made (constitution II). */
 exports.purgeVerificationDocs = onDocumentUpdated(
   { document: "therapistVerification/{uid}", region: "us-central1", retry: true },

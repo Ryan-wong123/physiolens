@@ -218,7 +218,32 @@ async function listPending(db) {
     .sort((a, b) => (Number(a.submittedAt) || 0) - (Number(b.submittedAt) || 0));
 }
 
+/** How long a document link works. Short: it is opened once, on the reviewer's phone. */
+const DOCUMENT_LINK_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * A short-lived link to the private document of a request, for an administrator to open
+ * (storage.rules lets only the owner read it, so administrators go through this function).
+ * Only the path the request itself names, inside that user's own folder, is ever signed.
+ */
+async function documentLink({ db, bucket }, uid, nowMs) {
+  if (typeof uid !== "string" || uid.length === 0 || uid.length > 128) {
+    throw new HttpsError("invalid-argument", "A user id is required.");
+  }
+  const snap = await db.doc(`therapistVerification/${uid}`).get();
+  if (!snap.exists) throw new HttpsError("not-found", "No verification request for this user.");
+  const path = snap.get("documentPath");
+  if (typeof path !== "string" || !path.startsWith(`verification/${uid}/`) || path.includes("..")) {
+    throw new HttpsError("not-found", "This request has no document.");
+  }
+  const expiresAt = nowMs + DOCUMENT_LINK_TTL_MS;
+  const [url] = await bucket.file(path).getSignedUrl({ version: "v4", action: "read", expires: expiresAt });
+  return { url, expiresAt };
+}
+
 module.exports = {
+  DOCUMENT_LINK_TTL_MS,
+  documentLink,
   STATUSES,
   DECISIONS,
   SUSPENSION,

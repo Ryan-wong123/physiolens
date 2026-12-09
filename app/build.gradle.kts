@@ -27,6 +27,24 @@ fun signingValue(property: String, env: String): String? =
 
 val releaseStoreFile = signingValue("storeFile", "CHOREVO_KEYSTORE_FILE")
 
+// One App Check debug token for every debug build on this machine (see AppCheckInstaller in src/debug).
+// From local.properties (appCheckDebugToken=...), the APP_CHECK_DEBUG_TOKEN environment variable, or the
+// committed appcheck-debug.properties; empty when none is set, in which case each device makes its own token.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+// The committed appcheck-debug.properties is the default for the MVP; local.properties or the environment override it.
+val sharedAppCheckProperties = Properties().apply {
+    val file = rootProject.file("appcheck-debug.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val appCheckDebugToken: String =
+    localProperties.getProperty("appCheckDebugToken")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("APP_CHECK_DEBUG_TOKEN")?.takeIf { it.isNotBlank() }
+        ?: sharedAppCheckProperties.getProperty("appCheckDebugToken")?.takeIf { it.isNotBlank() }
+        ?: ""
+
 android {
     namespace = "com.example.physiolens"
     compileSdk = 36
@@ -67,7 +85,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$appCheckDebugToken\"")
+        }
         release {
+            // Release builds never carry a debug token; they use Play Integrity.
+            buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"\"")
             signingConfig = signingConfigs.findByName("release")
             // Upload R8 mapping files to Crashlytics only for signed (shippable) builds,
             // not for every unsigned CI build.

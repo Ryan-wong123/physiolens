@@ -18,6 +18,14 @@ node scripts/bootstrap-admin.js <adminUid> --revoke    # remove
 
 Find the uid in the Firebase console (Authentication). The administrator must sign out and in again (or wait up to an hour for the token to refresh) before the claim takes effect. Keep the number of administrators small and revoke the claim when someone leaves.
 
+## 1a. Reviewing in the app (no scripts needed)
+
+An administrator signed in to the Android app does not see the patient or physiotherapist app at all: no tabs, no safety notice, no username prompt. They land directly on a **Physiotherapist requests** page with **Reload** and **Sign out**. It lists each waiting request (name, registration body, licence number, when it was sent). **View document** opens the private document for five minutes in the phone's viewer. **Verify** and **Reject** (with an optional note) each ask for a confirmation first, then call the same `reviewTherapist` function as the scripts. Nobody without the `admin` claim sees the card, and the server refuses their calls.
+
+The administrator needs the claim once (section 1, the bootstrap script), then signs out and in. After that the scripts below are only a fallback. `suspend` and `restore` are not in the app yet; use the script for those.
+
+The document link comes from the `verificationDocumentUrl` function, which must be deployed with the other functions: `firebase deploy --only functions:verificationDocumentUrl`.
+
 ## 2. See what is waiting
 
 ```powershell
@@ -47,7 +55,7 @@ node scripts/admin/reviewTherapist.js <uid> restore --reviewer <yourAdminUid>
 
 The script checks that `--reviewer` holds the admin claim and records it as `reviewerUid`. The optional note (at most 300 characters) is stored as `reviewNote` and shown to the therapist, so keep it factual and free of health or other personal details.
 
-The same decisions are available as the `reviewTherapist` callable (admin claim and App Check required) for a future admin tool; both paths share `functions/therapist.js`.
+The same decisions are available as the `reviewTherapist` callable (admin claim and App Check required) for the in-app screen; both paths share `functions/therapist.js`.
 
 The therapist's app sees the new claim after their ID token refreshes (they can sign out and in). Content hiding on `suspend` takes effect immediately.
 

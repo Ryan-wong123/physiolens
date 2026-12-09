@@ -14,8 +14,8 @@ const submission = (extra = {}) => ({ body: "Allied Health Professions Council",
 
 // ── Callable settings ───────────────────────────────────────────────────────
 
-test("both callables enforce App Check and run in us-central1", () => {
-  for (const fn of [idx.submitTherapistVerification, idx.reviewTherapist]) {
+test("the callables enforce App Check and run in us-central1", () => {
+  for (const fn of [idx.submitTherapistVerification, idx.reviewTherapist, idx.verificationDocumentUrl]) {
     assert.equal(typeof fn, "function");
     assert.equal(fn.options.enforceAppCheck, true);
     assert.equal(fn.options.region, "us-central1");
@@ -214,4 +214,36 @@ test("if setting the claim fails the status is not changed (no half-verified acc
   const c = h.reset({ docs: pendingDocs() }); // no auth user t1: setCustomUserClaims throws
   await assert.rejects(idx.reviewTherapist(asAdmin({ uid: "t1", decision: "verify" })));
   assert.equal(c.db.data("therapistVerification/t1").status, "pending");
+});
+
+// ── verificationDocumentUrl (admin opens a request's private document) ───────
+
+test("an administrator gets a short-lived link to the document the request names", async (t) => {
+  h.freezeTime(t, NOW);
+  const c = h.reset();
+  await idx.submitTherapistVerification(call("t1", submission({ documentPath: "verification/t1/licence.pdf" })));
+  const out = await idx.verificationDocumentUrl(asAdmin({ uid: "t1" }));
+  assert.equal(typeof out.url, "string");
+  assert.equal(out.expiresAt, NOW + 5 * 60 * 1000);
+  assert.ok(c.bucket, "the harness bucket exists");
+});
+
+test("the document link is for administrators only and needs a request with a document", async (t) => {
+  h.freezeTime(t, NOW);
+  h.reset();
+  await idx.submitTherapistVerification(call("t1", submission()));
+  await rejectsWith(idx.verificationDocumentUrl(call("t1", { uid: "t1" })), "permission-denied");
+  await rejectsWith(idx.verificationDocumentUrl(call("t1", { uid: "t1" }, { therapist: true })), "permission-denied");
+  await rejectsWith(idx.verificationDocumentUrl(call(null, { uid: "t1" })), "unauthenticated");
+  await rejectsWith(idx.verificationDocumentUrl(asAdmin({ uid: "t1" })), "not-found"); // no document attached
+  await rejectsWith(idx.verificationDocumentUrl(asAdmin({ uid: "nobody" })), "not-found");
+  await rejectsWith(idx.verificationDocumentUrl(asAdmin({ uid: "" })), "invalid-argument");
+  await rejectsWith(idx.verificationDocumentUrl(asAdmin({})), "invalid-argument");
+});
+
+test("a stored path outside the requester's own folder is never signed", async (t) => {
+  h.freezeTime(t, NOW);
+  const c = h.reset();
+  await c.db.doc("therapistVerification/t1").set({ status: "pending", body: "B", licenceRef: "L", submittedAt: NOW, documentPath: "verification/t2/licence.pdf" });
+  await rejectsWith(idx.verificationDocumentUrl(asAdmin({ uid: "t1" })), "not-found");
 });
