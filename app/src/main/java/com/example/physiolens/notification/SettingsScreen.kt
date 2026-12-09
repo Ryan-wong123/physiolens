@@ -104,6 +104,7 @@ fun SettingsScreen(
     profile: UserProfile,
     onBack: () -> Unit = {},
     onLogout: () -> Unit = {},
+    adminReview: @Composable (cardColor: Color) -> Unit = { cardColor -> com.example.physiolens.therapist.AdminReviewEntry(cardColor) },
     dataExport: @Composable (cardColor: Color) -> Unit = { cardColor ->
         com.example.physiolens.progress.DataExportCard(uid = profile.uid, cardColor = cardColor)
     }
@@ -264,6 +265,9 @@ fun SettingsScreen(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Only an administrator sees this; it draws nothing for anyone else.
+            adminReview(cardBg)
 
             dataExport(cardBg)
 

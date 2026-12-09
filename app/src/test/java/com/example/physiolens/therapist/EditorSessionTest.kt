@@ -91,7 +91,8 @@ class EditorSessionTest {
     }
 
     private fun newEditor(workManager: WorkManager = mockk(relaxed = true), compressor: VideoCompressor = mockk(relaxed = true)) =
-        ExerciseEditorViewModel(ExerciseRepository(store, FakeMediaUploader(), FakeClaims(true)) { 1L }, compressor, workManager).also {
+        ExerciseEditorViewModel(ExerciseRepository(store, FakeMediaUploader(), FakeClaims(true)) { 1L }, compressor, workManager,
+            CopilotRepository(mockk<CopilotBackend>(relaxed = true)), FakeClaims(true)).also {
             it.bind("t1", "amy", null, newSession = "s")
         }
 
