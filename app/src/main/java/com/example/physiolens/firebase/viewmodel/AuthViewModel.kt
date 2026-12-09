@@ -148,8 +148,10 @@ class AuthViewModel @Inject constructor(
 
     /** Completes the Google sign-in flow after the UI fetches a Google ID token. */
     fun completeGoogleSignIn(idToken: String) {
+        // On the sign-up form the chosen role (patient or physiotherapist) applies to a new Google account too.
+        val signUpRole = _uiState.value.takeIf { it.mode == AuthMode.SIGNUP }?.role
         submitAuth(AuthProvider.GOOGLE) {
-            repo.signInWithGoogle(idToken)
+            repo.signInWithGoogle(idToken, signUpRole)
         }
     }
 

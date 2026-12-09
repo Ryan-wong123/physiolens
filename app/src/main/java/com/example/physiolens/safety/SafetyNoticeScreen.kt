@@ -57,7 +57,7 @@ fun SafetyNoticeScreen(
         ) {
             Text(SafetyCopy.TITLE, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
 
-            SafetyCopy.NOTICE_POINTS.forEach { point ->
+            SafetyCopy.noticePoints(state.role).forEach { point ->
                 Row(verticalAlignment = Alignment.Top) {
                     Text("•", modifier = Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodyLarge)
                     Text(point, style = MaterialTheme.typography.bodyLarge)
@@ -66,8 +66,8 @@ fun SafetyNoticeScreen(
 
             if (!review) {
                 Spacer(Modifier.height(4.dp))
-                Text(SafetyCopy.READINESS_QUESTION, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Column(Modifier.selectableGroup()) {
+                if (state.asksReadiness) Text(SafetyCopy.READINESS_QUESTION, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (state.asksReadiness) Column(Modifier.selectableGroup()) {
                     Readiness.entries.forEach { option ->
                         Row(
                             modifier = Modifier
@@ -86,7 +86,7 @@ fun SafetyNoticeScreen(
                         }
                     }
                 }
-                if (state.showClearanceAdvice) {
+                if (state.asksReadiness && state.showClearanceAdvice) {
                     Text(
                         SafetyCopy.NOT_CLEARED_ADVICE,
                         modifier = Modifier.testTag("clearanceAdvice"),
@@ -104,7 +104,7 @@ fun SafetyNoticeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = state.understood, onCheckedChange = null)
-                    Text(SafetyCopy.UNDERSTAND_LABEL, modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(SafetyCopy.understandLabel(state.role), modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
                 }
 
                 Button(

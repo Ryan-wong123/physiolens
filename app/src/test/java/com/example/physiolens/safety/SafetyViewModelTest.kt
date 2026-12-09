@@ -1,5 +1,6 @@
 package com.example.physiolens.safety
 
+import com.example.physiolens.firebase.UserRole
 import com.example.physiolens.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -27,6 +28,42 @@ class SafetyViewModelTest {
             acknowledged += uid
             stored = SAFETY_NOTICE_VERSION
         }
+    }
+
+    @Test
+    fun aPhysiotherapistSeesTheirOwnNoticeAndHasNoReadinessCheck() = runTest {
+        val vm = SafetyViewModel(FakeRepo(stored = null))
+        vm.bind("t1", UserRole.THERAPIST)
+        advanceUntilIdle()
+        val s = vm.uiState.value
+        assertEquals(SafetyStatus.NEEDED, s.status)
+        assertFalse(s.asksReadiness)
+        assertEquals(SafetyCopy.THERAPIST_NOTICE_POINTS, SafetyCopy.noticePoints(s.role))
+        assertFalse(s.canAcknowledge)
+        vm.setUnderstood(true) // no readiness answer is needed
+        assertTrue(vm.uiState.value.canAcknowledge)
+        vm.acknowledge()
+        advanceUntilIdle()
+        assertEquals(SafetyStatus.DONE, vm.uiState.value.status)
+    }
+
+    @Test
+    fun aPatientStillNeedsTheReadinessAnswer() = runTest {
+        val vm = SafetyViewModel(FakeRepo(stored = null))
+        vm.bind("p1", UserRole.PATIENT)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.asksReadiness)
+        assertEquals(SafetyCopy.NOTICE_POINTS, SafetyCopy.noticePoints(vm.uiState.value.role))
+        vm.setUnderstood(true)
+        assertFalse(vm.uiState.value.canAcknowledge)
+        vm.setReadiness(Readiness.YES)
+        assertTrue(vm.uiState.value.canAcknowledge)
+    }
+
+    @Test
+    fun thePhysiotherapistAndPatientNoticesDiffer() {
+        assertTrue(SafetyCopy.NOTICE_POINTS.intersect(SafetyCopy.THERAPIST_NOTICE_POINTS.toSet()).isEmpty())
+        assertTrue(SafetyCopy.understandLabel(UserRole.THERAPIST) != SafetyCopy.understandLabel(UserRole.PATIENT))
     }
 
     // ── Gate ────────────────────────────────────────────────────────────────

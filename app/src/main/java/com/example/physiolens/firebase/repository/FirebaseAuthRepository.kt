@@ -54,13 +54,15 @@ class FirebaseAuthRepository @Inject constructor(
     }
 
     /** Handles Google sign-in using a Google ID token. */
-    suspend fun signInWithGoogle(idToken: String): Result<UserProfile> = runCatching {
+    /** [signUpRole] is the role picked on the sign-up form; it is saved only when this creates a new account. */
+    suspend fun signInWithGoogle(idToken: String, signUpRole: UserRole? = null): Result<UserProfile> = runCatching {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
         val res = auth.signInWithCredential(credential).await()
         val user = res.user ?: error("Google sign-in failed")
         val isNewAccount = runCatching { res.additionalUserInfo?.isNewUser == true }.getOrDefault(false)
         syncUserProfile(
             user = user,
+            newRole = signUpRole.takeIf { isNewAccount },
             fallbackDisplayName = user.displayName?.trim()
         ).copy(isNewAccount = isNewAccount)
     }

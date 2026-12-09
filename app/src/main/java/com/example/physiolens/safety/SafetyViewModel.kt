@@ -2,6 +2,7 @@ package com.example.physiolens.safety
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.physiolens.firebase.UserRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,10 +18,14 @@ data class SafetyUiState(
     val status: SafetyStatus = SafetyStatus.UNKNOWN,
     val understood: Boolean = false,
     val readiness: Readiness? = null,
-    val saving: Boolean = false
+    val saving: Boolean = false,
+    val role: UserRole = UserRole.PATIENT
 ) {
-    /** The button is enabled only after the notice is understood and the check is answered. */
-    val canAcknowledge: Boolean get() = understood && readiness != null && !saving
+    /** Physiotherapists have no readiness check to answer: it asks whether a clinician cleared the person to exercise. */
+    val asksReadiness: Boolean get() = role != UserRole.THERAPIST
+
+    /** The button is enabled only after the notice is understood and, for patients, the check is answered. */
+    val canAcknowledge: Boolean get() = understood && (!asksReadiness || readiness != null) && !saving
 
     /** Extra advice shown when the person is not sure or not cleared. */
     val showClearanceAdvice: Boolean get() = readiness?.needsAdvice == true
@@ -38,10 +43,13 @@ class SafetyViewModel @Inject constructor(
     private var uid: String? = null
 
     /** Looks up the acknowledgement for [newUid]; resets when the account changes. */
-    fun bind(newUid: String) {
-        if (uid == newUid) return
+    fun bind(newUid: String, role: UserRole = UserRole.PATIENT) {
+        if (uid == newUid) {
+            _uiState.update { it.copy(role = role) }
+            return
+        }
         uid = newUid
-        _uiState.value = SafetyUiState()
+        _uiState.value = SafetyUiState(role = role)
         viewModelScope.launch {
             val version = runCatching { repository.acknowledgedVersion(newUid) }.getOrNull()
             if (uid != newUid) return@launch

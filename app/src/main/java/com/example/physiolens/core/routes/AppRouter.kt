@@ -118,7 +118,7 @@ fun AppRouter(
         // Existing users see it on their first launch after the update (FR-071).
         val safetyViewModel: SafetyViewModel = hiltViewModel()
         val safetyState = safetyViewModel.uiState.collectAsStateWithLifecycle().value
-        LaunchedEffect(state.profile.uid) { safetyViewModel.bind(state.profile.uid) }
+        LaunchedEffect(state.profile.uid) { safetyViewModel.bind(state.profile.uid, state.profile.role) }
         when (safetyState.status) {
             SafetyStatus.UNKNOWN -> {
                 StartupLoadingRoute()

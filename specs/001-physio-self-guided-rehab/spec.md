@@ -255,7 +255,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 **Account, onboarding and safety**
 
 - **FR-001**: Users MUST be able to create an account, sign in, sign out and reset their password using the existing sign-in methods.
-- **FR-002**: Before first exercise, the system MUST show a not-medical-advice notice and a health-readiness check, and MUST record the user's acknowledgement and its date.
+- **FR-002**: Before first exercise, the system MUST show a not-medical-advice notice and a health-readiness check, and MUST record the user's acknowledgement and its date. The notice and check depend on the account role: a patient sees the not-medical-advice notice and the readiness question; a physiotherapist sees a notice about professional responsibility and patient privacy and is not asked the readiness question.
 - **FR-003**: Users MUST be able to review the safety notice again at any time from settings.
 - **FR-004**: Users MUST be able to optionally record their recovery context (body area, condition or surgery type, whether a clinician has cleared them) to receive suitable programs. This context MUST be editable and deletable.
 - **FR-005**: Every exercise MUST display precautions and who should not perform it before it can be started.

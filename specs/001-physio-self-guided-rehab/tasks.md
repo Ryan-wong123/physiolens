@@ -398,7 +398,7 @@
 ## Notes
 
 - Never check a task without passing verification; record evidence in `progress.md` (AGENTS.md 5.1).
-- Preserve task IDs; append new tasks with unused IDs (next is T187).
+- Preserve task IDs; append new tasks with unused IDs (next is T189).
 - Do not commit, push or deploy without explicit authorization.
 
 ## Phase 15: Convergence
@@ -438,3 +438,5 @@
 - [x] T184 SC-002: removed the 10-repetition minimum again on the owner's instruction (2026-12-10): `RepCountCheck.MIN_HUMAN_REPS` is 1, the review screen and the approve-blocker reason say "at least 1" and that below 10 reps the counts must match exactly; `spec.md` SC-002, T062 and T162 amended; tests updated (`ReferenceProposalTest`, `ApproveBlockerTest`, `TherapistContentUiTest`). **Done 2026-12-10: see progress.md for test results.**
 - [x] T185 [US8] The reference review screen says how many people the analysis found in the demo ("1 person found ..." with a hint to analyse again, or "N people found" above the patient picker) (`APP/therapist/TherapistViewModels.kt` `peopleFound`, `ReferenceReviewScreen.kt`); owner request 2026-12-10. **Done 2026-12-10: see progress.md for test results.**
 - [x] T186 [US8] "Generate from demo" and "Review" on a new exercise save it as a private draft first instead of being disabled until Save (`APP/therapist/TherapistViewModels.kt` `saveNow`, `generateReference`, `reviewReference`; `ExerciseAuthoringWizard.kt`); if it cannot be saved (for example no title) the reason is shown and nothing starts; nothing is published. Owner request 2026-12-10. **Done 2026-12-10: see progress.md for test results.**
+- [x] T187 [US1] The safety notice depends on the account role: patients keep the not-medical-advice notice and readiness check; physiotherapists see their own notice (clinical judgement, publishing responsibility, camera feedback is not a measurement, patient privacy) with no readiness question (`APP/safety/SafetyModels.kt` `noticePoints`, `SafetyViewModel.bind(uid, role)`, `SafetyNoticeScreen.kt`, `AppRouter.kt`, `SettingsScreen.kt`); FR-002 amended. Owner request 2026-12-10. **Done 2026-12-10: unit suite passes; on the phone `SafetyFlowTest` 14 and `SettingsSafetyEntriesTest` 2 pass.**
+- [x] T188 [US7] Signing up with Google now saves the role chosen on the sign-up form for a new account (it was ignored, so a physiotherapist who used Google became a patient and saw the patient notice); an existing account's role is never changed by signing in (`APP/firebase/repository/FirebaseAuthRepository.kt` `signInWithGoogle`, `AuthViewModel.completeGoogleSignIn`). Owner report 2026-12-10. **Done 2026-12-10: unit suite passes (`FirebaseAuthRepositoryTest`); not tried with a real Google account.**

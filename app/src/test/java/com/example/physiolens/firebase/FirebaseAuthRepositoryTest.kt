@@ -274,7 +274,8 @@ class FirebaseAuthRepositoryTest {
         storedName: String?,
         storedPhoto: String?,
         googleName: String?,
-        googlePhoto: String?
+        googlePhoto: String?,
+        newAccount: Boolean? = null
     ): Triple<FirebaseAuthRepository, DocumentReference, DocumentReference> {
         val auth = mockk<FirebaseAuth>()
         val db = mockk<FirebaseFirestore>()
@@ -287,6 +288,7 @@ class FirebaseAuthRepositoryTest {
         val leaderboardDoc = mockk<DocumentReference>()
 
         every { authResult.user } returns user
+        if (newAccount != null) every { authResult.additionalUserInfo } returns mockk<com.google.firebase.auth.AdditionalUserInfo> { every { isNewUser } returns newAccount }
         every { user.uid } returns "g1"
         every { user.email } returns "g@example.com"
         every { user.displayName } returns googleName
@@ -327,6 +329,19 @@ class FirebaseAuthRepositoryTest {
                 SetOptions.merge()
             )
         }
+    }
+
+    @Test
+    fun googleSignUp_savesTheChosenRoleOnlyForANewAccount() = runTest {
+        val (repo, docRef, _) = googleSignInFixture(null, null, "G", null, newAccount = true)
+        val profile = repo.signInWithGoogle("token", UserRole.THERAPIST).getOrThrow()
+        assertEquals(UserRole.THERAPIST, profile.role)
+        verify { docRef.set(match<Map<String, Any?>> { it["role"] == "THERAPIST" }, SetOptions.merge()) }
+
+        val (repo2, docRef2, _) = googleSignInFixture(null, null, "G", null, newAccount = false)
+        val existing = repo2.signInWithGoogle("token", UserRole.THERAPIST).getOrThrow()
+        assertEquals(UserRole.PATIENT, existing.role) // signing in to an existing account never changes its role
+        verify { docRef2.set(match<Map<String, Any?>> { !it.containsKey("role") }, SetOptions.merge()) }
     }
 
     @Test
