@@ -276,7 +276,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 - **FR-020**: The system MUST check that the user is fully visible in camera before counting starts and tell them how to adjust if not.
 - **FR-021**: The system MUST count repetitions during a session and update the counter within 1 second of completion.
 - **FR-022**: The system MUST show plain-language form cues when movement leaves the exercise's safe range, within 2 seconds.
-- **FR-023**: The system MUST distinguish repetitions with good form from those without and report both in the summary.
+- **FR-023**: The system MUST distinguish repetitions with good form from those without and report both in the summary. A camera session's summary also shows how the session went over time: segments of a few reps coloured good, OK or needs work, a timeline bar, a form line and the cues shown (older sessions and timer or logged sessions have none). The end-of-session summary shows a form score (good-form reps out of counted reps, 0-100) as a ring with a plain phrase ("Great form", "Good form", "Getting there", "Keep practising"; never a letter grade), the reps, good-form reps, time and range of motion, and a "new personal best" banner when the patient beats their earlier best form score for that exercise. Only camera sessions are scored; timer and logged sessions show their reps and say form is not scored. The patient can reopen the same summary for any past session from their history (T194, T195). There are no points, levels, badges or share card in it.
 - **FR-024**: The system MUST offer audio cues so users do not need to watch the screen.
 - **FR-025**: Camera images MUST be processed on the device and MUST NOT be stored or uploaded.
 - **FR-026**: If the camera is unavailable or permission is denied, users MUST still be able to complete the exercise in timer-only or manual-log mode.
@@ -294,9 +294,9 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 
 **Progress and tracking**
 
-- **FR-040**: Users MUST be able to log pain (0 to 10) and an optional note at any time (Progress tab), and skip it. Pain reported with the in-session pain button is saved with that session; no extra pain prompt follows the session. *(Amended 2026-12-09, owner request: the post-session prompt is removed, so people are not asked twice.)*
+- **FR-040**: Users MUST be able to log pain (0 to 10) and an optional note, and skip it (from 2026-12-10 the Progress tab has no Log pain button, so pain is logged with the in-session pain button). Pain reported with the in-session pain button is saved with that session; no extra pain prompt follows the session. *(Amended 2026-12-09, owner request: the post-session prompt is removed, so people are not asked twice.)*
 - **FR-041**: The Progress screen MUST show pain, adherence and form-quality trends over week, month and all time.
-- **FR-042**: Users MUST be able to view and delete individual sessions and pain logs.
+- **FR-042**: Users MUST be able to view and delete individual sessions and pain logs. *(Amended 2026-12-10, owner request: the Progress History screen is gone; a patient views a session from Profile > Activity and deletes it from its summary, which also removes the pain logged in it. Standalone pain entries can no longer be created, so there is no separate screen for them; any older ones are removed with account deletion (SC-008).)*
 - **FR-043**: The system MUST show a gentle suggestion to consult a clinician if pain trends upward over a defined run of sessions (threshold in Assumptions).
 
 **Reminders and consistency**
@@ -325,7 +325,7 @@ Patients choose a unique username, join recovery groups, post encouragement and 
 
 - **FR-100**: A patient and a therapist MUST be linked only after the patient accepts an invitation code created by that therapist (there is no linking by username), and either side MUST be able to end the link at any time.
 - **FR-101**: Linked therapists MUST be able to assign a program to a patient, with per-patient adjustments to sets, reps and schedule.
-- **FR-102**: Linked therapists MUST be able to see only the data categories the patient has agreed to share (adherence, pain trend, form quality, session history); they MUST NOT see anything else, such as private notes, unless the patient chooses. When accepting a link, the patient MUST be asked which categories to share; the default is none.
+- **FR-102**: Linked therapists MUST be able to see only the data categories the patient has agreed to share (adherence, pain trend, form quality, session history); they MUST NOT see anything else, such as private notes, unless the patient chooses. When accepting a link, the patient MUST be asked which categories to share; the default is none. For shared session history the therapist can open the same session summary the patient sees (form score, reps, time, range of motion, how it was done), built only from numbers in the shared row; pain reports and notes are not part of it (T196).
 - **FR-103**: Ending a link MUST remove the therapist's access immediately.
 - **FR-104**: Patients MUST be able to choose whether linked therapists are alerted about severe pain reports.
 - **FR-105**: Therapists MUST NOT be able to find or view any patient they are not linked to.

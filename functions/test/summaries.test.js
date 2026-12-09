@@ -55,7 +55,7 @@ test("the summary holds no free text, notes or ids", async (t) => {
   docs["users/p1/painLogs/l1"] = { ...pain(0, 4), note: "hurts at night", sessionId: "s1" };
   const c = await run(t, docs);
   const text = JSON.stringify(c.db.data("patientSummaries/t1_p1"));
-  for (const leak of ["private note", "hurts at night", "en1", "t1", "p1", "mode"]) assert.equal(text.includes(leak), false, leak);
+  for (const leak of ["private note", "hurts at night", "en1", "t1", "p1", "painEvents", "enrollmentId"]) assert.equal(text.includes(leak), false, leak);
 });
 
 test("recent sessions list date, exercise and reps, newest first, at most 30 and only the last 30 days", async (t) => {
@@ -65,8 +65,74 @@ test("recent sessions list date, exercise and reps, newest first, at most 30 and
   const c = await run(t, docs);
   const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
   assert.equal(rows.length, 30);
-  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10 });
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00", mode: "live" });
   assert.equal(rows.some((r) => r.date < "2026-11-09"), false);
+});
+
+test("a recent session also carries how it was done, its time and its range of motion, and nothing about pain", async (t) => {
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, { durationMs: 95_400, romDegrees: 74.6, painEvents: [{ atRep: 3, level: 8 }], formScore: 0.8 }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", repsGood: 0, durationMs: 60_000 }),
+    "users/p1/exerciseSessions/c": session(2, { mode: "weird", durationMs: -5, romDegrees: "x" }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00", mode: "live", durationSec: 95, romDegrees: 75 });
+  assert.deepEqual(rows[1], { date: "2026-12-07", exerciseId: "e1", repsGood: 0, repsTotal: 10, time: "09:00", mode: "timer", durationSec: 60 });
+  assert.deepEqual(rows[2], { date: "2026-12-06", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00" }); // unknown or invalid values are left out
+  assert.equal(JSON.stringify(rows).includes("pain"), false);
+  assert.equal(JSON.stringify(rows).includes("formScore"), false);
+});
+
+test("a session's time of day is the patient's own time, with the offset it was done in", async (t) => {
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, { tzOffsetMinutes: 480 }),
+    "users/p1/exerciseSessions/b": session(1, { tzOffsetMinutes: -330, startedAt: at(1, 3) }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.equal(rows[0].time, "17:00"); // 09:00 UTC at +08:00
+  assert.equal(rows[1].time, "21:30"); // 03:00 UTC at -05:30, the evening before
+  assert.equal(rows[1].date, "2026-12-06");
+});
+
+test("a camera session's segments and cues reach the summary, cleaned and capped; other modes never carry them", async (t) => {
+  const seg = (i, over = {}) => ({ startMs: i * 1000, endMs: i * 1000 + 900, reps: 2, good: 1, ...over });
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, {
+      segments: [seg(0), seg(1, { good: 5 }), seg(2, { reps: 0 }), seg(3, { endMs: 1 }), { nope: true }, ...Array.from({ length: 20 }, (_, i) => seg(i + 10))],
+      cues: [{ tMs: 500, text: "  Keep your back straight  " }, { tMs: -1, text: "bad time" }, { tMs: 5, text: "" }, { tMs: 9, text: "x".repeat(100) }],
+    }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", segments: [seg(0)], cues: [{ tMs: 1, text: "no" }] }),
+    "users/p1/exerciseSessions/c": session(2, { segments: [seg(0, { reps: 0 })], cues: [{ tMs: 1, text: "orphan cue" }] }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.equal(rows[0].segments.length, 12); // invalid ones removed first, then capped at 12
+  assert.deepEqual(rows[0].segments[0], { startMs: 0, endMs: 900, reps: 2, good: 1 });
+  assert.equal(rows[0].segments.some((g) => g.good > g.reps || g.reps === 0), false);
+  assert.deepEqual(rows[0].cues.map((x) => x.text), ["Keep your back straight", "x".repeat(60)]);
+  assert.equal("segments" in rows[1] || "cues" in rows[1], false); // a timer session has no breakdown
+  assert.equal("segments" in rows[2] || "cues" in rows[2], false); // no valid segment: no cues either
+});
+
+test("where pain was logged reaches a camera session's row only when the pain trend is shared too", async (t) => {
+  const docs = {
+    "users/p1/exerciseSessions/a": session(0, {
+      segments: [{ startMs: 0, endMs: 9000, reps: 5, good: 4 }],
+      painEvents: [{ atRep: 3, level: 8 }, { atRep: -1, level: 4 }, { atRep: 2, level: 11 }, { nope: 1 }],
+    }),
+    "users/p1/exerciseSessions/b": session(1, { mode: "timer", painEvents: [{ atRep: 1, level: 5 }] }),
+    "users/p1/exerciseSessions/c": session(2, { segments: [{ startMs: 0, endMs: 9000, reps: 5, good: 4 }], painEvents: [] }),
+  };
+  const both = await run(t, { "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory", "painTrend") }), ...docs });
+  const rows = both.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.deepEqual(rows[0].pain, [{ atRep: 3, level: 8 }]); // invalid entries dropped
+  assert.equal("pain" in rows[1], false); // a timer session has no timeline, so no pain markers
+  assert.equal("pain" in rows[2], false); // none logged
+  const historyOnly = await run(t, { "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }), ...docs });
+  assert.equal(JSON.stringify(historyOnly.db.data("patientSummaries/t1_p1")).includes("painEvents"), false);
+  assert.equal(historyOnly.db.data("patientSummaries/t1_p1").recentSessions.some((r) => "pain" in r), false);
 });
 
 test("the date of a session uses the time zone it was done in", async (t) => {

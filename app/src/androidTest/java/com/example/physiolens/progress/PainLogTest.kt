@@ -42,7 +42,7 @@ class PainLogTest {
     fun anEmptyProgressScreenExplainsWhatToDo() {
         composeRule.setContent {
             PhysioLensTheme {
-                ProgressScreen(ProgressState(loading = false), onPeriod = {}, onLogPain = {}, onOpenHistory = {}, onClearMessage = {})
+                ProgressScreen(ProgressState(loading = false), onPeriod = {}, onClearMessage = {})
             }
         }
         composeRule.onNodeWithTag("progressEmpty").assertIsDisplayed()
@@ -50,45 +50,9 @@ class PainLogTest {
         composeRule.onNodeWithTag("painEmpty").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("formEmpty").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("painRisingBanner").assertDoesNotExist()
-        composeRule.onNodeWithTag("logPain").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun painCanBeLoggedWithTwoTapsInUnderFifteenSeconds() {
-        var saved: Pair<Int, String?>? = null
-        var logging by mutableStateOf(false)
-        composeRule.setContent {
-            PhysioLensTheme {
-                ProgressScreen(ProgressState(loading = false), onPeriod = {}, onLogPain = { logging = true }, onOpenHistory = {}, onClearMessage = {})
-                if (logging) PainLogSheet(onSave = { l, n -> saved = l to n; logging = false }, onSkip = { logging = false })
-            }
-        }
-        val started = System.nanoTime()
-        composeRule.onNodeWithTag("logPain").performScrollTo().performClick()
-        composeRule.onNodeWithTag("painSave").assertIsNotEnabled() // a level has to be chosen first
-        composeRule.onNodeWithTag("painLevel_4").performClick()
-        composeRule.onNodeWithTag("painSave").assertIsEnabled().performClick()
-        val seconds = (System.nanoTime() - started) / 1_000_000_000.0
-
-        assertEquals(4 to "", saved)
-        assertTrue("took $seconds s", seconds < 15.0)
-        composeRule.onNodeWithTag("painSheet").assertDoesNotExist()
-    }
-
-    @Test
-    fun aNoteCanBeAddedAndSkippingSavesNothing() {
-        var saved: Pair<Int, String?>? = null
-        var logging by mutableStateOf(true)
-        composeRule.setContent {
-            PhysioLensTheme {
-                if (logging) PainLogSheet(onSave = { l, n -> saved = l to n; logging = false }, onSkip = { logging = false })
-            }
-        }
-        composeRule.onNodeWithTag("painLevel_7").performClick()
-        composeRule.onNodeWithTag("painNote").performTextInput("sore after stairs")
-        composeRule.onNodeWithTag("painSkip").performClick()
-        assertNull(saved)
-        composeRule.onNodeWithTag("painSheet").assertDoesNotExist()
+        // Pain is logged during a session; the Progress screen has no Log pain or History button.
+        composeRule.onNodeWithTag("logPain").assertDoesNotExist()
+        composeRule.onNodeWithTag("openHistory").assertDoesNotExist()
     }
 
     @Test
@@ -96,7 +60,7 @@ class PainLogTest {
         var rising by mutableStateOf(false)
         composeRule.setContent {
             PhysioLensTheme {
-                ProgressScreen(ProgressState(loading = false, painRising = rising), onPeriod = {}, onLogPain = {}, onOpenHistory = {}, onClearMessage = {})
+                ProgressScreen(ProgressState(loading = false, painRising = rising), onPeriod = {}, onClearMessage = {})
             }
         }
         composeRule.onNodeWithTag("painRisingBanner").assertDoesNotExist()
@@ -115,47 +79,11 @@ class PainLogTest {
             form = Trends.formSeries(sessions, TrendPeriod.WEEK, now, 0),
             adherence = Trends.adherence(sessions, TrendPeriod.WEEK, now, 0)
         )
-        composeRule.setContent { PhysioLensTheme { ProgressScreen(state, onPeriod = {}, onLogPain = {}, onOpenHistory = {}, onClearMessage = {}) } }
+        composeRule.setContent { PhysioLensTheme { ProgressScreen(state, onPeriod = {}, onClearMessage = {}) } }
         composeRule.onNodeWithTag("adherenceText").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Active on 1 of 7 days").assertIsDisplayed()
         composeRule.onNodeWithTag("painChart").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("formChart").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Latest 80% of reps with good form", substring = true).assertIsDisplayed()
-    }
-
-    @Test
-    fun historyEntriesCanBeOpenedAndDeletedAfterConfirming() {
-        val deleted = mutableListOf<String>()
-        val log = PainLogRecord.create("u1", 6, "knee", 2_000_000L, painId = "p1")
-        composeRule.setContent {
-            PhysioLensTheme {
-                SessionHistoryScreen(
-                    state = ProgressState(loading = false, sessions = listOf(session("s1", 1_000_000L, pain = listOf(2))), logs = listOf(log)),
-                    onBack = {}, onDeleteSession = { deleted += "session:$it" }, onDeleteLog = { deleted += "log:$it" }, onClearMessage = {}
-                )
-            }
-        }
-        composeRule.onNodeWithTag("history_s_s1").performClick()
-        composeRule.onNodeWithText("Pain reported: level 2 at rep 1").assertIsDisplayed()
-        composeRule.onNodeWithTag("delete_s_s1").performClick()
-        // Keeping it deletes nothing.
-        composeRule.onNodeWithTag("confirmDeleteNo").performClick()
-        assertTrue(deleted.isEmpty())
-        composeRule.onNodeWithTag("delete_s_s1").performClick()
-        composeRule.onNodeWithTag("confirmDeleteYes").performClick()
-        assertEquals(listOf("session:s1"), deleted)
-
-        composeRule.onNodeWithTag("history_p_p1").performClick()
-        composeRule.onNodeWithTag("delete_p_p1").performClick()
-        composeRule.onNodeWithTag("confirmDeleteYes").performClick()
-        assertEquals(listOf("session:s1", "log:p1"), deleted)
-    }
-
-    @Test
-    fun anEmptyHistoryIsExplained() {
-        composeRule.setContent {
-            PhysioLensTheme { SessionHistoryScreen(ProgressState(loading = false), {}, {}, {}, {}) }
-        }
-        composeRule.onNodeWithTag("historyEmpty").assertIsDisplayed()
     }
 }

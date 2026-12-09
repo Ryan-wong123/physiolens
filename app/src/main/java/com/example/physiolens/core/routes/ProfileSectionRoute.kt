@@ -27,11 +27,13 @@ fun ProfileSectionRoute(
     screen: Screen,
     profile: UserProfile,
     appViewModel: AppViewModel,
-    profileVm: ProfileViewModel = hiltViewModel()
+    profileVm: ProfileViewModel = hiltViewModel(),
+    namesVm: com.example.physiolens.progress.ExerciseNamesViewModel = hiltViewModel()
 ) {
     when (screen) {
         Screen.PROFILE -> {
             val state by profileVm.state.collectAsStateWithLifecycle()
+            val names by namesVm.names.collectAsStateWithLifecycle()
             // A physiotherapist editing one of their exercises from the profile; closing returns here.
             var editingId by rememberSaveable { mutableStateOf<String?>(null) }
             editingId?.let { id ->
@@ -61,6 +63,8 @@ fun ProfileSectionRoute(
                 onEditExercise = { editingId = it.id },
                 onDeleteExercise = { profileVm.deleteExercise(it.id) },
                 onDismissMessage = profileVm::dismissMessage,
+                onDeleteSession = profileVm::deleteSession,
+                exerciseNames = names,
                 therapist = { PatientLinkRoute(uid = profile.uid, embedded = true) }
             )
         }

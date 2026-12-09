@@ -1,7 +1,9 @@
 package com.example.physiolens.firebase
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
@@ -63,7 +64,6 @@ import com.example.physiolens.exercise.ExerciseSessionRecord
 import com.example.physiolens.firebase.viewmodel.ProfileUiState
 import com.example.physiolens.progress.ALL_BADGES
 import com.example.physiolens.progress.AchievementLevel
-import com.example.physiolens.progress.PainLogRecord
 import com.example.physiolens.progress.levelForPoints
 import com.example.physiolens.progress.nextLevelForPoints
 import com.example.physiolens.ui.theme.PhysioLensTheme
@@ -76,19 +76,18 @@ import kotlin.math.roundToInt
 /**
  * The sections under the stats. They are the old profile's tabs with exercise wording: a
  * physiotherapist's exercises (was Uploads), private ones, liked exercises, activity and patients
- * (was Learners); a patient has liked exercises, activity and pain entries.
+ * (was Learners); a patient has liked exercises, activity and the link to a therapist.
  */
 private enum class ProfileTab(val title: String, val icon: ImageVector) {
     PUBLIC("Exercises", Icons.Outlined.GridView),
     LIKED("Liked", Icons.Outlined.FavoriteBorder),
     ACTIVITY("Activity", Icons.Outlined.Insights),
-    PAIN("Pain", Icons.Outlined.Healing),
     THERAPIST("Therapist", Icons.Outlined.Person);
 
     companion object {
         fun forRole(role: UserRole): List<ProfileTab> =
             if (role == UserRole.THERAPIST) listOf(PUBLIC)
-            else listOf(LIKED, ACTIVITY, PAIN, THERAPIST)
+            else listOf(LIKED, ACTIVITY, THERAPIST)
     }
 }
 
@@ -98,7 +97,7 @@ private enum class ProfileTab(val title: String, val icon: ImageVector) {
  * with a physiotherapist (US9). The consistency board is in Community, not here. Settings and sign-out
  * are in the header.
  *
- * A patient sees their sessions, streak and pain entries; a physiotherapist sees their exercises,
+ * A patient sees their sessions and streak; a physiotherapist sees their exercises,
  * programs and linked patients. [state] holds those numbers and lists.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,6 +113,10 @@ fun UserProfileScreen(
     onEditExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDeleteExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDismissMessage: () -> Unit = {},
+    /** The patient deletes one of their sessions from its summary (FR-042). */
+    onDeleteSession: (String) -> Unit = {},
+    /** Exercise titles by id, for the summary of a session opened from the Activity tab. */
+    exerciseNames: Map<String, String> = emptyMap(),
 ) {
     val accent = PhysioLensTheme.colors.accent
     val secondaryTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -124,6 +127,8 @@ fun UserProfileScreen(
     val email = profile.email ?: "-"
     var previewing by remember { mutableStateOf<com.example.physiolens.exercise.Exercise?>(null) }
     var audience by remember { mutableStateOf(ExerciseAudience.EVERYONE) }
+    var viewingSession by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -276,21 +281,14 @@ fun UserProfileScreen(
                 if (state.likedExercises.isEmpty()) {
                     item { EmptyNote("No liked exercises yet. Like an exercise and it will appear here.", "profileLikedEmpty") }
                 } else {
-                    items(state.likedExercises, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
+                    exerciseGrid(state.likedExercises, state.mediaUrls) { previewing = it }
                 }
             }
             ProfileTab.ACTIVITY -> {
                 if (state.recentSessions.isEmpty()) {
                     item { EmptyNote("No sessions yet. Do an exercise and it will appear here.", "profileActivityEmpty") }
                 } else {
-                    items(state.recentSessions, key = { it.sessionId }) { SessionLine(it) }
-                }
-            }
-            ProfileTab.PAIN -> {
-                if (state.recentPain.isEmpty()) {
-                    item { EmptyNote("No pain entries yet. You can log how you feel after an exercise.", "profilePainEmpty") }
-                } else {
-                    items(state.recentPain, key = { it.painId }) { PainLine(it) }
+                    items(state.recentSessions, key = { it.sessionId }) { SessionLine(it, onClick = { viewingSession = it.sessionId }) }
                 }
             }
             ProfileTab.THERAPIST -> item { therapist() }
@@ -330,6 +328,56 @@ fun UserProfileScreen(
         }
     }
 
+    state.recentSessions.firstOrNull { it.sessionId == viewingSession }?.let { r ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { viewingSession = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize().testTag("activitySummary")) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    com.example.physiolens.exercise.SessionResultView(
+                        com.example.physiolens.exercise.SessionResult.fromRecord(r, exerciseNames[r.exerciseId] ?: "Exercise", dateText(r.startedAt))
+                    )
+                    state.message?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("activityDeleteError"))
+                    }
+                    androidx.compose.material3.Button(
+                        onClick = { viewingSession = null },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("activitySummaryClose")
+                    ) { Text("Close") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onDismissMessage(); confirmDelete = r.sessionId },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("activityDelete")
+                    ) { Text("Delete this session") }
+                }
+            }
+        }
+    }
+
+    confirmDelete?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            modifier = Modifier.testTag("activityConfirmDelete"),
+            title = { Text("Delete this session?") },
+            text = { Text("It is removed from this phone and from your account, with any pain you logged in it. This cannot be undone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { onDeleteSession(id); confirmDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("activityConfirmDeleteYes")
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { confirmDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("activityConfirmDeleteNo")
+                ) { Text("Keep it") }
+            }
+        )
+    }
+
     previewing?.let { ex ->
         ExercisePreviewDialog(
             exercise = ex,
@@ -347,7 +395,7 @@ private fun dateText(epochMillis: Long): String =
     dayFormat.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
 @Composable
-private fun SessionLine(s: ExerciseSessionRecord) {
+private fun SessionLine(s: ExerciseSessionRecord, onClick: () -> Unit = {}) {
     val detail = if (s.repsTotal > 0) {
         "${s.repsGood} of ${s.repsTotal} good reps, form ${(s.formScore * 100).roundToInt()}%"
     } else {
@@ -356,32 +404,7 @@ private fun SessionLine(s: ExerciseSessionRecord) {
     ListItem(
         headlineContent = { Text("Session on ${dateText(s.startedAt)}") },
         supportingContent = { Text(detail) },
-        modifier = Modifier.testTag("profileSessionRow")
-    )
-}
-
-@Composable
-private fun PainLine(p: PainLogRecord) {
-    ListItem(
-        headlineContent = { Text("Pain ${p.level}/10") },
-        supportingContent = {
-            Text(
-                listOfNotNull(dateText(p.createdAt), p.note?.takeIf { it.isNotBlank() }).joinToString(" - "),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        modifier = Modifier.testTag("profilePainRow")
-    )
-}
-
-@Composable
-private fun ExerciseLine(title: String, bodyArea: String, difficulty: Int, note: String?) {
-    val detail = listOfNotNull(bodyArea.takeIf { it.isNotBlank() }, "Difficulty $difficulty", note).joinToString(" - ")
-    ListItem(
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(detail) },
-        modifier = Modifier.testTag("profileExerciseRow")
+        modifier = Modifier.clickable(onClickLabel = "View summary", onClick = onClick).testTag("profileSessionRow")
     )
 }
 

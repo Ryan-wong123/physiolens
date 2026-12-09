@@ -43,7 +43,9 @@ data class ExerciseSessionRecord(
     val formScore: Double,
     val romDegrees: Double? = null,
     val painEvents: List<PainEvent> = emptyList(),
-    val synced: Boolean = false
+    val synced: Boolean = false,
+    /** The breakdown over time of a camera session (T197); empty for timer and logged sessions and for older sessions. */
+    val timeline: SessionTimeline = SessionTimeline.EMPTY
 ) {
     companion object {
         // Limits from firestore.rules / data-model.md; a record outside them could never sync.
@@ -71,7 +73,8 @@ data class ExerciseSessionRecord(
             painEvents: List<PainEvent>,
             enrollmentId: String? = null,
             sessionId: String = UUID.randomUUID().toString(),
-            tzOffsetMinutes: Int = TimeZone.getDefault().getOffset(startedAt) / 60_000
+            tzOffsetMinutes: Int = TimeZone.getDefault().getOffset(startedAt) / 60_000,
+            timeline: SessionTimeline = SessionTimeline.EMPTY
         ): ExerciseSessionRecord {
             val total = repsTotal.coerceIn(0, MAX_REPS)
             return ExerciseSessionRecord(
@@ -90,7 +93,8 @@ data class ExerciseSessionRecord(
                 romDegrees = romDegrees?.takeIf { it.isFinite() }?.coerceIn(0.0, 360.0),
                 painEvents = painEvents.take(MAX_PAIN_EVENTS).map {
                     PainEvent(atRep = it.atRep.coerceIn(0, MAX_REPS), level = it.level.coerceIn(0, 10))
-                }
+                },
+                timeline = if (mode == SessionMode.LIVE) TimelineBuilder.sanitize(timeline, MAX_DURATION_MS) else SessionTimeline.EMPTY
             )
         }
     }
@@ -117,7 +121,9 @@ object ExerciseSessionMapper {
         formScore = r.formScore,
         romDegrees = r.romDegrees,
         painEventsJson = painEventsToJson(r.painEvents),
-        synced = r.synced
+        synced = r.synced,
+        segmentsJson = TimelineBuilder.segmentsToJson(r.timeline.segments),
+        cuesJson = TimelineBuilder.cuesToJson(r.timeline.cues)
     )
 
     fun fromEntity(e: ExerciseSessionEntity): ExerciseSessionRecord = ExerciseSessionRecord(
@@ -135,7 +141,8 @@ object ExerciseSessionMapper {
         formScore = e.formScore,
         romDegrees = e.romDegrees,
         painEvents = painEventsFromJson(e.painEventsJson),
-        synced = e.synced
+        synced = e.synced,
+        timeline = timelineFromJson(e.segmentsJson, e.cuesJson)
     )
 
     /**
@@ -157,6 +164,9 @@ object ExerciseSessionMapper {
         put("painEvents", painEventsFromJson(e.painEventsJson).map {
             mapOf("atRep" to it.atRep.toLong(), "level" to it.level.toLong())
         })
+        val timeline = timelineFromJson(e.segmentsJson, e.cuesJson)
+        if (timeline.segments.isNotEmpty()) put("segments", TimelineBuilder.segmentsToMaps(timeline.segments))
+        if (timeline.segments.isNotEmpty() && timeline.cues.isNotEmpty()) put("cues", TimelineBuilder.cuesToMaps(timeline.cues))
     }
 
     /**
@@ -185,7 +195,24 @@ object ExerciseSessionMapper {
             mode = mode, repsTotal = total,
             repsGood = (num("repsGood")?.toInt() ?: 0).coerceIn(0, total),
             formScore = (num("formScore")?.toDouble() ?: 0.0).coerceIn(0.0, 1.0),
-            romDegrees = num("romDegrees")?.toDouble(), painEvents = events, synced = true
+            romDegrees = num("romDegrees")?.toDouble(), painEvents = events, synced = true,
+            timeline = if (mode == SessionMode.LIVE) TimelineBuilder.sanitize(
+                SessionTimeline(
+                    TimelineBuilder.segmentsFromList(data["segments"] as? List<*>),
+                    TimelineBuilder.cuesFromList(data["cues"] as? List<*>)
+                ),
+                ExerciseSessionRecord.MAX_DURATION_MS
+            ) else SessionTimeline.EMPTY
+        )
+    }
+
+    /** Reads the two timeline columns; anything unreadable gives an empty timeline rather than an error. */
+    fun timelineFromJson(segmentsJson: String?, cuesJson: String?): SessionTimeline {
+        fun list(json: String?): List<*>? =
+            if (json.isNullOrBlank()) null else runCatching { PoseTemplateJson.parseJsonValue(json) as? List<*> }.getOrNull()
+        return TimelineBuilder.sanitize(
+            SessionTimeline(TimelineBuilder.segmentsFromList(list(segmentsJson)), TimelineBuilder.cuesFromList(list(cuesJson))),
+            ExerciseSessionRecord.MAX_DURATION_MS
         )
     }
 

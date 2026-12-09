@@ -165,7 +165,7 @@ service cloud.firestore {
         function validSession(d) {
           return d.keys().hasOnly(['exerciseId', 'exerciseVersion', 'enrollmentId', 'startedAt',
               'tzOffsetMinutes', 'durationMs', 'mode', 'repsTotal', 'repsGood', 'formScore',
-              'romDegrees', 'painEvents'])
+              'romDegrees', 'painEvents', 'segments', 'cues'])
             && d.keys().hasAll(['exerciseId', 'exerciseVersion', 'startedAt', 'tzOffsetMinutes',
               'durationMs', 'mode', 'repsTotal', 'repsGood', 'formScore', 'painEvents'])
             && d.exerciseId is string && d.exerciseId.size() > 0 && d.exerciseId.size() <= 128
@@ -180,7 +180,9 @@ service cloud.firestore {
             && isScore(d.formScore)
             && (!('romDegrees' in d) || d.romDegrees == null
                 || ((d.romDegrees is int || d.romDegrees is float) && d.romDegrees >= 0 && d.romDegrees <= 360))
-            && d.painEvents is list && d.painEvents.size() <= 20;
+            && d.painEvents is list && d.painEvents.size() <= 20
+            && (!('segments' in d) || (d.segments is list && d.segments.size() <= 12))
+            && (!('cues' in d) || (d.cues is list && d.cues.size() <= 20));
         }
         allow read: if isOwner(uid);
         function exerciseReadable(exerciseId) {

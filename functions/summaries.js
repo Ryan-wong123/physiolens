@@ -22,6 +22,12 @@ function localDate(startedAt, tzOffsetMinutes) {
   return new Date(startedAt + offset * 60_000).toISOString().slice(0, 10);
 }
 
+/** The patient's local time of day of a session, "14:30". */
+function localTime(startedAt, tzOffsetMinutes) {
+  const offset = Number.isFinite(tzOffsetMinutes) ? tzOffsetMinutes : 0;
+  return new Date(startedAt + offset * 60_000).toISOString().slice(11, 16);
+}
+
 const dayNumber = (dateKey) => Math.floor(Date.parse(`${dateKey}T00:00:00Z`) / DAY_MS);
 const dateOfDay = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10);
 /** 0 = Monday, matching the rest weekdays stored in a program. */
@@ -110,8 +116,39 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
   }
 
   if (shared.sessionHistory === true) {
-    out.recentSessions = recent.slice(0, MAX_RECENT)
-      .map((s) => ({ date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 }));
+    out.recentSessions = recent.slice(0, MAX_RECENT).map((s) => {
+      const row = { date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 };
+      // How it was done, how long it took and the range of motion are numbers about the session itself: they let the
+      // physiotherapist open the same summary the patient sees (spec 001 T196). Pain events only with the pain trend (below), never notes or ids.
+      row.time = localTime(s.startedAt, s.tzOffsetMinutes); // when it was done, so the physiotherapist sees date and time (T200)
+      if (["live", "timer", "manual"].includes(s.mode)) row.mode = s.mode;
+      if (Number.isFinite(s.durationMs) && s.durationMs >= 0) row.durationSec = Math.round(s.durationMs / 1000);
+      if (Number.isFinite(s.romDegrees)) row.romDegrees = Math.round(s.romDegrees);
+      // The breakdown over time of a camera session: segments of a few reps, and the cues shown (spec 001 T197).
+      if (s.mode === "live") {
+        const segments = (Array.isArray(s.segments) ? s.segments : [])
+          .filter((g) => g && [g.startMs, g.endMs, g.reps, g.good].every(Number.isFinite) && g.reps > 0 && g.good >= 0 && g.good <= g.reps && g.endMs >= g.startMs && g.startMs >= 0)
+          .slice(0, 12)
+          .map((g) => ({ startMs: Math.round(g.startMs), endMs: Math.round(g.endMs), reps: Math.round(g.reps), good: Math.round(g.good) }));
+        if (segments.length > 0) {
+          row.segments = segments;
+          const cues = (Array.isArray(s.cues) ? s.cues : [])
+            .filter((c) => c && Number.isFinite(c.tMs) && c.tMs >= 0 && typeof c.text === "string" && c.text.trim().length > 0)
+            .slice(0, 20)
+            .map((c) => ({ tMs: Math.round(c.tMs), text: c.text.trim().slice(0, 60) }));
+          if (cues.length > 0) row.cues = cues;
+          // Where pain was logged is only added when the patient also shares the pain trend (spec 001 T199).
+          if (shared.painTrend === true) {
+            const pain = (Array.isArray(s.painEvents) ? s.painEvents : [])
+              .filter((e) => e && Number.isFinite(e.atRep) && e.atRep >= 0 && Number.isFinite(e.level) && e.level >= 0 && e.level <= 10)
+              .slice(0, 20)
+              .map((e) => ({ atRep: Math.round(e.atRep), level: Math.round(e.level) }));
+            if (pain.length > 0) row.pain = pain;
+          }
+        }
+      }
+      return row;
+    });
   }
   return out;
 }

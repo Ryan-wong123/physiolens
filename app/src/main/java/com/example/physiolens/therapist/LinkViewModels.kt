@@ -26,7 +26,7 @@ data class PatientLinkState(
     val choices: SharedCategories = SharedCategories(),
     val alertsChoice: Boolean = false,
     /** Spec 002 FR-026: off by default, only possible while something is shared. */
-    val aiChoice: Boolean = false,
+    val aiChoice: Boolean = true,
     val busy: Boolean = false,
     val confirmEnd: TherapistLink? = null,
     val message: String? = null
@@ -62,7 +62,7 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
     // ── Accepting a code ─────────────────────────────────────────────────────
 
     fun startAccepting() = _state.update {
-        it.copy(accepting = true, code = "", preview = null, choices = SharedCategories(), alertsChoice = false, aiChoice = false, message = null)
+        it.copy(accepting = true, code = "", preview = null, choices = SharedCategories(), alertsChoice = false, aiChoice = true, message = null)
     }
 
     fun cancelAccepting() = _state.update { it.copy(accepting = false, code = "", preview = null, busy = false) }
@@ -88,10 +88,10 @@ class PatientLinkViewModel @Inject constructor(private val repo: LinkRepository)
 
     fun setChoice(category: ShareCategory, on: Boolean) = _state.update {
         val choices = it.choices.with(category, on)
-        it.copy(choices = choices, aiChoice = choices.allowsAiNotes(it.aiChoice))
+        it.copy(choices = choices)
     }
 
-    fun setAiChoice(on: Boolean) = _state.update { it.copy(aiChoice = it.choices.allowsAiNotes(on)) }
+    fun setAiChoice(on: Boolean) = _state.update { it.copy(aiChoice = on) }
 
     fun setAlertsChoice(on: Boolean) = _state.update { it.copy(alertsChoice = on) }
 

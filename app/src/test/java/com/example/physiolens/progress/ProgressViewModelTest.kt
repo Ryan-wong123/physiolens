@@ -113,45 +113,4 @@ class ProgressViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.state.value.painRising) // latest run is 3, 4, 2
     }
-
-    @Test
-    fun `logging pain from the screen is saved, uploaded and shown`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.bind("u1"); advanceUntilIdle()
-        vm.logPain(6, "  sore  "); advanceUntilIdle()
-        val log = vm.state.value.logs.single()
-        assertEquals(6, log.level)
-        assertEquals("sore", log.note)
-        assertEquals(now, log.createdAt)
-        assertTrue(log.synced)
-    }
-
-    @Test
-    fun `a failed delete explains itself and removes nothing`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.bind("u1"); advanceUntilIdle()
-        vm.logPain(5, null); advanceUntilIdle()
-        val id = vm.state.value.logs.single().painId
-        cloud.online = false
-        vm.deleteLog(id); advanceUntilIdle()
-        assertEquals(1, vm.state.value.logs.size)
-        assertTrue(vm.state.value.message!!.contains("Nothing was removed"))
-        assertFalse(vm.state.value.busy)
-
-        cloud.online = true
-        vm.deleteLog(id); advanceUntilIdle()
-        assertTrue(vm.state.value.logs.isEmpty())
-        assertEquals("Deleted.", vm.state.value.message)
-    }
-
-    @Test
-    fun `deleting a session updates the trends`() = runTest(dispatcher) {
-        store(session("a", 1))
-        val vm = vm()
-        vm.bind("u1"); advanceUntilIdle()
-        assertEquals(1, vm.state.value.adherence.activeDays)
-        vm.deleteSession("a"); advanceUntilIdle()
-        assertTrue(vm.state.value.isEmpty)
-        assertEquals(0, vm.state.value.adherence.activeDays)
-    }
 }

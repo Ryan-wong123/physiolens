@@ -133,6 +133,7 @@
 - [ ] T040 Release gate: a physiotherapist review of 20 exercise drafts and 20 progress notes (SC-005, SC-006) and the legal sign-off of T037, recorded in `specs/002-therapist-copilot/progress.md`
 - [ ] T041 Pilot measurement for SC-001 and SC-007 (time to write exercise text with and without the copilot; usefulness rating), added to spec 001's `pilot-plan.md` method
 - [x] T042 Found in the live run: refresh the therapist's My Patients list as soon as the screen comes back into view, not only after 15 s, in `APP/therapist/LinkRoutes.kt`; verify on the phone that a newly linked patient appears straight away **Done 2026-12-10: reinstalled on the phone and reported working by the owner (progress.md).**
+- [x] T043 Owner request 2026-12-10 (MVP): AI-assisted notes are on by default when the patient shares something: `functions/links.js` defaults `aiNotesAllowed` to true when a category is shared and false when none is, the patient's accept screen starts with the switch on (`LinkViewModels.kt`, `PatientLinkScreen.kt`), and the patient can still turn it off at any time. Existing links keep their stored value. Amends FR-026. Verified: `links.test.js`, `LinkTest.kt`, `LinkAssignTest` on the phone.
 
 ---
 

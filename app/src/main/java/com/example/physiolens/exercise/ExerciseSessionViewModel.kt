@@ -248,7 +248,8 @@ class ExerciseSessionViewModel @Inject constructor(
             formScore = s.formScore,
             romDegrees = s.romDegrees,
             painEvents = result.painEvents,
-            enrollmentId = enrollmentId
+            enrollmentId = enrollmentId,
+            timeline = s.timeline
         )
         _state.update { it.copy(saved = SavedSession(record, synced = false, endedByPain = result.endedByPain)) }
         // The camera and the model are no longer needed.

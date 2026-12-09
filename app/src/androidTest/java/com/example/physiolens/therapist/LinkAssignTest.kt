@@ -140,9 +140,46 @@ class LinkAssignTest {
         composeRule.onNodeWithTag("summaryPain").assertDoesNotExist()
         composeRule.onNodeWithTag("summaryForm").assertDoesNotExist()
         composeRule.onNodeWithTag("summarySessions").assertDoesNotExist()
-        composeRule.onNodeWithTag("sharing_painTrend").performScrollTo().assertTextEquals("Pain trend: not shared")
-        composeRule.onNodeWithTag("sharing_adherence").assertTextEquals("Adherence: shared")
-        composeRule.onNodeWithTag("sharing_alerts").assertTextEquals("Severe pain alerts: off")
+        composeRule.onNodeWithTag("adherenceBar").assertIsDisplayed()
+        // The page no longer lists what the patient shares, and the name is shown without an "@".
+        composeRule.onNodeWithTag("sharing_painTrend").assertDoesNotExist()
+        composeRule.onNodeWithTag("sharing_adherence").assertDoesNotExist()
+        composeRule.onNodeWithTag("sharing_alerts").assertDoesNotExist()
+        composeRule.onNodeWithText("What sam shares").assertDoesNotExist()
+        composeRule.onNodeWithText("sam").assertIsDisplayed()
+        composeRule.onNodeWithText("@sam").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTherapistSeesGraphsAnAdherenceBarAndSessionsByNameWithDateAndTime() {
+        val link = TherapistLink(
+            id = "t1_p1", therapistUid = "t1", patientUid = "p1", status = LinkStatus.ACTIVE,
+            shared = SharedCategories(adherence = true, painTrend = true, formQuality = true, sessionHistory = true), alertsOptIn = false,
+            therapistUsername = "physio_amy", patientUsername = "sam", createdAt = 1L, assignment = null, aiNotesAllowed = true
+        )
+        val summary = PatientSummary(
+            adherence = AdherenceSummary(plannedDays = 10, completedDays = 7, streak = 3),
+            painTrend = listOf(PainPoint("2026-12-06", 3), PainPoint("2026-12-07", 5), PainPoint("2026-12-08", 2)),
+            formQuality = listOf(FormPoint("2026-12-06", 0.6), FormPoint("2026-12-07", 0.8)),
+            recentSessions = listOf(SessionRow("2026-12-08", "e1", 3, 3, mode = "live", time = "14:30"))
+        )
+        composeRule.setContent {
+            PhysioLensTheme {
+                PatientDetailScreen(
+                    state = MyPatientsState(loading = false, links = listOf(link), selected = link, summary = summary),
+                    titles = mapOf("e1" to "Squat"), onBack = {}, onAssign = {}, onSaveNote = {}, onSetStatus = {},
+                    onAskEnd = {}, onCancelEnd = {}, onEnd = {}, onRetrySummary = {}, onClearMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("adherenceBar").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("painChart").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("formChart").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("8 Dec, 14:30: Squat").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("reps with good form", substring = true).assertDoesNotExist()
+        // AI notes are available without the patient having been asked again.
+        composeRule.onNodeWithTag("noteNotAllowed").assertDoesNotExist()
+        composeRule.onNodeWithTag("draftNote").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -196,7 +233,7 @@ class LinkAssignTest {
     // ── Spec 002 T026: AI-assisted notes (FR-026, FR-027) ──
 
     @Test
-    fun aiNotesAreOffByDefaultExplainedAndNeedSomethingShared() {
+    fun aiNotesAreOnByDefaultWhenSomethingIsSharedExplainedAndCanBeTurnedOff() {
         val store = MemoryLinks()
         store.invites["ABCD2345"] = mapOf("therapistUsername" to "physio_amy", "expiresAt" to System.currentTimeMillis() + 3_600_000L)
         val vm = PatientLinkViewModel(LinkRepository(store))
@@ -209,24 +246,24 @@ class LinkAssignTest {
         composeRule.onNodeWithTag("linkLookUp").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("previewTherapist") > 0 }
 
-        // Off, explained, and not available while nothing is shared.
+        // Off and unavailable while nothing is shared; explained.
         composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsOff().assertIsNotEnabled()
         composeRule.onNodeWithText(AiNotesConsent.EXPLANATION).assertIsDisplayed()
         composeRule.onNodeWithTag("choice_ai_hint").assertTextEquals(AiNotesConsent.NEEDS_SHARING)
 
         composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
-        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsEnabled().performClick()
-        composeRule.onNodeWithTag("choice_ai").assertIsOn()
+        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsEnabled().assertIsOn() // on without being touched
 
         // Turning off the only shared category turns AI-assisted notes off too.
         composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
         composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsOff().assertIsNotEnabled()
 
         composeRule.onNodeWithTag("choice_painTrend").performScrollTo().performClick()
+        composeRule.onNodeWithTag("choice_ai").performScrollTo().assertIsOn() // the patient's setting comes back
         composeRule.onNodeWithTag("linkAccept").performScrollTo().performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagCount("link_t1_p1") > 0 }
-        assertEquals(listOf(false), store.acceptedAiNotes) // accepted without turning it back on
-        composeRule.onNodeWithTag("ai_t1_p1").performScrollTo().assertIsOff().assertIsEnabled()
+        assertEquals(listOf(true), store.acceptedAiNotes)
+        composeRule.onNodeWithTag("ai_t1_p1").performScrollTo().assertIsOn().assertIsEnabled()
     }
 
     @Test

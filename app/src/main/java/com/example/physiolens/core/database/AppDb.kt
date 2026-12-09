@@ -18,7 +18,7 @@ import com.example.physiolens.progress.PainLogEntity
  */
 @Database(
     entities = [ExerciseSessionEntity::class, PainLogEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDb : RoomDatabase() {
@@ -46,6 +46,14 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `pain_logs` (`painId` TEXT NOT NULL, `ownerUid` TEXT NOT NULL, `level` INTEGER NOT NULL, `note` TEXT, `sessionId` TEXT, `createdAt` INTEGER NOT NULL, `synced` INTEGER NOT NULL, PRIMARY KEY(`painId`))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_pain_logs_ownerUid` ON `pain_logs` (`ownerUid`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_pain_logs_synced` ON `pain_logs` (`synced`)")
+            }
+        }
+
+        /** v9 adds the timeline columns to exercise_sessions (T197); existing sessions get an empty timeline. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `exercise_sessions` ADD COLUMN `segmentsJson` TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE `exercise_sessions` ADD COLUMN `cuesJson` TEXT NOT NULL DEFAULT '[]'")
             }
         }
 

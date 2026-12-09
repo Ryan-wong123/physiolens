@@ -21,7 +21,6 @@ import com.example.physiolens.exercise.PublishStatus
 import com.example.physiolens.exercise.SessionMode
 import com.example.physiolens.exercise.Visibility
 import com.example.physiolens.firebase.viewmodel.ProfileUiState
-import com.example.physiolens.progress.PainLogRecord
 import com.example.physiolens.progress.RewardsRecord
 import com.example.physiolens.therapist.LinkStatus
 import com.example.physiolens.therapist.SharedCategories
@@ -54,7 +53,8 @@ class UserProfileScreenTest {
         state: ProfileUiState = ProfileUiState(role = profile.role),
         therapist: @androidx.compose.runtime.Composable () -> Unit = { Text("therapist content") },
         onEdit: (Exercise) -> Unit = {},
-        onDelete: (Exercise) -> Unit = {}
+        onDelete: (Exercise) -> Unit = {},
+        onDeleteSession: (String) -> Unit = {}
     ) {
         composeRule.setContent {
             UserProfileScreen(
@@ -64,7 +64,8 @@ class UserProfileScreenTest {
                 state = state,
                 therapist = therapist,
                 onEditExercise = onEdit,
-                onDeleteExercise = onDelete
+                onDeleteExercise = onDelete,
+                onDeleteSession = onDeleteSession
             )
         }
     }
@@ -236,37 +237,72 @@ class UserProfileScreenTest {
     }
 
     @Test
-    fun patient_tabsAreLikedActivityAndPainAndTherapist_withEmptyNotesFirst() {
+    fun patient_tabsAreLikedActivityAndTherapist_withEmptyNotesFirst() {
         setScreen()
 
         composeRule.onNodeWithTag("profileTab_LIKED").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_ACTIVITY").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("profileTab_PAIN").assertCountEquals(0)
         composeRule.onAllNodesWithTag("profileTab_PUBLIC").assertCountEquals(0)
         composeRule.onNodeWithTag("profileLikedEmpty").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
         composeRule.onNodeWithTag("profileActivityEmpty").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").performClick()
-        composeRule.onNodeWithTag("profilePainEmpty").assertIsDisplayed()
     }
 
     @Test
-    fun patient_likedActivityAndPainTabsListTheirOwnEntries() {
+    fun patient_likedAndActivityTabsListTheirOwnEntries() {
         setScreen(
             state = ProfileUiState(
                 likedExercises = listOf(exercise("x", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED)),
-                recentSessions = listOf(sessionAt("s1")),
-                recentPain = listOf(PainLogRecord("p1", "u1", 4, "tight calf", null, 1_700_000_000_000L))
+                recentSessions = listOf(sessionAt("s1"))
             )
         )
 
+        composeRule.onNodeWithTag("exerciseTile_x").assertIsDisplayed() // a video tile, as in the physiotherapist profile
         composeRule.onNodeWithText("Heel slide").assertIsDisplayed()
         composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
         composeRule.onAllNodesWithTag("profileSessionRow").assertCountEquals(1)
         composeRule.onNodeWithText("8 of 10 good reps, form 80%").assertIsDisplayed()
-        composeRule.onNodeWithTag("profileTab_PAIN").performClick()
-        composeRule.onNodeWithText("Pain 4/10").assertIsDisplayed()
-        composeRule.onNodeWithText("tight calf", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun patient_aSessionInTheActivityTabOpensItsSummary() {
+        setScreen(state = ProfileUiState(recentSessions = listOf(sessionAt("s1"))))
+
+        composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
+        composeRule.onNodeWithTag("profileSessionRow").performClick()
+        composeRule.onNodeWithTag("activitySummary").assertIsDisplayed()
+        composeRule.onNodeWithTag("resultLabel").assertIsDisplayed()
+        composeRule.onNodeWithTag("activitySummaryClose").performClick()
+        composeRule.onAllNodesWithTag("activitySummary").assertCountEquals(0)
+    }
+
+    @Test
+    fun patient_aLikedExerciseOpensItsVideoPreviewWithoutEditOrDelete() {
+        setScreen(state = ProfileUiState(likedExercises = listOf(exercise("x", "Heel slide", Visibility.PUBLIC, PublishStatus.PUBLISHED))))
+
+        composeRule.onNodeWithTag("exerciseTile_x").performClick()
+        composeRule.onNodeWithTag("exercisePreview").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("editExercise").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("deleteExercise").assertCountEquals(0)
+        composeRule.onNodeWithTag("closePreview").performClick()
+        composeRule.onAllNodesWithTag("exercisePreview").assertCountEquals(0)
+    }
+
+    @Test
+    fun patient_deletesASessionFromItsSummaryOnlyAfterConfirming() {
+        val deleted = mutableListOf<String>()
+        setScreen(state = ProfileUiState(recentSessions = listOf(sessionAt("s1"))), onDeleteSession = { deleted += it })
+
+        composeRule.onNodeWithTag("profileTab_ACTIVITY").performClick()
+        composeRule.onNodeWithTag("profileSessionRow").performClick()
+        composeRule.onNodeWithTag("activityDelete").performClick()
+        composeRule.onNodeWithTag("activityConfirmDelete").assertIsDisplayed()
+        composeRule.onNodeWithTag("activityConfirmDeleteNo").performClick() // keeping it deletes nothing
+        assertEquals(emptyList<String>(), deleted)
+        composeRule.onNodeWithTag("activityDelete").performClick()
+        composeRule.onNodeWithTag("activityConfirmDeleteYes").performClick()
+        assertEquals(listOf("s1"), deleted)
     }
 
     @Test
