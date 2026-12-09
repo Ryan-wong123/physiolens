@@ -63,6 +63,33 @@ class ExerciseDetailTest {
     }
 
     @Test
+    fun aPublicPublishedExerciseOffersShare() {
+        // FR-117, T163: only items with a public share page offer a share button (private: ShareLinksTest).
+        showDetail(exercise = squat.copy(visibility = Visibility.PUBLIC, status = PublishStatus.PUBLISHED))
+        rule.onNodeWithTag("shareExercise").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aHiddenExerciseOffersNoShare() {
+        showDetail(exercise = squat.copy(visibility = Visibility.PUBLIC, status = PublishStatus.PUBLISHED, hidden = true))
+        rule.onAllNodesWithTag("shareExercise").assertCountEquals(0)
+    }
+
+    @Test
+    fun aReviewedAiAssistedExerciseShowsTheAttributionLine() {
+        // Spec 002 T016, FR-015.
+        showDetail(exercise = squat.copy(aiAssisted = true, aiReviewedAt = 1_773_273_600_000L))
+        rule.onNodeWithTag("exerciseAiAttribution")
+            .assertTextContains("Drafted with AI assistance, reviewed by @physio_amy on 12 Mar 2026")
+    }
+
+    @Test
+    fun anExerciseWithoutAiTextShowsNoAttributionLine() {
+        showDetail()
+        rule.onAllNodesWithTag("exerciseAiAttribution").assertCountEquals(0)
+    }
+
+    @Test
     fun noDemoShowsTheWrittenStepsAndNoPlayer() {
         showDetail(demo = DemoState.None)
         rule.onAllNodesWithTag("demoPlayer").assertCountEquals(0)

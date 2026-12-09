@@ -110,6 +110,23 @@ test("only the listed kinds of item can be reported (no profiles, no private dat
   }
 });
 
+// T164 (FR-113): a member of a group can report another member of the same group.
+test("a group member can report another member of the same group, but not themselves", async () => {
+  const target = "groups/g1/members/u2";
+  await assertSucceeds(setDoc(doc(as("u1"), "reports/" + reportId("u1", target)), report("u1", target)));
+  const self = "groups/g1/members/u1";
+  await assertFails(setDoc(doc(as("u1"), "reports/" + reportId("u1", self)), report("u1", self)), "self");
+});
+
+test("a member report needs the reporter to be in that group and the member to exist", async () => {
+  // Outsiders cannot use reports to find out who is in a group.
+  const target = "groups/g1/members/u2";
+  await assertFails(setDoc(doc(as("t1"), "reports/" + reportId("t1", target)), report("t1", target)), "not a member");
+  const missing = "groups/g1/members/nobody";
+  await assertFails(setDoc(doc(as("u1"), "reports/" + reportId("u1", missing)), report("u1", missing)), "no such member");
+  await assertFails(setDoc(doc(as("u1"), "reports/" + reportId("u1", "groups/g1/members")), report("u1", "groups/g1/members")), "collection");
+});
+
 test("the same person cannot report the same item twice, and reports cannot be edited or deleted", async () => {
   const db = as("u1");
   const ref = doc(db, "reports/" + reportId("u1", "exercises/pub"));

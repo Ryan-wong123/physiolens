@@ -1050,3 +1050,15 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 
 ### T189 Username set automatically at sign-up (2026-12-10, owner request, branch physio-signup)
 - The sign-up form has no username field, only a display name, and the app then asked every new account to choose a username. Now the display name entered at sign-up becomes the username (lower case, spaces become underscores, other characters dropped, up to 20; a number is added if taken; `member` if under 3 usable characters), claimed together with the profile write so it stays unique. New Google accounts do the same from their Google name. Best effort: if the claim fails (offline, rules) the account has no username and the old prompt still appears, so nothing is blocked. Accounts that already exist without a username are unchanged and still get the prompt. **Verified:** unit suite (sign-up test claims `mark`). **Not verified:** a real sign-up on the phone, and Firestore rules behaviour for the claim (the same batch the prompt used).
+### T163, T164, T165 restored onto the latest main (2026-12-09)
+- The first build of these three tasks was lost when newer teammate work was pulled before it was committed; it was rebuilt on top of the current code, keeping the teammates' changes (their `exerciseLink`, rules and moderation updates).
+- **T163 share action:** `ShareLinks.kt` gains `programLink`, `canShare(visibility, status, hidden)` and `shareText`; new `ShareLinkButton.kt` opens the system share sheet. The Share button appears on exercise and program detail only for public, published, not-hidden items (FR-117). Tests: 3 in `ShareLinksTest`, 2 in `ExerciseDetailTest` (share shown / not shown when hidden).
+- **T164 member reports:** report target `groups/{groupId}/members/{uid}` in `Moderation.kt`; a Report button per member in the members dialog (not on yourself). `firestore.rules` accepts a member report only from a member of that group about someone else (+2 rules tests). `functions/moderation.js` queues member reports without hiding anything; a moderator's delete removes the membership but never the group owner (+4 function tests). Spec 001 `data-model.md`, `firestore-access-matrix.md` and `cloud-functions.md` updated to match.
+- **T165:** `ExerciseFigure` (stand, mini squat, stand, arms raised) replaces `DancingFigure` on sign-in and onboarding.
+- **Verified here:** functions suite with these changes: 391 tests, 364 pass, 0 fail, 27 skipped.
+- **Verified on the owner's PC (2026-12-09 23:30, with the spec 002 copilot changes in the same tree):**
+  - Functions `npm test`: 428 tests, 401 pass, 0 fail, 27 skipped.
+  - Rules `npm test`: 270 tests, 270 pass, 0 fail.
+  - `./gradlew :app:testDebugUnitTest`: BUILD SUCCESSFUL, no failures. `ShareLinksTest` 10/10, `ModerationTest` 11/11.
+  - On the phone (CPH2293, Android 13), `ExerciseDetailTest`, `GroupDetailScreenTest` and `CopilotUiTest`: 58 tests, 0 failed.
+- T163, T164 and T165 checked.

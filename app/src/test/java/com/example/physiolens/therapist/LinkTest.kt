@@ -29,6 +29,7 @@ class FakeLinkStore : LinkStore {
     val assigned = mutableListOf<Map<String, Any?>>()
     val assignmentUpdates = mutableListOf<Map<String, Any?>>()
     val accepted = mutableListOf<Triple<String, Map<String, Boolean>, Boolean>>()
+    val acceptedAiNotes = mutableListOf<Boolean>()
     var failure: LinkFailure? = null
 
     private fun maybeFail() {
@@ -51,9 +52,10 @@ class FakeLinkStore : LinkStore {
 
     override suspend fun createInvite(): Pair<String, Long> { maybeFail(); return "ABCD2345" to 9_000L }
 
-    override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean): String {
+    override suspend fun acceptLink(code: String, shared: Map<String, Boolean>, alertsOptIn: Boolean, aiNotesAllowed: Boolean): String {
         maybeFail()
         accepted += Triple(code, shared, alertsOptIn)
+        acceptedAiNotes += aiNotesAllowed
         return "t1_p1"
     }
 
@@ -196,6 +198,39 @@ class LinkRepositoryTest {
         assertEquals(listOf(PainPoint("2026-12-07", 4)), s.painTrend)
         assertNull(s.formQuality)
         assertNull(s.recentSessions)
+    }
+
+    // ── Spec 002 T029: AI-assisted notes on a link (FR-026) ──
+
+    @Test
+    fun aiNotesAreSentOnlyWhenChosenAndSomethingIsShared() = runTest {
+        repo.accept("ABCD2345", SharedCategories(adherence = true), alertsOptIn = false, aiNotesAllowed = true)
+        repo.accept("ABCD2345", SharedCategories(), alertsOptIn = false, aiNotesAllowed = true) // nothing shared
+        repo.accept("ABCD2345", SharedCategories(painTrend = true), alertsOptIn = false) // default
+        assertEquals(listOf(true, false, false), store.acceptedAiNotes)
+    }
+
+    @Test
+    fun turningOffTheLastCategoryAlsoTurnsAiNotesOffInTheSameWrite() = runTest {
+        store.links["t1_p1"] = linkDoc(shared = mapOf("adherence" to true)).also { it["aiNotesAllowed"] = true }
+        repo.setShared("t1_p1", SharedCategories(painTrend = true))
+        assertEquals(setOf("sharedCategories"), store.updates.last().second.keys)
+        repo.setShared("t1_p1", SharedCategories())
+        assertEquals(false, store.updates.last().second["aiNotesAllowed"])
+        assertTrue(store.updates.last().second.containsKey("sharedCategories"))
+    }
+
+    @Test
+    fun aiNotesSwitchWritesOnlyThatField() = runTest {
+        store.links["t1_p1"] = linkDoc(shared = mapOf("adherence" to true))
+        assertTrue(repo.setAiNotes("t1_p1", true) is LinkResult.Ok)
+        assertEquals("t1_p1" to mapOf("aiNotesAllowed" to true), store.updates.single())
+    }
+
+    @Test
+    fun aLinkWithoutTheFieldReadsAsNotAllowed() {
+        assertFalse(LinkMapper.link("t1_p1", linkDoc())!!.aiNotesAllowed)
+        assertTrue(LinkMapper.link("t1_p1", linkDoc().also { it["aiNotesAllowed"] = true })!!.aiNotesAllowed)
     }
 }
 
@@ -408,5 +443,155 @@ class LinkViewModelsTest {
         val vm = AssignProgramViewModel(repo, programs) { LocalDate.of(2026, 12, 8) }
         vm.bind("t1", "p1"); advanceUntilIdle()
         assertTrue(vm.state.value.programs.isEmpty())
+    }
+
+    // ── Spec 002 T029: AI-assisted notes (FR-026) ──
+
+    @Test
+    fun aiNotesAreOffByDefaultAndNeedSomethingSharedWhenAccepting() = runTest(dispatcher) {
+        store.invites["ABCD2345"] = mapOf("therapistUsername" to "physio_amy", "expiresAt" to 5_000L)
+        val vm = PatientLinkViewModel(repo)
+        vm.bind("p1"); advanceUntilIdle()
+        vm.startAccepting(); vm.setCode("ABCD2345"); vm.lookUp(); advanceUntilIdle()
+        assertFalse(vm.state.value.aiChoice)
+
+        vm.setAiChoice(true) // nothing shared yet: stays off
+        assertFalse(vm.state.value.aiChoice)
+        vm.setChoice(ShareCategory.ADHERENCE, true)
+        vm.setAiChoice(true)
+        assertTrue(vm.state.value.aiChoice)
+        vm.setChoice(ShareCategory.ADHERENCE, false) // the last category off: AI off too
+        assertFalse(vm.state.value.aiChoice)
+
+        vm.setChoice(ShareCategory.FORM_QUALITY, true)
+        vm.setAiChoice(true)
+        vm.accept(); advanceUntilIdle()
+        assertEquals(listOf(true), store.acceptedAiNotes)
+    }
+
+    @Test
+    fun aPatientTurnsAiNotesOnAndOffOnAnActiveLink() = runTest(dispatcher) {
+        store.links["t1_p1"] = linkDoc(shared = mapOf("adherence" to true))
+        val vm = PatientLinkViewModel(repo)
+        vm.bind("p1"); advanceUntilIdle()
+        vm.setAiNotes(vm.state.value.activeLinks.single(), true); advanceUntilIdle()
+        assertTrue(vm.state.value.activeLinks.single().aiNotesAllowed)
+        assertEquals(true, store.links["t1_p1"]!!["aiNotesAllowed"])
+        vm.setAiNotes(vm.state.value.activeLinks.single(), false); advanceUntilIdle()
+        assertFalse(vm.state.value.activeLinks.single().aiNotesAllowed)
+        assertEquals(false, store.links["t1_p1"]!!["aiNotesAllowed"])
+    }
+
+    @Test
+    fun aiNotesCannotBeTurnedOnWithNothingSharedAndGoOffWithTheLastCategory() = runTest(dispatcher) {
+        store.links["t1_p1"] = linkDoc()
+        val vm = PatientLinkViewModel(repo)
+        vm.bind("p1"); advanceUntilIdle()
+        vm.setAiNotes(vm.state.value.activeLinks.single(), true); advanceUntilIdle()
+        assertFalse(vm.state.value.activeLinks.single().aiNotesAllowed)
+        assertTrue(store.updates.isEmpty())
+
+        store.links["t1_p1"] = linkDoc(shared = mapOf("adherence" to true)).also { it["aiNotesAllowed"] = true }
+        vm.load(); advanceUntilIdle()
+        vm.setShared(vm.state.value.activeLinks.single(), ShareCategory.ADHERENCE, false); advanceUntilIdle()
+        assertFalse(vm.state.value.activeLinks.single().aiNotesAllowed)
+        assertEquals(false, store.links["t1_p1"]!!["aiNotesAllowed"])
+    }
+
+    @Test
+    fun aFailedAiSwitchIsRolledBack() = runTest(dispatcher) {
+        store.links["t1_p1"] = linkDoc(shared = mapOf("adherence" to true))
+        val vm = PatientLinkViewModel(repo)
+        vm.bind("p1"); advanceUntilIdle()
+        store.failure = LinkFailure.UNAVAILABLE
+        vm.setAiNotes(vm.state.value.activeLinks.single(), true); advanceUntilIdle()
+        assertFalse(vm.state.value.activeLinks.single().aiNotesAllowed)
+        assertTrue(vm.state.value.message!!.startsWith("Could not save"))
+    }
+
+    // ── Spec 002 T034: the AI progress note on a patient's page ──
+
+    private class NoteBackend(var answer: Map<String, Any?>? = null, var error: CopilotBackendException? = null) : CopilotBackend {
+        val calls = mutableListOf<Map<String, Any?>>()
+        override suspend fun call(name: String, data: Map<String, Any?>): Map<String, Any?> {
+            calls += data
+            error?.let { throw it }
+            return answer ?: emptyMap()
+        }
+    }
+
+    private val note = mapOf(
+        "summary" to "Completed 18 of 20 planned days.",
+        "sections" to listOf(mapOf("category" to "adherence", "text" to "18 of 20 planned days.")),
+        "pointsToDiscuss" to emptyList<String>(), "coveredCategories" to listOf("adherence"),
+        "from" to "2026-11-10", "to" to "2026-12-09", "withheld" to emptyList<String>(), "model" to "m"
+    )
+
+    private fun aiLink(allowed: Boolean = true) = linkDoc(shared = mapOf("adherence" to true)).also { it["aiNotesAllowed"] = allowed }
+
+    @Test
+    fun aNoteIsDraftedEditedAndDiscardedOnClose() = runTest(dispatcher) {
+        store.links["t1_p1"] = aiLink()
+        val backend = NoteBackend(note)
+        val vm = MyPatientsViewModel(repo, CopilotRepository(backend))
+        vm.bind("t1"); advanceUntilIdle()
+        vm.open(vm.state.value.activePatients.single()); advanceUntilIdle()
+
+        vm.draftNote(); advanceUntilIdle()
+        val n = vm.state.value.note
+        assertTrue(n.open)
+        assertEquals(listOf(ShareCategory.ADHERENCE), n.covered)
+        assertTrue(n.text.startsWith("Progress note, 10 Nov 2026 to 9 Dec 2026"))
+        assertEquals(mapOf<String, Any?>("linkId" to "t1_p1"), backend.calls.single())
+
+        vm.editNote("My own words.")
+        assertEquals("My own words.", vm.state.value.note.text)
+        vm.closeNote()
+        assertEquals(ProgressNoteUi(), vm.state.value.note)
+        assertTrue(store.updates.isEmpty()) // nothing written anywhere (FR-025)
+    }
+
+    @Test
+    fun leavingThePatientDiscardsTheNote() = runTest(dispatcher) {
+        store.links["t1_p1"] = aiLink()
+        val vm = MyPatientsViewModel(repo, CopilotRepository(NoteBackend(note)))
+        vm.bind("t1"); advanceUntilIdle()
+        vm.open(vm.state.value.activePatients.single()); advanceUntilIdle()
+        vm.draftNote(); advanceUntilIdle()
+        vm.close()
+        assertEquals(ProgressNoteUi(), vm.state.value.note)
+    }
+
+    @Test
+    fun withoutAiPermissionNothingIsRequested() = runTest(dispatcher) {
+        store.links["t1_p1"] = aiLink(allowed = false)
+        val backend = NoteBackend(note)
+        val vm = MyPatientsViewModel(repo, CopilotRepository(backend))
+        vm.bind("t1"); advanceUntilIdle()
+        vm.open(vm.state.value.activePatients.single()); advanceUntilIdle()
+        vm.draftNote(); advanceUntilIdle()
+        assertTrue(backend.calls.isEmpty())
+        assertEquals(CopilotMessages.AI_NOT_ALLOWED, vm.state.value.note.error)
+    }
+
+    @Test
+    fun aRefusalShowsItsMessageAndNoNote() = runTest(dispatcher) {
+        store.links["t1_p1"] = aiLink()
+        val vm = MyPatientsViewModel(repo, CopilotRepository(NoteBackend(error = CopilotBackendException("access-ended"))))
+        vm.bind("t1"); advanceUntilIdle()
+        vm.open(vm.state.value.activePatients.single()); advanceUntilIdle()
+        vm.draftNote(); advanceUntilIdle()
+        assertFalse(vm.state.value.note.open)
+        assertEquals(CopilotMessages.NO_ACCESS, vm.state.value.note.error)
+    }
+
+    @Test
+    fun withheldPartsAreExplained() = runTest(dispatcher) {
+        store.links["t1_p1"] = aiLink()
+        val vm = MyPatientsViewModel(repo, CopilotRepository(NoteBackend(note + ("withheld" to listOf("summary")))))
+        vm.bind("t1"); advanceUntilIdle()
+        vm.open(vm.state.value.activePatients.single()); advanceUntilIdle()
+        vm.draftNote(); advanceUntilIdle()
+        assertEquals(CopilotMessages.WITHHELD, vm.state.value.note.withheldMessage)
     }
 }

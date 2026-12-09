@@ -60,8 +60,15 @@ data class Exercise(
     /** What changed in the latest published version, shown to patients (FR-095); <= 200 characters. */
     val changeNote: String? = null,
     val createdAt: Long = 0L,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    /** Some text was drafted with the AI copilot (spec 002 FR-015); stays true after later edits. */
+    val aiAssisted: Boolean = false,
+    /** When the author confirmed they reviewed the AI-drafted text; null while unreviewed (spec 002 FR-013). */
+    val aiReviewedAt: Long? = null
 ) {
+    /** AI-drafted text the author has not yet confirmed reviewing: it cannot be published. */
+    val needsAiReview: Boolean get() = aiAssisted && aiReviewedAt == null
+
     /** Problems that block saving the exercise at all; empty when it is valid as a draft. */
     fun draftProblems(): List<String> = buildList {
         if (title.isBlank() || title.length > MAX_TITLE) add("title must be 1-$MAX_TITLE characters")
@@ -81,6 +88,7 @@ data class Exercise(
         if (feedbackMode == FeedbackMode.LIVE && referencePath.isNullOrBlank()) {
             add("live feedback needs an approved pose reference")
         }
+        if (needsAiReview) add(AI_REVIEW_PROBLEM)
     }
 
     companion object {
@@ -92,5 +100,19 @@ data class Exercise(
         const val MAX_GOAL = 60
         const val MAX_STEP = 300
         const val MAX_CHANGE_NOTE = 200
+        const val AI_REVIEW_PROBLEM = "confirm you have reviewed the AI-drafted text"
     }
+}
+
+/**
+ * The line patients see on an exercise drafted with the AI copilot (spec 002 FR-015):
+ * "Drafted with AI assistance, reviewed by @physio_amy on 12 Mar 2026". Null for other exercises.
+ */
+fun aiAttributionText(e: Exercise, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? {
+    val reviewedAt = e.aiReviewedAt ?: return null
+    if (!e.aiAssisted || reviewedAt <= 0L) return null
+    val date = java.time.Instant.ofEpochMilli(reviewedAt).atZone(zone).toLocalDate()
+    val month = date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+    val who = if (e.authorUsername.isNotBlank()) "@${e.authorUsername}" else "the physiotherapist"
+    return "Drafted with AI assistance, reviewed by $who on ${date.dayOfMonth} $month ${date.year}"
 }

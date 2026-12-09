@@ -6,7 +6,11 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import org.junit.After
+import com.example.physiolens.exercise.PublishStatus
+import com.example.physiolens.exercise.Visibility
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -50,6 +54,29 @@ class ShareLinksTest {
     @Test
     fun groupInviteLink_buildsJoinLinkWithCode() {
         assertEquals("https://chorevo-dea05.web.app/join/ABCD2345", ShareLinks.groupInviteLink("ABCD2345"))
+    }
+
+    @Test
+    fun exerciseAndProgramLinks_matchTheShareFunctionPaths() {
+        // functions/exerciseShare.js serves /exercise/<id> and /program/<id> (FR-117, T163).
+        assertEquals("https://chorevo-dea05.web.app/exercise/ex_1-A", ShareLinks.exerciseLink("ex_1-A"))
+        assertEquals("https://chorevo-dea05.web.app/program/p9", ShareLinks.programLink("p9"))
+    }
+
+    @Test
+    fun onlyPublicPublishedVisibleItemsCanBeShared() {
+        assertTrue(ShareLinks.canShare(Visibility.PUBLIC, PublishStatus.PUBLISHED, hidden = false))
+        assertFalse(ShareLinks.canShare(Visibility.PRIVATE, PublishStatus.PUBLISHED, hidden = false))
+        assertFalse(ShareLinks.canShare(Visibility.PUBLIC, PublishStatus.DRAFT, hidden = false))
+        assertFalse(ShareLinks.canShare(Visibility.PUBLIC, PublishStatus.PUBLISHED, hidden = true))
+    }
+
+    @Test
+    fun shareText_isTheTitleAndTheLinkOnly() {
+        assertEquals(
+            "Mini squat on PhysioLens: https://chorevo-dea05.web.app/exercise/e1",
+            ShareLinks.shareText("Mini squat", ShareLinks.exerciseLink("e1"))
+        )
     }
 
     // ── parseInviteCode ───────────────────────────────────────────────────────

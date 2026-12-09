@@ -257,7 +257,8 @@ const { userStoragePrefixes } = require("./account");
  * programs they authored (with their likes, comments, demo media and reference
  * files), therapist invites, the verification record and document, therapist
  * links and patient summaries in both roles, access records, reports they
- * filed, their pain-alert counter, and their Storage files (spec FR-061,
+ * filed, their pain-alert counter, their AI copilot usage counts (spec 002 FR-038), and their
+ * Storage files (spec FR-061,
  * SC-008; research R18: a patient keeps the snapshot of an assigned program).
  */
 exports.deleteUserData = functionsV1
@@ -321,6 +322,7 @@ exports.deleteUserData = functionsV1
     counts.reports = await removeAll(db.collection("reports").where("reporterUid", "==", uid));
     // Logged as alertCounters: the logging guard drops key names that mention health data.
     counts.alertCounters = await removeAll(db.collection("painAlertCounts").where("patientUid", "==", uid));
+    counts.copilotUsage = await removeAll(db.collection("copilotUsage").where("uid", "==", uid)); // spec 002 FR-038
     await db.recursiveDelete(db.doc(`therapistVerification/${uid}`));
     await db.doc(`adminQueue/verification_${uid}`).delete();
 
@@ -493,6 +495,42 @@ const summaries = require("./summaries");
 const consistency = require("./consistency");
 const rewards = require("./rewards");
 const painAlerts = require("./painAlert");
+
+// ── Therapist AI copilot (specs/002-therapist-copilot) ───────────────────────
+const copilot = require("./copilot");
+const { createModel, COPILOT_MODEL, COPILOT_LOCATION } = require("./copilotModel");
+let copilotModel = null;
+/** The Gemini client, created on first use so parameters are read at run time, not at deploy. */
+const getCopilotModel = () =>
+  copilotModel || (copilotModel = createModel({ model: COPILOT_MODEL.value(), location: COPILOT_LOCATION.value() }));
+
+/**
+ * A verified physiotherapist drafts an exercise's purpose, instructions, common mistakes and
+ * precautions from their notes (US1). Nothing is stored or logged except counts and outcome codes.
+ */
+exports.draftExerciseText = onCall(
+  { region: "us-central1", enforceAppCheck: true, timeoutSeconds: 30 },
+  async (request) => copilot.draftExerciseText(getFirestore(), request, Date.now(), { model: getCopilotModel(), logger })
+);
+
+/**
+ * A verified physiotherapist drafts a 30-day progress note for a linked patient who allows
+ * AI-assisted notes (US2). Built only from the shared summary; nothing is stored or logged.
+ */
+exports.draftProgressNote = onCall(
+  { region: "us-central1", enforceAppCheck: true, timeoutSeconds: 30 },
+  async (request) => copilot.draftProgressNote(getFirestore(), request, Date.now(), { model: getCopilotModel(), logger })
+);
+
+/** Removes copilot usage counts older than 30 days (spec 002 FR-038). */
+exports.copilotUsageCleanup = onSchedule(
+  { schedule: "every 24 hours", region: "us-central1", timeoutSeconds: 300 },
+  async () => {
+    const out = await copilot.purgeOldUsage(getFirestore(), Date.now());
+    logger.info("Copilot usage clean-up", out);
+    return out;
+  }
+);
 
 /** A verified therapist creates a 7-day invitation code. */
 exports.createTherapistInvite = onCall({ region: "us-central1", enforceAppCheck: true }, async (request) => {
