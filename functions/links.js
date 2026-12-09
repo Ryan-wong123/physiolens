@@ -77,9 +77,9 @@ function parseChoices(data) {
   }
   const alertsOptIn = data && data.alertsOptIn !== undefined ? data.alertsOptIn : false;
   if (typeof alertsOptIn !== "boolean") throw new HttpsError("invalid-argument", "Sharing choices are not valid.");
-  // Spec 002 FR-026: whether the therapist may use AI on the shared categories. Off by default,
-  // and only possible while something is shared (data-model.md Therapist link.aiNotesAllowed).
-  const aiNotesAllowed = data && data.aiNotesAllowed !== undefined ? data.aiNotesAllowed : false;
+  // Spec 002 FR-026: whether the therapist may use AI on the shared categories. On by default
+  // when something is shared (the patient can turn it off), and only possible while something is shared (data-model.md Therapist link.aiNotesAllowed).
+  const aiNotesAllowed = data && data.aiNotesAllowed !== undefined ? data.aiNotesAllowed : Object.values(sharedCategories).some(Boolean);
   if (typeof aiNotesAllowed !== "boolean") throw new HttpsError("invalid-argument", "Sharing choices are not valid.");
   if (aiNotesAllowed && !Object.values(sharedCategories).some(Boolean)) {
     throw new HttpsError("invalid-argument", "Sharing choices are not valid.");

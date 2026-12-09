@@ -113,6 +113,8 @@ fun UserProfileScreen(
     onEditExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDeleteExercise: (com.example.physiolens.exercise.Exercise) -> Unit = {},
     onDismissMessage: () -> Unit = {},
+    /** The patient deletes one of their sessions from its summary (FR-042). */
+    onDeleteSession: (String) -> Unit = {},
     /** Exercise titles by id, for the summary of a session opened from the Activity tab. */
     exerciseNames: Map<String, String> = emptyMap(),
 ) {
@@ -126,6 +128,7 @@ fun UserProfileScreen(
     var previewing by remember { mutableStateOf<com.example.physiolens.exercise.Exercise?>(null) }
     var audience by remember { mutableStateOf(ExerciseAudience.EVERYONE) }
     var viewingSession by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -278,7 +281,7 @@ fun UserProfileScreen(
                 if (state.likedExercises.isEmpty()) {
                     item { EmptyNote("No liked exercises yet. Like an exercise and it will appear here.", "profileLikedEmpty") }
                 } else {
-                    items(state.likedExercises, key = { it.id }) { ExerciseLine(it.title, it.bodyArea, it.difficulty, null) }
+                    exerciseGrid(state.likedExercises, state.mediaUrls) { previewing = it }
                 }
             }
             ProfileTab.ACTIVITY -> {
@@ -338,13 +341,41 @@ fun UserProfileScreen(
                     com.example.physiolens.exercise.SessionResultView(
                         com.example.physiolens.exercise.SessionResult.fromRecord(r, exerciseNames[r.exerciseId] ?: "Exercise", dateText(r.startedAt))
                     )
+                    state.message?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("activityDeleteError"))
+                    }
                     androidx.compose.material3.Button(
                         onClick = { viewingSession = null },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("activitySummaryClose")
                     ) { Text("Close") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onDismissMessage(); confirmDelete = r.sessionId },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("activityDelete")
+                    ) { Text("Delete this session") }
                 }
             }
         }
+    }
+
+    confirmDelete?.let { id ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            modifier = Modifier.testTag("activityConfirmDelete"),
+            title = { Text("Delete this session?") },
+            text = { Text("It is removed from this phone and from your account, with any pain you logged in it. This cannot be undone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { onDeleteSession(id); confirmDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("activityConfirmDeleteYes")
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { confirmDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("activityConfirmDeleteNo")
+                ) { Text("Keep it") }
+            }
+        )
     }
 
     previewing?.let { ex ->
@@ -374,16 +405,6 @@ private fun SessionLine(s: ExerciseSessionRecord, onClick: () -> Unit = {}) {
         headlineContent = { Text("Session on ${dateText(s.startedAt)}") },
         supportingContent = { Text(detail) },
         modifier = Modifier.clickable(onClickLabel = "View summary", onClick = onClick).testTag("profileSessionRow")
-    )
-}
-
-@Composable
-private fun ExerciseLine(title: String, bodyArea: String, difficulty: Int, note: String?) {
-    val detail = listOfNotNull(bodyArea.takeIf { it.isNotBlank() }, "Difficulty $difficulty", note).joinToString(" - ")
-    ListItem(
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(detail) },
-        modifier = Modifier.testTag("profileExerciseRow")
     )
 }
 

@@ -65,7 +65,7 @@ test("recent sessions list date, exercise and reps, newest first, at most 30 and
   const c = await run(t, docs);
   const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
   assert.equal(rows.length, 30);
-  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, mode: "live" });
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00", mode: "live" });
   assert.equal(rows.some((r) => r.date < "2026-11-09"), false);
 });
 
@@ -77,11 +77,23 @@ test("a recent session also carries how it was done, its time and its range of m
     "users/p1/exerciseSessions/c": session(2, { mode: "weird", durationMs: -5, romDegrees: "x" }),
   });
   const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
-  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, mode: "live", durationSec: 95, romDegrees: 75 });
-  assert.deepEqual(rows[1], { date: "2026-12-07", exerciseId: "e1", repsGood: 0, repsTotal: 10, mode: "timer", durationSec: 60 });
-  assert.deepEqual(rows[2], { date: "2026-12-06", exerciseId: "e1", repsGood: 8, repsTotal: 10 }); // unknown or invalid values are left out
+  assert.deepEqual(rows[0], { date: "2026-12-08", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00", mode: "live", durationSec: 95, romDegrees: 75 });
+  assert.deepEqual(rows[1], { date: "2026-12-07", exerciseId: "e1", repsGood: 0, repsTotal: 10, time: "09:00", mode: "timer", durationSec: 60 });
+  assert.deepEqual(rows[2], { date: "2026-12-06", exerciseId: "e1", repsGood: 8, repsTotal: 10, time: "09:00" }); // unknown or invalid values are left out
   assert.equal(JSON.stringify(rows).includes("pain"), false);
   assert.equal(JSON.stringify(rows).includes("formScore"), false);
+});
+
+test("a session's time of day is the patient's own time, with the offset it was done in", async (t) => {
+  const c = await run(t, {
+    "therapistLinks/t1_p1": link({ sharedCategories: share("sessionHistory") }),
+    "users/p1/exerciseSessions/a": session(0, { tzOffsetMinutes: 480 }),
+    "users/p1/exerciseSessions/b": session(1, { tzOffsetMinutes: -330, startedAt: at(1, 3) }),
+  });
+  const rows = c.db.data("patientSummaries/t1_p1").recentSessions;
+  assert.equal(rows[0].time, "17:00"); // 09:00 UTC at +08:00
+  assert.equal(rows[1].time, "21:30"); // 03:00 UTC at -05:30, the evening before
+  assert.equal(rows[1].date, "2026-12-06");
 });
 
 test("a camera session's segments and cues reach the summary, cleaned and capped; other modes never carry them", async (t) => {

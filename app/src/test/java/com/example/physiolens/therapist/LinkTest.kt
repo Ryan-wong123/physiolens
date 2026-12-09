@@ -206,8 +206,9 @@ class LinkRepositoryTest {
     fun aiNotesAreSentOnlyWhenChosenAndSomethingIsShared() = runTest {
         repo.accept("ABCD2345", SharedCategories(adherence = true), alertsOptIn = false, aiNotesAllowed = true)
         repo.accept("ABCD2345", SharedCategories(), alertsOptIn = false, aiNotesAllowed = true) // nothing shared
-        repo.accept("ABCD2345", SharedCategories(painTrend = true), alertsOptIn = false) // default
-        assertEquals(listOf(true, false, false), store.acceptedAiNotes)
+        repo.accept("ABCD2345", SharedCategories(painTrend = true), alertsOptIn = false) // default: on
+        repo.accept("ABCD2345", SharedCategories(painTrend = true), alertsOptIn = false, aiNotesAllowed = false) // patient turned it off
+        assertEquals(listOf(true, false, true, false), store.acceptedAiNotes)
     }
 
     @Test
@@ -448,25 +449,22 @@ class LinkViewModelsTest {
     // ── Spec 002 T029: AI-assisted notes (FR-026) ──
 
     @Test
-    fun aiNotesAreOffByDefaultAndNeedSomethingSharedWhenAccepting() = runTest(dispatcher) {
+    fun aiNotesAreOnByDefaultWhenSomethingIsSharedAndThePatientCanTurnThemOff() = runTest(dispatcher) {
         store.invites["ABCD2345"] = mapOf("therapistUsername" to "physio_amy", "expiresAt" to 5_000L)
         val vm = PatientLinkViewModel(repo)
         vm.bind("p1"); advanceUntilIdle()
         vm.startAccepting(); vm.setCode("ABCD2345"); vm.lookUp(); advanceUntilIdle()
-        assertFalse(vm.state.value.aiChoice)
-
-        vm.setAiChoice(true) // nothing shared yet: stays off
-        assertFalse(vm.state.value.aiChoice)
-        vm.setChoice(ShareCategory.ADHERENCE, true)
-        vm.setAiChoice(true)
-        assertTrue(vm.state.value.aiChoice)
-        vm.setChoice(ShareCategory.ADHERENCE, false) // the last category off: AI off too
-        assertFalse(vm.state.value.aiChoice)
+        assertTrue(vm.state.value.aiChoice) // on by default; the switch shows on only while something is shared
 
         vm.setChoice(ShareCategory.FORM_QUALITY, true)
-        vm.setAiChoice(true)
         vm.accept(); advanceUntilIdle()
         assertEquals(listOf(true), store.acceptedAiNotes)
+
+        vm.startAccepting(); vm.setCode("ABCD2345"); vm.lookUp(); advanceUntilIdle()
+        vm.setChoice(ShareCategory.FORM_QUALITY, true)
+        vm.setAiChoice(false) // the patient turns it off
+        vm.accept(); advanceUntilIdle()
+        assertEquals(listOf(true, false), store.acceptedAiNotes)
     }
 
     @Test

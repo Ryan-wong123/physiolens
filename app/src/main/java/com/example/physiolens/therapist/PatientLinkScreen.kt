@@ -153,7 +153,7 @@ private fun AcceptPane(
                         "Severe pain alerts", "Tell them if I report severe pain. The alert never says how bad or where.",
                         state.alertsChoice, !state.busy, onAlertsChoice, "choice_alerts"
                     )
-                    AiNotesSwitch(state.aiChoice, state.choices.any, !state.busy, onAiChoice, "choice_ai")
+                    AiNotesSwitch(state.aiChoice && state.choices.any, state.choices.any, !state.busy, onAiChoice, "choice_ai")
                 }
             }
             Text(

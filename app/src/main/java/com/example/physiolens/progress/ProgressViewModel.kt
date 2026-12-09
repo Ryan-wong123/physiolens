@@ -78,34 +78,6 @@ class ProgressViewModel @Inject constructor(
 
     fun setPeriod(period: TrendPeriod) = _state.update { derive(it.copy(period = period), it.sessions, it.logs) }
 
-    /** Saves a pain entry made from the Progress screen (not tied to a session). */
-    fun logPain(level: Int, note: String?) {
-        val u = uid ?: return
-        viewModelScope.launch {
-            painRepo.saveLocally(PainLogRecord.create(u, level, note, clock()))
-            runCatching { painRepo.syncPending(u) }
-        }
-    }
-
-    fun deleteSession(sessionId: String) = delete { sessionRepo.delete(it, sessionId) }
-
-    fun deleteLog(painId: String) = delete { painRepo.delete(it, painId) }
-
-    private fun delete(action: suspend (String) -> Boolean) {
-        val u = uid ?: return
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch {
-            val ok = runCatching { action(u) }.getOrDefault(false)
-            _state.update {
-                it.copy(
-                    busy = false,
-                    message = if (ok) "Deleted." else "Could not delete it. Check your connection and try again. Nothing was removed."
-                )
-            }
-        }
-    }
-
     fun clearMessage() = _state.update { it.copy(message = null) }
 
     private fun derive(s: ProgressState, sessions: List<ExerciseSessionRecord>, logs: List<PainLogRecord>): ProgressState {

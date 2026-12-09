@@ -135,6 +135,19 @@ class ProfileViewModel @Inject constructor(
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
+    /**
+     * Deletes one of the patient's own sessions from this phone and their account (FR-042). It leaves the list on its own
+     * once removed; when it cannot be, nothing is removed and the message says so.
+     */
+    fun deleteSession(sessionId: String) {
+        val (uid, role) = bound ?: return
+        if (role != UserRole.PATIENT) return
+        viewModelScope.launch {
+            val ok = runCatching { sessions.delete(uid, sessionId) }.getOrDefault(false)
+            _state.update { it.copy(message = if (ok) null else "Could not delete it. Check your connection and try again. Nothing was removed.") }
+        }
+    }
+
     /** Deletes one of this physiotherapist's own exercises, then reads their content again. */
     fun deleteExercise(id: String) {
         val (uid, role) = bound ?: return
@@ -160,6 +173,7 @@ class ProfileViewModel @Inject constructor(
             (exercises.get(id) as? ContentResult.Ok)?.value?.takeIf { !it.hidden }
         }
         _state.update { it.copy(likedExercises = found) }
+        loadPreviews()
     }
 
     private suspend fun loadTherapist(uid: String) {
@@ -191,9 +205,9 @@ class ProfileViewModel @Inject constructor(
         loadPreviews()
     }
 
-    /** Looks up the demo video address of each published exercise, for the preview grid. */
+    /** Looks up the demo video address of each exercise in the grids: a physiotherapist's own and the ones a patient liked. */
     private suspend fun loadPreviews() {
-        for (ex in _state.value.exercises) {
+        for (ex in _state.value.exercises + _state.value.likedExercises) {
             if (ex.demoVideoPath.isNullOrBlank() || _state.value.mediaUrls.containsKey(ex.id)) continue
             val url = runCatching { catalog.demoUrl(ex) }.getOrNull() ?: continue
             _state.update { it.copy(mediaUrls = it.mediaUrls + (ex.id to url)) }

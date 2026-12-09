@@ -19,7 +19,7 @@ This feature adds two fields to existing documents, one Function-only collection
 
 | Field | Type | Rules | Requirement |
 |---|---|---|---|
-| `aiNotesAllowed` | bool, optional | Set from the patient's choice by the `acceptTherapistLink` callable (default `false`); afterwards changed only by the patient while the link is active. Missing means `false`. | FR-026 |
+| `aiNotesAllowed` | bool, optional | Set from the patient's choice by the `acceptTherapistLink` callable (default `true` when a category is shared, `false` when nothing is shared, from 2026-12-10; links made earlier keep the value they have); afterwards changed only by the patient while the link is active. Missing means `false`. | FR-026 |
 
 - Turning it on is allowed only when at least one of `sharedCategories` is `true` (spec User Story 3, scenario 3); the rule and the app both check this.
 - Turning off every shared category also turns `aiNotesAllowed` off (the app sends both in one write; the progress-note function also refuses when nothing is shared).

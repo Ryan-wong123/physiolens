@@ -103,7 +103,7 @@ test("accepting creates an active link with nothing shared and no alerts by defa
 });
 
 // Spec 002 T024 (FR-026; data-model.md Therapist link.aiNotesAllowed).
-test("the patient's AI-notes choice is stored, and is off when not given", async (t) => {
+test("the patient's AI-notes choice is stored, and is on when not given while something is shared", async (t) => {
   h.freezeTime(t, NOW);
   const c = h.reset({ docs: baseDocs(invite()) });
   await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: { adherence: true }, aiNotesAllowed: true }));
@@ -111,7 +111,15 @@ test("the patient's AI-notes choice is stored, and is off when not given", async
 
   const c2 = h.reset({ docs: baseDocs(invite()) });
   await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: { painTrend: true } }));
-  assert.equal(c2.db.data("therapistLinks/t1_p1").aiNotesAllowed, false);
+  assert.equal(c2.db.data("therapistLinks/t1_p1").aiNotesAllowed, true);
+
+  const c3 = h.reset({ docs: baseDocs(invite()) });
+  await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: { painTrend: true }, aiNotesAllowed: false }));
+  assert.equal(c3.db.data("therapistLinks/t1_p1").aiNotesAllowed, false); // the patient said no
+
+  const c4 = h.reset({ docs: baseDocs(invite()) });
+  await idx.acceptTherapistLink(call("p1", { code: "ABCD2345", sharedCategories: {} }));
+  assert.equal(c4.db.data("therapistLinks/t1_p1").aiNotesAllowed, false); // nothing shared: nothing to use
 });
 
 test("AI notes cannot be allowed with nothing shared, and the choice must be true or false", async (t) => {

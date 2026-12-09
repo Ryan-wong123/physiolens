@@ -103,6 +103,36 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun patient_deletesASessionAndAFailedDeleteExplainsItself() = runTest(dispatcher) {
+        every { sessions.sessions("u1") } returns MutableStateFlow(listOf(session("a", 100)))
+        every { consistency.record("u1") } returns MutableStateFlow(null)
+        io.mockk.coEvery { sessions.delete("u1", "a") } returns false
+        val vm = vm()
+        vm.bind("u1", UserRole.PATIENT)
+        advanceUntilIdle()
+
+        vm.deleteSession("a"); advanceUntilIdle()
+        assertTrue(vm.state.value.message!!.contains("Nothing was removed"))
+
+        io.mockk.coEvery { sessions.delete("u1", "a") } returns true
+        vm.deleteSession("a"); advanceUntilIdle()
+        assertEquals(null, vm.state.value.message)
+        io.mockk.coVerify(exactly = 2) { sessions.delete("u1", "a") }
+    }
+
+    @Test
+    fun therapist_cannotDeleteSessionsThroughTheProfile() = runTest(dispatcher) {
+        coEvery { exercises.myExercises("u2") } returns ContentResult.Ok(emptyList())
+        coEvery { programs.myPrograms("u2") } returns ContentResult.Ok(emptyList())
+        coEvery { links.therapistLinks("u2") } returns LinkResult.Ok(emptyList())
+        val vm = vm()
+        vm.bind("u2", UserRole.THERAPIST)
+        advanceUntilIdle()
+        vm.deleteSession("a"); advanceUntilIdle()
+        io.mockk.coVerify(exactly = 0) { sessions.delete(any(), any()) }
+    }
+
+    @Test
     fun patient_onlyShowsTheLatestTen() = runTest(dispatcher) {
         every { sessions.sessions("u1") } returns MutableStateFlow((1..25).map { session("s$it", it.toLong()) })
         every { consistency.record("u1") } returns MutableStateFlow(null)
@@ -210,6 +240,23 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("b", "a"), vm.state.value.likedExercises.map { it.id })
+    }
+
+    @Test
+    fun likedExercises_getTheirVideoAddressesForTheGrid() = runTest(dispatcher) {
+        every { sessions.sessions("u1") } returns MutableStateFlow(emptyList())
+        every { consistency.record("u1") } returns MutableStateFlow(null)
+        val withVideo = exercise("a", Visibility.PUBLIC, PublishStatus.PUBLISHED).copy(demoVideoPath = "exerciseMedia/t1/a/demo.mp4")
+        coEvery { liked.idsFor("u1") } returns listOf("a", "b")
+        coEvery { exercises.get("a") } returns ContentResult.Ok(withVideo)
+        coEvery { exercises.get("b") } returns ContentResult.Ok(exercise("b", Visibility.PUBLIC, PublishStatus.PUBLISHED))
+        coEvery { catalog.demoUrl(withVideo) } returns "https://video/a.mp4"
+
+        val vm = vm()
+        vm.bind("u1", UserRole.PATIENT)
+        advanceUntilIdle()
+
+        assertEquals(mapOf("a" to "https://video/a.mp4"), vm.state.value.mediaUrls)
     }
 
     @Test

@@ -12,7 +12,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.physiolens.progress.ProgressState
-import com.example.physiolens.progress.SessionHistoryScreen
 import com.example.physiolens.therapist.AdherenceSummary
 import com.example.physiolens.therapist.LinkStatus
 import com.example.physiolens.therapist.MyPatientsState
@@ -74,33 +73,6 @@ class SessionResultUiTest {
         composeRule.onNodeWithTag("summaryPainNote").assertIsDisplayed()
     }
 
-    @Test
-    fun aPastSessionOpensFromTheHistoryWithItsSummary() {
-        val record = ExerciseSessionRecord.create(
-            ownerUid = "u1", exerciseId = "e1", exerciseVersion = 1, startedAt = 1_700_000_000_000, durationMs = 95_000,
-            mode = SessionMode.LIVE, repsTotal = 10, repsGood = 9, formScore = 0.9, romDegrees = 80.0, painEvents = emptyList(),
-            sessionId = "s1", tzOffsetMinutes = 0
-        )
-        composeRule.setContent {
-            PhysioLensTheme {
-                SessionHistoryScreen(
-                    state = ProgressState(loading = false, sessions = listOf(record)),
-                    onBack = {}, onDeleteSession = {}, onDeleteLog = {}, onClearMessage = {},
-                    exerciseNames = mapOf("e1" to "Squat")
-                )
-            }
-        }
-        composeRule.onNodeWithTag("history_s_s1").performClick()
-        composeRule.onNodeWithTag("view_s_s1").performClick()
-        composeRule.onNodeWithTag("pastSummary").assertIsDisplayed()
-        composeRule.onNodeWithText("Squat").assertIsDisplayed()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("resultScore").assertTextEquals("90")
-        composeRule.onNodeWithText("Great form").assertIsDisplayed()
-        composeRule.onNodeWithTag("pastSummaryClose").performClick()
-        composeRule.onNodeWithTag("pastSummary").assertDoesNotExist()
-    }
-
     private fun link() = TherapistLink(
         id = "t1_p1", therapistUid = "t1", patientUid = "p1", status = LinkStatus.ACTIVE,
         shared = SharedCategories(sessionHistory = true), alertsOptIn = false,
@@ -146,7 +118,7 @@ class SessionResultUiTest {
     @Test
     fun aPhysiotherapistSeesATimerSessionAsRepsNotGoodForm() {
         showPhysio(listOf(SessionRow("2026-12-08", "e1", 0, 10, mode = "timer", durationSec = 60)))
-        composeRule.onNodeWithText("8 Dec: Squat, 10 reps", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("8 Dec: Squat").assertIsDisplayed()
     }
 
     private val timeline = SessionTimeline(

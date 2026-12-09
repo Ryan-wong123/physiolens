@@ -93,7 +93,9 @@ data class SessionRow(
     val segments: List<com.example.physiolens.exercise.TimelineSegment>? = null,
     val cues: List<com.example.physiolens.exercise.TimelineCue>? = null,
     /** Where the patient logged pain in the session; only present when the patient shares the pain trend too (T199). */
-    val pain: List<com.example.physiolens.exercise.PainEvent>? = null
+    val pain: List<com.example.physiolens.exercise.PainEvent>? = null,
+    /** The time of day the session started, "14:30", in the patient's own time zone (T200); null in older summaries. */
+    val time: String? = null
 )
 
 /**
@@ -214,7 +216,8 @@ object LinkMapper {
                             (m["atRep"] as? Number)?.toInt() ?: return@mapNotNull null,
                             (m["level"] as? Number)?.toInt() ?: return@mapNotNull null
                         )
-                    }.takeIf { it.isNotEmpty() }
+                    }.takeIf { it.isNotEmpty() },
+                    time = r["time"] as? String
                 )
             },
             updatedAt = long(m["updatedAt"]) ?: 0L

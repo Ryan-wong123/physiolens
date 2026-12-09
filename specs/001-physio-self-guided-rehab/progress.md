@@ -1113,3 +1113,28 @@ T145 stays open until the owner decides the HIGH items and the remediation is ap
 - **Verified:** functions suite 451 tests, only the known #66 failure; unit suite passes; `SessionResultUiTest` 13 pass on the owner's phone.
 - **Not deployed:** `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink` need deploying before a physio sees pain markers; existing summaries gain them when rebuilt. Not committed.
 - **Deployed 2026-12-10 (owner request):** `firebase deploy --only functions:summaryFromSession,functions:summaryFromPainLog,functions:summaryFromLink --project chorevo-dea05`, from the `session-summary` working tree. Not exercised end to end with a real shared session.
+
+## T200: physiotherapist's patient page simplified; AI notes on by default (2026-12-10)
+
+- **Asked for:** AI-assisted notes on by default; recent sessions with date and time and the exercise name instead of "N of N reps with good form"; line graphs for form quality and pain trend; adherence as a progress bar; the "What the patient shares" section removed; the "@" before the patient's name removed.
+- **Done:** all of the above (`PatientDetailScreen.kt`, new `TrendChart.kt`). `summaries.js` adds `time` ("HH:mm", patient's own zone) to each recent-session row. AI notes: `links.js` now defaults `aiNotesAllowed` to true when something is shared; the accept screen starts with the switch on; the patient can turn it off. **Existing links keep their stored value**, so the patient who already linked with it off must switch it on in their link settings (or link again).
+- **Not shown now:** the physiotherapist no longer sees which categories are shared or the severe-pain-alert setting on this page; a note says when nothing is shared.
+- **Verified:** functions suite 425 tests, only the known #66 failure; unit suite passes; on the owner's phone `LinkAssignTest` 7, `SessionResultUiTest` 13, `CopilotUiTest` 14 pass; the page was rendered on the phone and inspected.
+- **Not deployed, not committed:** `summaryFromSession`, `summaryFromPainLog`, `summaryFromLink` (time field) and `acceptTherapistLink` (AI default) need deploying; the new build is installed on the phone.
+- **Deployed 2026-12-10 (owner request):** `firebase deploy --only functions:summaryFromSession,functions:summaryFromPainLog,functions:summaryFromLink,functions:acceptTherapistLink --project chorevo-dea05`, from the `session-summary` working tree. Not exercised end to end.
+
+## T201: Progress screen without Log pain and History (2026-12-10)
+
+- Removed both buttons from the patient Progress screen at the owner's request. Pain is now logged only with the in-session pain button; past summaries are opened from Profile > Activity. The standalone log-pain sheet and the History screen are kept in code but nothing in the app opens them.
+- **Production data change (owner request):** the one active link (physio3 and patient1) had no `aiNotesAllowed`; I set only that field to `true` through the Firestore REST API so the AI progress note is available. No other field or link was touched.
+- **Verified:** unit suite passes; on the owner's phone `PainLogTest` 7, `SessionResultUiTest` 13, `UserProfileScreenTest` 33 pass. Not committed.
+
+## T202: delete a session from Profile > Activity; History removed (2026-12-10)
+
+- **Why:** the owner removed the History and Log pain buttons from Progress; History was the only place to delete a session (FR-042), so deletion now lives in the session summary opened from Profile > Activity, and the unused History screen, pain sheet and Progress delete functions were deleted.
+- **Gap, stated plainly:** standalone pain entries (made with the old Log pain button) can no longer be seen or deleted one by one; pain logged in a session goes with that session. Older standalone entries stay until account deletion. FR-042 amended to say so.
+- **Verified:** unit suite passes (2 new `ProfileViewModelTest` cases); on the owner's phone `UserProfileScreenTest` 34, `PainLogTest` 3, `SessionResultUiTest` 12 pass. Not exercised: a real delete against the live account. Not committed.
+
+## T203: Liked tab as a video grid (2026-12-10)
+
+- Liked exercises in the patient profile now use the physiotherapist profile's video tiles and preview. Unit suite passes; `UserProfileScreenTest` 35 pass on the owner's phone. Not verified with real liked videos on the phone's live account. Not committed.

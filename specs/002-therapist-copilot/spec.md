@@ -39,7 +39,7 @@ A physiotherapist viewing a linked patient asks the copilot for a progress note 
 **Acceptance Scenarios**:
 
 1. **Given** a linked patient who shares adherence and pain trend and has allowed AI use, **When** the physiotherapist requests a note, **Then** the draft covers adherence and pain trend only, every figure matches the patient summary, and the draft is marked "AI draft – check before use".
-2. **Given** a linked patient who has not allowed AI use, **When** the physiotherapist opens that patient, **Then** the progress-note option is not available and the screen says the patient has not allowed AI-assisted notes.
+2. **Given** a linked patient who has turned AI use off, **When** the physiotherapist opens that patient, **Then** the progress-note option is not available and the screen says the patient has not allowed AI-assisted notes.
 3. **Given** a patient who ends the link or withdraws AI permission while a note is being drafted, **When** the draft would be returned, **Then** it is not shown and the physiotherapist sees that access has ended.
 4. **Given** a patient with no shared data in the last 30 days, **When** the physiotherapist requests a note, **Then** no AI request is made and the screen says there is nothing to summarise yet.
 5. **Given** a rising pain trend in the shared data, **When** the note is drafted, **Then** it lists the trend as a point to discuss and gives no diagnosis, treatment change or instruction for the patient.
@@ -101,7 +101,7 @@ When accepting a link with a physiotherapist, and later in the link settings, a 
 - **FR-023**: Every figure in the note MUST match the figures the physiotherapist can see on the patient's summary; the note MUST list which categories and dates it covers.
 - **FR-024**: The note MUST NOT contain a diagnosis, a medicine, a change to the program or an instruction addressed to the patient; it MAY list points for the physiotherapist to discuss.
 - **FR-025**: The note MUST NOT be stored by the system. The physiotherapist MUST be able to edit it, copy it and share it to another app through an explicit action; it disappears when they leave the screen.
-- **FR-026**: Patients MUST be able to allow or refuse AI use of their shared categories, separately from the categories themselves, when accepting a link and at any time in the link settings. The default MUST be refused. A change MUST take effect for the next request.
+- **FR-026**: Patients MUST be able to allow or refuse AI use of their shared categories, separately from the categories themselves, when accepting a link and at any time in the link settings. The default MUST be allowed when the patient shares at least one category (amended 2026-12-10 at the owner's request, MVP; the patient sees the switch on and can turn it off). A change MUST take effect for the next request.
 - **FR-027**: The AI permission choice MUST explain in plain language what is sent (aggregated figures of the shared categories, no name or notes), who processes it (an AI service operated under the app's own cloud agreement), and that the physiotherapist reviews the result.
 
 **Safety, privacy and reliability (both kinds)**

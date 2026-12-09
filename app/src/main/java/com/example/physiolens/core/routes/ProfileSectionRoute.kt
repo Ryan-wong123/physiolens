@@ -63,6 +63,7 @@ fun ProfileSectionRoute(
                 onEditExercise = { editingId = it.id },
                 onDeleteExercise = { profileVm.deleteExercise(it.id) },
                 onDismissMessage = profileVm::dismissMessage,
+                onDeleteSession = profileVm::deleteSession,
                 exerciseNames = names,
                 therapist = { PatientLinkRoute(uid = profile.uid, embedded = true) }
             )

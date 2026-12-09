@@ -173,7 +173,7 @@ class LinkRepository internal constructor(
      * Accepts a code. [shared], [alertsOptIn] and [aiNotesAllowed] are the patient's choices; the
      * default is nothing. AI-assisted notes are sent as allowed only while something is shared.
      */
-    suspend fun accept(rawCode: String, shared: SharedCategories, alertsOptIn: Boolean, aiNotesAllowed: Boolean = false): LinkResult<String> = guard {
+    suspend fun accept(rawCode: String, shared: SharedCategories, alertsOptIn: Boolean, aiNotesAllowed: Boolean = true): LinkResult<String> = guard {
         val code = LinkCodes.normalise(rawCode) ?: return@guard LinkResult.Invalid
         LinkResult.Ok(store.acceptLink(code, shared.toMap(), alertsOptIn, shared.allowsAiNotes(aiNotesAllowed)))
     }

@@ -22,6 +22,12 @@ function localDate(startedAt, tzOffsetMinutes) {
   return new Date(startedAt + offset * 60_000).toISOString().slice(0, 10);
 }
 
+/** The patient's local time of day of a session, "14:30". */
+function localTime(startedAt, tzOffsetMinutes) {
+  const offset = Number.isFinite(tzOffsetMinutes) ? tzOffsetMinutes : 0;
+  return new Date(startedAt + offset * 60_000).toISOString().slice(11, 16);
+}
+
 const dayNumber = (dateKey) => Math.floor(Date.parse(`${dateKey}T00:00:00Z`) / DAY_MS);
 const dateOfDay = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10);
 /** 0 = Monday, matching the rest weekdays stored in a program. */
@@ -114,6 +120,7 @@ function buildSummary(link, { sessions, painLogs, enrollments, now }) {
       const row = { date: s.date, exerciseId: s.exerciseId, repsGood: s.repsGood || 0, repsTotal: s.repsTotal || 0 };
       // How it was done, how long it took and the range of motion are numbers about the session itself: they let the
       // physiotherapist open the same summary the patient sees (spec 001 T196). Pain events only with the pain trend (below), never notes or ids.
+      row.time = localTime(s.startedAt, s.tzOffsetMinutes); // when it was done, so the physiotherapist sees date and time (T200)
       if (["live", "timer", "manual"].includes(s.mode)) row.mode = s.mode;
       if (Number.isFinite(s.durationMs) && s.durationMs >= 0) row.durationSec = Math.round(s.durationMs / 1000);
       if (Number.isFinite(s.romDegrees)) row.romDegrees = Math.round(s.romDegrees);

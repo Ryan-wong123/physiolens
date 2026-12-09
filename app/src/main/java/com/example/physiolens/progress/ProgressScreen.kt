@@ -42,8 +42,6 @@ fun ProgressScreen(
     state: ProgressState,
     consistency: ConsistencyRecord? = null,
     onPeriod: (TrendPeriod) -> Unit,
-    onLogPain: () -> Unit,
-    onOpenHistory: () -> Unit,
     onClearMessage: () -> Unit,
     modifier: Modifier = Modifier,
     onShareSummary: () -> Unit = {}
@@ -93,7 +91,7 @@ fun ProgressScreen(
                 Card(modifier = Modifier.fillMaxWidth().testTag("progressEmpty")) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Nothing to show yet", style = MaterialTheme.typography.titleMedium)
-                        Text("Do an exercise or log how your pain feels, and your progress will appear here.", style = MaterialTheme.typography.bodyMedium)
+                        Text("Do an exercise and your progress will appear here.", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -103,8 +101,6 @@ fun ProgressScreen(
             PainCard(state)
             FormCard(state)
 
-            Button(onClick = onLogPain, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("logPain")) { Text("Log pain") }
-            OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("openHistory")) { Text("History") }
             if (!state.isEmpty) {
                 OutlinedButton(onClick = onShareSummary, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("shareSummary")) { Text("Share a summary") }
             }
